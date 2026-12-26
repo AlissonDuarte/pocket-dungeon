@@ -28,7 +28,9 @@ namespace PocketDungeon
             var bloom=volume.profile.Add<Bloom>(true);bloom.threshold.Override(0.85f);bloom.intensity.Override(.55f);
             var vig=volume.profile.Add<Vignette>(true);vig.intensity.Override(.26f);vig.smoothness.Override(.48f);
             var color=volume.profile.Add<ColorAdjustments>(true);color.contrast.Override(10);color.saturation.Override(7);
-            view.GetUniversalAdditionalCameraData().renderPostProcessing=true;
+            var cameraData = view.GetUniversalAdditionalCameraData();
+            cameraData.renderPostProcessing = true;
+            cameraData.requiresDepthOption = look != null && selectedBook == 1 ? CameraOverrideOption.On : CameraOverrideOption.UsePipelineSettings;
 
             if (look == null)
             {
@@ -140,7 +142,7 @@ namespace PocketDungeon
             string floorDecal = selectedBook is 1 or 5 ? "decal_pantano_lama" : "decal_rachadura_pedra";
             Color decalTint = selectedBook switch
             {
-                1 => new Color(0.70f, 0.84f, 0.60f, 0.56f),
+                1 => new Color(0.61f, 0.44f, 0.32f, 0.70f),
                 4 => new Color(0.75f, 0.88f, 1.00f, 0.42f),
                 5 => new Color(0.62f, 0.78f, 0.92f, 0.52f),
                 6 => new Color(1.00f, 0.58f, 0.25f, 0.45f),
@@ -229,7 +231,7 @@ namespace PocketDungeon
                         PlaceDecal(runeDecal, center + Vector3.up * 0.022f, selectedBook == 7 ? 5.2f : 2.6f, 0f,
                             new Color(1f, 0.94f, 0.78f, 0.80f), staticRoot);
                     }
-                    else if (t.c == "." && rng.NextDouble() < 0.28)
+                    else if (t.c == "." && rng.NextDouble() < (selectedBook == 1 ? 0.49 : 0.28))
                     {
                         PlaceDecal(floorDecal, center + new Vector3((float)(rng.NextDouble() - 0.5) * 1.2f, 0.018f, (float)(rng.NextDouble() - 0.5) * 1.2f),
                             2.4f + (float)rng.NextDouble() * 1.3f, rng.Next(4) * 90f, decalTint, staticRoot);
@@ -312,7 +314,7 @@ namespace PocketDungeon
                         {
                             // Pântano: árvores retorcidas, arbustos densos, juncos e pedras de rio ao longo da margem
                             string bankProp = rng.NextDouble() < 0.35 ? "polytope/PT_Fruit_Tree_01_dead"
-                                : rng.NextDouble() < 0.68 ? "polytope/PT_Generic_Shrub_01_green" : "hex/waterplant_A";
+                                : rng.NextDouble() < 0.68 ? "polytope/PT_Generic_Shrub_01_green" : "swamp/swamp_reeds";
                             float bSize = bankProp.Contains("Tree") ? 3.5f + (float)rng.NextDouble() * 1.1f : 1.35f + (float)rng.NextDouble() * 0.6f;
                             Model(bankProp, side + outward * 0.42f, staticRoot, bSize, rng.Next(360), maxFootprint: 3.0f);
                         }
@@ -373,6 +375,18 @@ namespace PocketDungeon
             AddLandforms(rng,staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
+            if (selectedBook == 1 && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                var reflection = new GameObject("Reflexos da clareira", typeof(ReflectionProbe)).GetComponent<ReflectionProbe>();
+                reflection.transform.SetParent(world);
+                reflection.transform.position = ZoneCenter(0) + Vector3.up * 1.4f;
+                reflection.mode = ReflectionProbeMode.Realtime;
+                reflection.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+                reflection.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+                reflection.resolution = 64;
+                reflection.size = new Vector3(56f, 16f, 56f);
+                reflection.shadowDistance = 14f;
+            }
 
             // Partículas ambientes procedurais URP v3 (1 chamada por livro)
             var vfxGo = new GameObject("ParticulasAmbiente");
@@ -455,30 +469,81 @@ namespace PocketDungeon
             Glow(basePos + Vector3.up * 0.9f, glowCol, 7.5f, 3.2f, castShadows: false);
         }
 
+        readonly Mesh[] puddleMeshes = new Mesh[6];
+
         void SpawnSwampPuddle(Vector3 center, System.Random rng, Transform parent)
         {
-            string matKey = "swamp_puddle_water";
-            if (!materials.TryGetValue(matKey, out var waterMat))
+            const string materialKey = "swamp_puddle_water";
+            if (!materials.TryGetValue(materialKey, out var water))
             {
-                waterMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                waterMat.color = new Color(0.11f, 0.27f, 0.22f, 0.88f);
-                waterMat.SetFloat("_Smoothness", 0.94f);
-                waterMat.SetFloat("_Metallic", 0.18f);
-                waterMat.enableInstancing = true;
-                materials[matKey] = waterMat;
+                var template = Resources.Load<Material>("Water_mat_01");
+                water = new Material(template);
+                // Propriedades expostas no Shader Graph do Simple Water Shader.
+                water.SetColor("Color_36218622185947c6a5ae36366d8e21d8", new Color(.31f, .45f, .38f, .86f));
+                water.SetColor("Color_93e06cd551a5449091bcde90b46765a0", new Color(.37f, .44f, .32f, 0f));
+                water.SetFloat("Vector1_6f56a0970372485390c6587863c2374e", 0f);
+                water.SetFloat("Vector1_6c82dffdd68049bcb019d3a9c64c92a0", 8f);
+                water.SetFloat("Vector1_7273530c27a34c9f8ee5723b84f96baa", 0f);
+                water.SetVector("Vector2_4351ac2be1d74054986ec5378db9d578", new Vector4(3, 3, 0, 0));
+                materials[materialKey] = water;
             }
-            float rx = 2.6f + (float)rng.NextDouble() * 1.5f;
-            float rz = 2.2f + (float)rng.NextDouble() * 1.4f;
-            var puddle = Primitive(PrimitiveType.Cylinder, "PocaRasa", center + Vector3.up * 0.014f, new Vector3(rx, 0.02f, rz), Color.white, parent);
-            puddle.GetComponent<Renderer>().sharedMaterial = waterMat;
-            // Borda de pedras e plantas aquáticas ao redor da poça
-            for (int k = 0; k < 3; k++)
+
+            float radiusX = 1.05f + (float)rng.NextDouble() * 1.30f;
+            float radiusZ = .70f + (float)rng.NextDouble() * .95f;
+            int variant = rng.Next(puddleMeshes.Length);
+            var puddle = new GameObject("Po?a rasa", typeof(MeshFilter), typeof(MeshRenderer));
+            puddle.transform.SetParent(parent);
+            puddle.transform.SetPositionAndRotation(center, Quaternion.Euler(0, rng.Next(360), 0));
+            puddle.transform.localScale = new Vector3(radiusX, 1, radiusZ);
+            var mesh = puddleMeshes[variant];
+            if (!mesh) puddleMeshes[variant] = mesh = CreatePuddleMesh(variant);
+            puddle.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var surface = puddle.GetComponent<MeshRenderer>();
+            surface.sharedMaterial = water;
+            surface.shadowCastingMode = ShadowCastingMode.Off;
+
+            float bank = (float)rng.NextDouble() * Mathf.PI * 2f;
+            for (int k = 0; k < 5; k++)
             {
-                float ang = (float)(k * 2.1 + rng.NextDouble() * 0.6);
-                Vector3 rim = center + new Vector3(Mathf.Cos(ang) * rx * 0.48f, 0f, Mathf.Sin(ang) * rz * 0.48f);
-                string prop = k == 0 ? "polytope/PT_River_Rock_Pile_02" : (k == 1 ? "hex/waterplant_B" : "hex/waterlily_A");
-                Model(prop, rim, parent, k == 2 ? 0.22f : 0.85f, rng.Next(360), fitFootprint: k == 2, maxFootprint: 1.3f);
+                float angle = bank + (k - 2) * .27f;
+                var rim = puddle.transform.TransformPoint(new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (.70f + .07f * k));
+                string prop = k == 0 ? "hex/waterlily_A" : k % 2 == 0 ? "polytope/PT_Grass_02" : "swamp/swamp_reeds";
+                Model(prop, rim, parent, k == 0 ? .29f : .7f + .13f * k, rng.Next(360), maxFootprint: .75f);
             }
+        }
+
+        static Mesh CreatePuddleMesh(int variant)
+        {
+            const int sides = 28;
+            var vertices = new Vector3[1 + sides * 2];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[sides * 9];
+            vertices[0] = Vector3.up * .025f;
+            uv[0] = Vector2.one * .5f;
+            for (int i = 0; i < sides; i++)
+            {
+                float angle = Mathf.PI * 2 * i / sides;
+                float radius = 1f + .19f * Mathf.Sin(angle * 3 + variant) + .12f * Mathf.Cos(angle * 5 - variant * .8f);
+                var point = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                int inner = i + 1, outer = inner + sides;
+                vertices[inner] = new Vector3(point.x * .68f, .025f, point.y * .68f);
+                vertices[outer] = new Vector3(point.x, -.015f, point.y);
+                uv[inner] = Vector2.one * .5f + point * .38f;
+                uv[outer] = Vector2.one * .5f + point * .5f;
+                int next = (i + 1) % sides + 1;
+                int offset = i * 9;
+                triangles[offset] = 0; triangles[offset + 1] = next; triangles[offset + 2] = inner;
+                triangles[offset + 3] = inner; triangles[offset + 4] = next; triangles[offset + 5] = outer;
+                triangles[offset + 6] = next; triangles[offset + 7] = next + sides; triangles[offset + 8] = outer;
+            }
+            var mesh = new Mesh { name = "Margem irregular", vertices = vertices, uv = uv, triangles = triangles };
+            var shoreFade = new Color32[vertices.Length];
+            for (int i = 0; i < shoreFade.Length; i++)
+                shoreFade[i] = new Color32(255, 255, 255, i <= sides ? (byte)255 : (byte)0);
+            mesh.colors32 = shoreFade;
+            mesh.normals = Enumerable.Repeat(Vector3.up, vertices.Length).ToArray();
+            mesh.RecalculateTangents();
+            return mesh;
         }
 
         string[] BookClusterPool() => selectedBook switch
@@ -527,7 +592,13 @@ namespace PocketDungeon
                     for (int lg = 0; lg < 2 && lg < edgeCells.Length; lg++)
                     {
                         Vector3 lPos = board.Center(edgeCells[(lg * 3) % edgeCells.Length]);
-                        Model(lg == 0 ? "polytope/PT_Fruit_Tree_01_logs" : "bits/Wood_Log_B", lPos, scenery, 0.95f, rng.Next(360), maxFootprint: 2.4f);
+                        Model(lg == 0 ? "polytope/PT_Fruit_Tree_01_logs" : "bits/Wood_Log_B", lPos, scenery, 2.35f, rng.Next(360), fitFootprint: true);
+                        Model("swamp/swamp_stump", lPos + new Vector3(.75f, 0, -.64f), scenery, 1.10f, rng.Next(360), maxFootprint: 1.65f);
+                        for (int tuft = 0; tuft < 3; tuft++)
+                        {
+                            var tuftPosition = lPos + new Vector3(-.60f + tuft * .54f, 0, .82f + (float)rng.NextDouble() * .38f);
+                            Model("polytope/PT_Grass_02", tuftPosition, scenery, .9f + tuft * .15f, rng.Next(360), maxFootprint: .85f);
+                        }
                     }
                 }
 

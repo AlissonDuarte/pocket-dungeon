@@ -46,7 +46,7 @@ namespace PocketDungeon.Art
                     break;
                 case 2: // Pântano: vaga-lumes verde-limão + bruma baixa
                     SpawnEmitter("Fireflies", areaRadius, 70, 0.12f, 0.26f, 0.45f, new Color(0.78f, 1f, 0.35f, 0.95f), new Vector3(0.4f, 0.35f, 0.4f), 0.4f, 3.2f, true);
-                    SpawnGroundMist("SwampMist", areaRadius, 32, 3.8f, new Color(0.26f, 0.50f, 0.40f, 0.22f));
+                    SpawnGroundMist("SwampMist", areaRadius, 42, 4.1f, new Color(0.35f, 0.56f, 0.40f, 0.39f));
                     break;
                 case 3: // Minas: poeira mineral + faíscas sutis
                     SpawnEmitter("CaveDust", areaRadius, 60, 0.08f, 0.16f, 0.35f, new Color(0.78f, 0.72f, 0.62f, 0.48f), new Vector3(0.1f, -0.35f, 0.1f), 2.5f, 6.0f, false);

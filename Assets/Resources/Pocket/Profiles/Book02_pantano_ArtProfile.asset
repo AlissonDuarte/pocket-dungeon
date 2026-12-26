@@ -16,31 +16,31 @@ MonoBehaviour:
   bookId: pantano
   displayName: "Livro 2 \u2014 P\xE2ntano Podre"
   tileSize: 4
-  sunColor: {r: 0.84705883, g: 0.9411765, b: 0.72156864, a: 1}
-  sunIntensity: 0.95
-  sunEuler: {x: 46, y: -28, z: 0}
+  sunColor: {r: 0.9647059, g: 0.8117647, b: 0.5686275, a: 1}
+  sunIntensity: 0.77
+  sunEuler: {x: 34, y: -33, z: 0}
   shadowStrength: 0.72
-  ambientSky: {r: 0.36862746, g: 0.5019608, b: 0.45490196, a: 1}
-  ambientEquator: {r: 0.23529412, g: 0.34901962, b: 0.3019608, a: 1}
-  ambientGround: {r: 0.105882354, g: 0.16862746, b: 0.13725491, a: 1}
-  cameraBackground: {r: 0.078431375, g: 0.14901961, b: 0.13333334, a: 1}
+  ambientSky: {r: 0.3372549, g: 0.43529412, b: 0.3764706, a: 1}
+  ambientEquator: {r: 0.25490198, g: 0.3019608, b: 0.22352941, a: 1}
+  ambientGround: {r: 0.10980392, g: 0.14901961, b: 0.11372549, a: 1}
+  cameraBackground: {r: 0.13333334, g: 0.2, b: 0.16470589, a: 1}
   fogEnabled: 1
   fogMode: 3
-  fogColor: {r: 0.15686275, g: 0.29411766, b: 0.2509804, a: 1}
+  fogColor: {r: 0.20392157, g: 0.32156864, b: 0.2627451, a: 1}
   fogStart: 24
   fogEnd: 68
-  fogDensity: 0.028
+  fogDensity: 0.033
   bloomThreshold: 0.8
   bloomIntensity: 0.72
   bloomScatter: 0.72
   vignetteIntensity: 0.28
   vignetteSmoothness: 0.48
   vignetteColor: {r: 0.047058824, g: 0.101960786, b: 0.08627451, a: 1}
-  postExposure: 0.05
-  contrast: 10
-  saturation: 8
+  postExposure: -0.12
+  contrast: 15
+  saturation: -6
   splitToningShadows: {r: 0.10980392, g: 0.2, b: 0.21960784, a: 1}
-  splitToningHighlights: {r: 0.8627451, g: 0.9490196, b: 0.7137255, a: 1}
+  splitToningHighlights: {r: 0.9490196, g: 0.8235294, b: 0.60784316, a: 1}
   splitToningBalance: 0
   primaryTexturePrefix: L02_pantano_turfa_musgo
   secondaryTexturePrefix: L02_pantano_lama_tabuas

@@ -53,6 +53,8 @@ namespace PocketDungeon
                 return;
             }
             if(Array.IndexOf(arguments,"--verify")>=0){StartCoroutine(VerifyPlayer());return;}
+            int swampCapture=Array.IndexOf(arguments,"--capture-swamp");
+            if(swampCapture>=0&&swampCapture+1<arguments.Length){StartCoroutine(CaptureSwamp(arguments[swampCapture+1]));return;}
             int capture=Array.IndexOf(arguments,"--capture");
             if(capture>=0&&capture+1<arguments.Length){StartCoroutine(CaptureSet(arguments[capture+1]));return;}
             previewUnlocked=Array.Exists(arguments,a=>a=="--tudo");

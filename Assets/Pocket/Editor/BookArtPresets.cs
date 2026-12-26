@@ -42,14 +42,14 @@ namespace PocketDungeon.Art
                 case 2: // Pântano Podre
                     p.bookId = "pantano";
                     p.displayName = "Livro 2 — Pântano Podre";
-                    p.sunColor = Hex("#D8F0B8"); p.sunIntensity = 0.95f; p.sunEuler = new Vector3(46f, -28f, 0f); p.shadowStrength = 0.72f;
-                    p.ambientSky = Hex("#5E8074"); p.ambientEquator = Hex("#3C594D"); p.ambientGround = Hex("#1B2B23");
-                    p.cameraBackground = Hex("#142622");
-                    p.fogMode = FogMode.ExponentialSquared; p.fogColor = Hex("#284B40"); p.fogDensity = 0.028f;
+                    p.sunColor = Hex("#F6CF91"); p.sunIntensity = 0.77f; p.sunEuler = new Vector3(34f, -33f, 0f); p.shadowStrength = 0.72f;
+                    p.ambientSky = Hex("#566F60"); p.ambientEquator = Hex("#414D39"); p.ambientGround = Hex("#1C261D");
+                    p.cameraBackground = Hex("#22332A");
+                    p.fogMode = FogMode.ExponentialSquared; p.fogColor = Hex("#345243"); p.fogDensity = 0.033f;
                     p.bloomThreshold = 0.80f; p.bloomIntensity = 0.72f; p.bloomScatter = 0.72f;
                     p.vignetteIntensity = 0.28f; p.vignetteSmoothness = 0.48f; p.vignetteColor = Hex("#0C1A16");
-                    p.postExposure = 0.05f; p.contrast = 10f; p.saturation = 8f;
-                    p.splitToningShadows = Hex("#1C3338"); p.splitToningHighlights = Hex("#DCF2B6");
+                    p.postExposure = -0.12f; p.contrast = 15f; p.saturation = -6f;
+                    p.splitToningShadows = Hex("#1C3338"); p.splitToningHighlights = Hex("#F2D29B");
                     p.primaryTexturePrefix = "L02_pantano_turfa_musgo"; p.secondaryTexturePrefix = "L02_pantano_lama_tabuas";
                     p.primaryEmissionIntensity = 0f; p.secondaryEmissionIntensity = 0f;
                     break;
