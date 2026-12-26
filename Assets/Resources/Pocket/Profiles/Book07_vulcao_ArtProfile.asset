@@ -26,13 +26,13 @@ MonoBehaviour:
   cameraBackground: {r: 0.10980392, g: 0.050980393, b: 0.047058824, a: 1}
   fogEnabled: 1
   fogMode: 1
-  fogColor: {r: 0.21176471, g: 0.09411765, b: 0.078431375, a: 1}
-  fogStart: 22
-  fogEnd: 64
+  fogColor: {r: 0.32156864, g: 0.09411765, b: 0.0627451, a: 1}
+  fogStart: 13
+  fogEnd: 40
   fogDensity: 0.015
-  bloomThreshold: 0.92
-  bloomIntensity: 0.52
-  bloomScatter: 0.66
+  bloomThreshold: 0.72
+  bloomIntensity: 1.15
+  bloomScatter: 0.76
   vignetteIntensity: 0.3
   vignetteSmoothness: 0.5
   vignetteColor: {r: 0.101960786, g: 0.03137255, b: 0.019607844, a: 1}
@@ -46,8 +46,8 @@ MonoBehaviour:
   secondaryTexturePrefix: L07_vulcao_lava_crosta
   primaryTiling: 1
   secondaryTiling: 1
-  primaryEmissionIntensity: 1.45
-  secondaryEmissionIntensity: 1.35
+  primaryEmissionIntensity: 1.6
+  secondaryEmissionIntensity: 2.4
   floorPrefabs: []
   wallPrefabs: []
   edgePropPrefabs: []

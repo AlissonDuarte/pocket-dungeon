@@ -26,13 +26,13 @@ MonoBehaviour:
   cameraBackground: {r: 0.0627451, g: 0.07058824, b: 0.14901961, a: 1}
   fogEnabled: 1
   fogMode: 1
-  fogColor: {r: 0.13333334, g: 0.14117648, b: 0.2784314, a: 1}
-  fogStart: 26
-  fogEnd: 74
+  fogColor: {r: 0.13333334, g: 0.14509805, b: 0.32156864, a: 1}
+  fogStart: 16
+  fogEnd: 48
   fogDensity: 0.015
-  bloomThreshold: 0.95
-  bloomIntensity: 0.45
-  bloomScatter: 0.65
+  bloomThreshold: 0.8
+  bloomIntensity: 0.78
+  bloomScatter: 0.7
   vignetteIntensity: 0.26
   vignetteSmoothness: 0.48
   vignetteColor: {r: 0.047058824, g: 0.050980393, b: 0.12156863, a: 1}
@@ -46,7 +46,7 @@ MonoBehaviour:
   secondaryTexturePrefix: L08_torre_madeira_mogno
   primaryTiling: 1
   secondaryTiling: 1
-  primaryEmissionIntensity: 1.1
+  primaryEmissionIntensity: 1.25
   secondaryEmissionIntensity: 0
   floorPrefabs: []
   wallPrefabs: []

@@ -43,6 +43,15 @@ namespace PocketDungeon
         {
             Initialize();
             var arguments=Environment.GetCommandLineArgs();
+            int pdtest=Array.FindIndex(arguments,a=>a=="-pdtest"||a=="--pdtest");
+            if(pdtest>=0)
+            {
+                string scenario=pdtest+1<arguments.Length&&!arguments[pdtest+1].StartsWith("-")?arguments[pdtest+1]:"all";
+                int pdout=Array.FindIndex(arguments,a=>a=="-pdout"||a=="--pdout");
+                string outDir=pdout>=0&&pdout+1<arguments.Length?arguments[pdout+1]:null;
+                StartCoroutine(RunPdTests(scenario,outDir));
+                return;
+            }
             if(Array.IndexOf(arguments,"--verify")>=0){StartCoroutine(VerifyPlayer());return;}
             int capture=Array.IndexOf(arguments,"--capture");
             if(capture>=0&&capture+1<arguments.Length){StartCoroutine(CaptureSet(arguments[capture+1]));return;}

@@ -28,9 +28,9 @@ namespace PocketDungeon.Art
             ("L05_gelo_lago_rachado",     0.90f, 0.85f, 0.00f, 1.35f),
             ("L06_floresta_solo_humus",   0.38f, 1.00f, 0.00f, 1.85f),
             ("L06_floresta_pedra_musgo",  0.38f, 1.05f, 0.00f, 1.45f),
-            ("L07_vulcao_basalto_brasas", 0.44f, 1.15f, 1.35f, 1.65f),
-            ("L07_vulcao_lava_crosta",    0.58f, 0.90f, 1.25f, 1.50f),
-            ("L08_torre_marmore_astral",  0.74f, 0.85f, 1.05f, 1.20f),
+            ("L07_vulcao_basalto_brasas", 0.44f, 1.15f, 1.60f, 1.65f),
+            ("L07_vulcao_lava_crosta",    0.58f, 0.90f, 2.40f, 1.50f),
+            ("L08_torre_marmore_astral",  0.74f, 0.85f, 1.25f, 1.20f),
             ("L08_torre_madeira_mogno",   0.64f, 0.85f, 0.00f, 1.30f),
         };
 

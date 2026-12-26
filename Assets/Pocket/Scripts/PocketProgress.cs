@@ -35,7 +35,8 @@ namespace PocketDungeon
                 return -1;
             }
         }
-        static string FilePath => Path.Combine(Application.persistentDataPath,"journal.json");
+        internal static string OverrideFilePath;
+        static string FilePath => !string.IsNullOrEmpty(OverrideFilePath) ? OverrideFilePath : Path.Combine(Application.persistentDataPath,"journal.json");
         public static Journal Read()
         {
             try { return File.Exists(FilePath) ? JsonUtility.FromJson<Journal>(File.ReadAllText(FilePath)) ?? new() : new(); }

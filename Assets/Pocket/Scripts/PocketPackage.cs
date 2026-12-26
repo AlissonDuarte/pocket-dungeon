@@ -35,7 +35,8 @@ namespace PocketDungeon
     }
     public sealed class MockPocketStore : IPocketStore
     {
-        static string FilePath => Path.Combine(Application.persistentDataPath,"entitlements.json");
+        internal static string OverrideFilePath;
+        static string FilePath => !string.IsNullOrEmpty(OverrideFilePath) ? OverrideFilePath : Path.Combine(Application.persistentDataPath,"entitlements.json");
         readonly PocketEntitlements entitlements;
         public bool IsSimulation { get; }
         public MockPocketStore(bool simulation)
@@ -47,6 +48,15 @@ namespace PocketDungeon
         PocketReceipt Receipt(string id) => Array.Find(entitlements.items??Array.Empty<PocketReceipt>(),r=>r!=null&&r.dlcId==id);
         public bool Owns(string id) => Receipt(id)?.owned==true;
         public bool Unlocked(string id) => Owns(id)&&Receipt(id)?.unlocked==true;
+        public void SetEntitlement(string id, bool owned, bool unlocked, string source = "qa_test")
+        {
+            if (!IsSimulation || string.IsNullOrWhiteSpace(id)) return;
+            var list = new System.Collections.Generic.List<PocketReceipt>(entitlements.items ?? Array.Empty<PocketReceipt>());
+            list.RemoveAll(x => x == null || x.dlcId == id);
+            list.Add(new PocketReceipt { dlcId = id, owned = owned, unlocked = owned && unlocked, source = source, acquiredUtc = DateTime.UtcNow.ToString("O") });
+            entitlements.items = list.ToArray();
+            SaveEntitlements();
+        }
         public bool SimulatePurchase(string id,bool immediateUnlock)
         {
             if(!IsSimulation||string.IsNullOrWhiteSpace(id))return false;
@@ -55,12 +65,16 @@ namespace PocketDungeon
             list.RemoveAll(x=>x==null||x.dlcId==id);
             list.Add(new PocketReceipt{dlcId=id,owned=true,unlocked=immediateUnlock,source="mock_store",acquiredUtc=DateTime.UtcNow.ToString("O")});
             entitlements.items=list.ToArray();
+            SaveEntitlements();
+            return true;
+        }
+        void SaveEntitlements()
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             var pending=FilePath+".new";
             File.WriteAllText(pending,JsonUtility.ToJson(entitlements,true));
             if(File.Exists(FilePath))File.Replace(pending,FilePath,FilePath+".bak");
             else File.Move(pending,FilePath);
-            return true;
         }
     }
     public sealed partial class PocketGame

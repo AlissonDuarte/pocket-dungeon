@@ -160,6 +160,29 @@ namespace PocketDungeon.Editor
                 mat.renderQueue = (int)RenderQueue.Transparent;
                 EditorUtility.SetDirty(mat);
             }
+
+            Shader partSh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlit;
+            if (partSh != null)
+            {
+                CreateParticleMat("Assets/Resources/Pocket/ParticleAlpha.mat", partSh, additive: false);
+                CreateParticleMat("Assets/Resources/Pocket/ParticleAdditive.mat", partSh, additive: true);
+            }
+        }
+
+        static void CreateParticleMat(string path, Shader sh, bool additive)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+            mat.shader = sh;
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", additive ? 2f : 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            if (additive) mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
         }
 
         static void ReimportUiAndDecals()

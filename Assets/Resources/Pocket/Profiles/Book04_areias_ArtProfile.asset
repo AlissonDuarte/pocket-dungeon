@@ -26,13 +26,13 @@ MonoBehaviour:
   cameraBackground: {r: 0.18039216, g: 0.13725491, b: 0.1882353, a: 1}
   fogEnabled: 1
   fogMode: 1
-  fogColor: {r: 0.78039217, g: 0.60784316, b: 0.40784314, a: 1}
-  fogStart: 28
-  fogEnd: 78
+  fogColor: {r: 0.7882353, g: 0.6039216, b: 0.3882353, a: 1}
+  fogStart: 18
+  fogEnd: 54
   fogDensity: 0.015
-  bloomThreshold: 1.15
-  bloomIntensity: 0.28
-  bloomScatter: 0.55
+  bloomThreshold: 0.95
+  bloomIntensity: 0.45
+  bloomScatter: 0.62
   vignetteIntensity: 0.22
   vignetteSmoothness: 0.45
   vignetteColor: {r: 0.16862746, g: 0.105882354, b: 0.07058824, a: 1}

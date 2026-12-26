@@ -18,12 +18,39 @@ namespace PocketDungeon
         static readonly string[] Boons={"Lâmina em Brasa","Passo Gélido","Sede de Batalha","Fúria","Pele de Pedra","Escudo de Espinhos","Eco","Pés de Vento","Tinta Viva"};
         void AddItem(string kind,Vector3 p,int area,int id,string model,Color tint)
         {
-            float size=kind=="portal"?3.0f:kind=="jaula"?1.8f:.95f;
-            var go=Model(model,p,world,size,0);
-            if(!go)
-                go=Primitive(kind is "placa" or "salto"?PrimitiveType.Cylinder:PrimitiveType.Cube,kind,
-                    p+Vector3.up*(kind=="placa" ? .04f:.31f),kind=="placa"?new Vector3(1.3f,.06f,1.3f):new Vector3(.82f,.62f,.82f),tint,world);
-            items.Add(new Interactive{kind=kind,position=p,area=area,id=id,model=go});
+            if (string.IsNullOrEmpty(model))
+            {
+                model = kind switch
+                {
+                    "carrinho" => "hex/wheelbarrow",
+                    "alavanca" => "bits/post_lantern",
+                    "relíquia" => "models/crown",
+                    "salto" => "bits/shrine_candles",
+                    "placa" => "dungeon/floor_tile_small_decorated",
+                    _ => null
+                };
+            }
+            else if (model == "worlds/pedestal")
+            {
+                model = selectedBook switch
+                {
+                    1 => "bits/shrine_candles",
+                    2 => "dungeon/crates_stacked",
+                    7 => "dungeon/shelf_small_candles",
+                    _ => "bits/shrine_candles"
+                };
+            }
+            float size = kind == "portal" ? 3.0f : kind == "jaula" ? 1.8f : kind == "placa" ? 0.14f : 1.15f;
+            bool fitFoot = kind == "placa";
+            var go = Model(model, p, world, size, 0, fitFootprint: fitFoot, maxFootprint: fitFoot ? 1.45f : 1.6f);
+            if (kind == "pedestal" && selectedBook == 1)
+                Model("polytope/PT_Fruit_Tree_01_stump", p, world, 0.55f, id * 55f, maxFootprint: 1.35f);
+            if (kind == "salto")
+                PlaceDecal("decal_heroi_anel", p + Vector3.up * 0.03f, 2.1f, 0f, new Color(0.75f, 0.58f, 1f, 0.85f), world);
+            if (!go)
+                go = Primitive(kind is "placa" or "salto" ? PrimitiveType.Cylinder : PrimitiveType.Cube, kind,
+                    p + Vector3.up * (kind == "placa" ? .04f : .31f), kind == "placa" ? new Vector3(1.3f, .06f, 1.3f) : new Vector3(.82f, .62f, .82f), tint, world);
+            items.Add(new Interactive { kind = kind, position = p, area = area, id = id, model = go });
         }
         void UpdateProgress(float dt)
         {

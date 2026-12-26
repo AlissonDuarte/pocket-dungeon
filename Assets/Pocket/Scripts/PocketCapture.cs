@@ -18,7 +18,9 @@ namespace PocketDungeon
                 int zone=System.Array.FindIndex(book.areas,x=>x.key==(i is 1 or 7?"hub":"sala1"));
                 currentArea=Mathf.Max(0,zone);
                 visited.Add(currentArea);
-                hero.position=ZoneCenter(currentArea);
+                Vector3 center = ZoneCenter(currentArea);
+                hero.position = center;
+                if (ambientParticles) ambientParticles.MoveTo(center, 2.8f);
                 CameraFollow(true);
                 PlayHero("Attack_A");
                 UpdateProgress(.04f);
@@ -50,7 +52,7 @@ namespace PocketDungeon
             texture.Apply();
             byte[] png = texture.EncodeToPNG();
             File.WriteAllBytes(Path.Combine(folder,name+".png"), png);
-            File.WriteAllBytes(Path.Combine(folder,name+"_v2.png"), png);
+            File.WriteAllBytes(Path.Combine(folder,name+"_v3.png"), png);
             RenderTexture.active=previous;
             view.targetTexture=null;
             Destroy(target);

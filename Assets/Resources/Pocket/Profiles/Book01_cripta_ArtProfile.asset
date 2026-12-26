@@ -27,12 +27,12 @@ MonoBehaviour:
   fogEnabled: 1
   fogMode: 1
   fogColor: {r: 0.15294118, g: 0.12941177, b: 0.21176471, a: 1}
-  fogStart: 24
-  fogEnd: 68
+  fogStart: 16
+  fogEnd: 48
   fogDensity: 0.015
-  bloomThreshold: 1.05
-  bloomIntensity: 0.35
-  bloomScatter: 0.62
+  bloomThreshold: 0.9
+  bloomIntensity: 0.55
+  bloomScatter: 0.66
   vignetteIntensity: 0.24
   vignetteSmoothness: 0.45
   vignetteColor: {r: 0.05490196, g: 0.043137256, b: 0.078431375, a: 1}

@@ -103,7 +103,7 @@ namespace PocketDungeon
             Label(title,image.transform,10,2,w-20,h-4,size,parchment,true,true);
             return button;
         }
-        Button CircleSlot(string iconKey, string badgeText, Transform parent, float x, float y, float diameter, Action use, out Text badge)
+        Button CircleSlot(string iconKey, string keyLabel, Transform parent, float x, float y, float diameter, Action use, out Text badge)
         {
             var ring = UiSprite("ui_slot_circle");
             var bg = Fill(parent, x, y, diameter, diameter, ring ? Color.white : new Color(.20f, .16f, .24f, .95f), 0, 1, ring);
@@ -115,11 +115,16 @@ namespace PocketDungeon
             var iconSp = UiSprite(iconKey);
             if (iconSp)
             {
-                float pad = diameter * 0.23f;
-                var ic = Fill(bg.transform, pad, pad - 3f, diameter - pad * 2f, diameter - pad * 2f, Color.white, 0, 1, iconSp);
+                float pad = diameter * 0.24f;
+                var ic = Fill(bg.transform, pad, pad, diameter - pad * 2f, diameter - pad * 2f, Color.white, 0, 1, iconSp);
                 ic.preserveAspect = true;
             }
-            badge = Label(badgeText, bg.transform, -12f, diameter - 24f, diameter + 24f, 22f, 13, parchment, true, true);
+
+            // Badge ui_keycap_badge encaixado fora da borda inferior do anel (sem texto sobreposto ao círculo!)
+            var capSp = UiSprite("ui_keycap_badge", 10f);
+            float capW = keyLabel.Length > 2 ? 46f : 38f, capH = 23f;
+            var cap = Fill(bg.transform, (diameter - capW) * 0.5f, diameter - 5f, capW, capH, Color.white, 0, 1, capSp);
+            badge = Label(keyLabel, cap.transform, 2f, 1f, capW - 4f, capH - 2f, 14, parchment, true, true);
             return btn;
         }
         void ClearUI()
@@ -283,13 +288,13 @@ namespace PocketDungeon
             stick.raycastTarget=true;
             BindPointer(stick.gameObject, e=>Stick(e,stick.rectTransform),e=>touchMove=Vector2.zero,e=>Stick(e,stick.rectTransform));
 
-            var actions=R("Comandos",ui,-398,-236,374,214,1,0);
-            var attack=CircleSlot("icon_ataque", "Ataque [J]", actions, 250, 96, 108, null, out _);
+            var actions=R("Comandos",ui,-402,-246,378,224,1,0);
+            var attack=CircleSlot("icon_ataque", "J", actions, 252, 92, 106, null, out _);
             BindPointer(attack.gameObject,e=>touchAttack=true,e=>touchAttack=false);
-            CircleSlot("icon_skill", "Skill [K]", actions, 142, 114, 92, () => touchSkill = true, out actionSkill);
-            CircleSlot("icon_esquiva", "Esquiva [␣]", actions, 248, 2, 86, () => touchDodge = true, out actionDodge);
-            CircleSlot("icon_especial", "Especial [I]", actions, 146, 12, 86, () => touchSpecial = true, out _);
-            CircleSlot("icon_interagir", "Interagir [E]", actions, 36, 118, 86, () => touchUse = true, out interact);
+            CircleSlot("icon_skill", "K", actions, 142, 110, 90, () => touchSkill = true, out actionSkill);
+            CircleSlot("icon_esquiva", "SPC", actions, 250, -4, 84, () => touchDodge = true, out actionDodge);
+            CircleSlot("icon_especial", "I", actions, 146, 4, 84, () => touchSpecial = true, out _);
+            CircleSlot("icon_interagir", "E", actions, 34, 114, 84, () => touchUse = true, out interact);
             DrawPlayStatus();
         }
         void Stick(PointerEventData e,RectTransform stick)
@@ -318,9 +323,9 @@ namespace PocketDungeon
             bossBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,boss==null?0:448*boss.hp/boss.max);
             waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
             hint.text=statusClock>0?notice:"";
-            interact.text=NextInteractable() is Interactive next?$"{next.kind} [E]":"Interagir [E]";
-            actionSkill.text=cooldown>0?$"Skill {cooldown:0.0}":"Skill [K]";
-            actionDodge.text=dodgeDelay>0?$"Esquiva {dodgeDelay:0.0}":"Esquiva [␣]";
+            interact.text = "E";
+            actionSkill.text = cooldown > 0 ? $"{cooldown:0.0}" : "K";
+            actionDodge.text = dodgeDelay > 0 ? $"{dodgeDelay:0.0}" : "SPC";
             RefreshMinimap();
         }
         void BuildMinimap()
