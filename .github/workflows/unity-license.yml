@@ -1,0 +1,23 @@
+name: Unity - gerar arquivo de ativacao (.alf)
+
+# Rode uma unica vez em Actions > Run workflow para baixar o .alf e gerar a UNITY_LICENSE
+# em https://license.unity3d.com/manual (licenca Personal gratuita).
+on:
+  workflow_dispatch:
+
+jobs:
+  requestManualActivationFile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gerar arquivo .alf para a versao da Unity do projeto
+        id: getManualLicenseFile
+        uses: game-ci/unity-request-activation-file@v4
+
+      - name: Disponibilizar .alf para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Activation-File
+          path: ${{ steps.getManualLicenseFile.outputs.filePath }}
+          retention-days: 7

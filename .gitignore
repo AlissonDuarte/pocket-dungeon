@@ -4,6 +4,13 @@
 /Logs/
 /UserSettings/
 /Build/
+/build/
+*.ipa
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+vendor/bundle/
 *.csproj
 *.sln
 /Tools/*.log
