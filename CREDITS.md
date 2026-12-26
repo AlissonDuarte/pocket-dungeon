@@ -8,7 +8,8 @@
 ## Shaders e efeitos
 - **Simple Water Shader URP** por IgniteCoders (Unity Asset Store, EULA padrão): água do Pântano.
 - **Pure Volumetric Fog** (Unity Asset Store, EULA padrão): névoa volumétrica.
-- Partículas, teias, tábuas, cordas e fosso emissivo: procedurais, feitos no próprio código (sem asset externo).
+- **Kenney Particle Pack** por Kenney (kenney.nl, licença **CC0 1.0**, instalado em `Assets/Resources/Pocket/VfxPack/`, 76 texturas 512×512 normalizadas para URP): partículas de slash, faíscas, fogo, fumaça, anéis mágicos, trilhas, cura, escudo e status (veneno, gelo, queimadura, atordoamento).
+- Teias, tábuas, cordas, espinhos 3D e fosso emissivo: procedurais, feitos no próprio código.
 
 ## Pacotes CC0 previstos (ainda não importados)
-- Quaternius e Kenney (CC0 1.0): registrar aqui o pacote e o arquivo quando algum modelo for importado.
+- Quaternius (CC0 1.0): registrar aqui o pacote e o arquivo quando algum modelo for importado.

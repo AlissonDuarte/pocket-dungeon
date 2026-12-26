@@ -202,7 +202,9 @@ namespace PocketDungeon
             ClearWorld(); board=new Board(book);
             mode=1; time=0; fighting=-1; currentArea=0; action=0; skillTimerReset();
             maxHealth=journal.MaxHealth; health=maxHealth; special=0; won=false; forward=Vector3.forward;
+            ResetV18Effects();
             BuildMap();
+            BuildTileSpikes();
             var spawn=book.cells.FirstOrDefault(t=>t.c=="P"&&t.area==0) ?? book.cells.First(t=>t.area==0);
             hero=new GameObject("Viajante").transform; hero.SetParent(world); hero.position=board.Center(spawn);
             costume=NativeModel("models/guardian",hero.position,hero,1f,0)?.transform;
@@ -241,6 +243,7 @@ namespace PocketDungeon
 
         void Update()
         {
+            if(!captureMode && mode==7){UpdateQuestPanelInput();return;}
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
             float dt=Mathf.Min(Time.deltaTime,.045f);
@@ -258,10 +261,12 @@ namespace PocketDungeon
             UpdateProgress(dt);
             UpdateFoes(dt);AnimateFoes(dt);TurnResidents(dt);
             UpdateHazards(dt);
+            UpdateV18Traps(dt);
             UpdateLoot(dt);
             UpdateSwampWater(dt);
             UpdateSustain(dt);
             UpdateV16Vfx(dt);
+            UpdateStatusVfx(dt);
             UpdateV17AmbientFauna(dt);
             UpdateMissions(dt);
             CameraFollow(false);

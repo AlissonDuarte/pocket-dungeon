@@ -26,6 +26,7 @@ namespace PocketDungeon.Editor
         {
             bool isUi = assetPath.StartsWith("Assets/Resources/Pocket/UI/");
             bool isDecal = assetPath.StartsWith("Assets/Resources/Pocket/Decals/");
+            bool isVfx = assetPath.StartsWith("Assets/Resources/Pocket/VfxPack/");
             var tex = (TextureImporter)assetImporter;
             // Flat KayKit swatches: block compression leaves visible squares on the characters.
             if (assetPath.StartsWith("Assets/Resources/Pocket/Palettes/") && !assetPath.Contains("/PT_"))
@@ -36,13 +37,13 @@ namespace PocketDungeon.Editor
                 tex.maxTextureSize = 2048;
                 return;
             }
-            if (!isUi && !isDecal) return;
+            if (!isUi && !isDecal && !isVfx) return;
             tex.textureType = TextureImporterType.Default;
             tex.sRGBTexture = true;
             tex.alphaSource = TextureImporterAlphaSource.FromInput;
             tex.alphaIsTransparency = true;
             tex.wrapMode = TextureWrapMode.Clamp;
-            tex.mipmapEnabled = isDecal;
+            tex.mipmapEnabled = isDecal || isVfx;
             tex.npotScale = TextureImporterNPOTScale.None;
             tex.textureCompression = TextureImporterCompression.Uncompressed;
             tex.maxTextureSize = 1024;

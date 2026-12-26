@@ -58,6 +58,7 @@ namespace PocketDungeon
             mandatory = null; moveInput = stillTime = sealClock = 0; missionPrompt = "";
             dialog = null; dice = null; bar = null;
             ResetMissionBonuses();
+            ResetQuestTracking();
         }
 
         void SetupMissions()
@@ -363,10 +364,10 @@ namespace PocketDungeon
 
         Vector3? MissionObjective()
         {
+            var tracked = ActiveTrackedMission();
+            if (tracked != null) return SequentialQuestTarget(tracked);
             if (MandatoryDone || mandatory == null) return null;
-            if (mandatory.target != null) return mandatory.target();
-            var prop = mandatory.props.Where(p => p.live).OrderBy(p => Distance(p.position, hero.position)).FirstOrDefault();
-            return prop?.position;
+            return SequentialQuestTarget(mandatory);
         }
     }
 }

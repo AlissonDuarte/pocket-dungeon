@@ -69,8 +69,8 @@ namespace PocketDungeon
             {
                 case 1:
                     glacial=!glacial;
-                    Schedule(target,aim,ultimate?3.5f:2.4f,3,.45f,damage,true,false);
-                    if(ultimate)Schedule(target,aim,3,3,1.3f,damage*.45f,true,false);
+                    Schedule(target,aim,ultimate?3.5f:2.4f,3,.45f,damage,true,false,glacial?StrikeStyle.Ice:StrikeStyle.Fire);
+                    if(ultimate)Schedule(target,aim,3,3,1.3f,damage*.45f,true,false,glacial?StrikeStyle.Ice:StrikeStyle.Fire);
                     foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3))
                     {
                         if(glacial){if(f.burn>0)Damage(f,journal.Damage*journal.Magic*1.2f);f.slow=2;}
@@ -94,14 +94,14 @@ namespace PocketDungeon
                     {f.stun=1.8f;f.burn=3;}
                     if(ultimate)
                     {
-                        for(int i=0;i<6;i++)Schedule(position,Quaternion.Euler(0,i*60,0)*aim,.7f,9,.35f,damage*.72f,true,true);
-                        health=Mathf.Min(MaxNow,health+12);
+                        for(int i=0;i<6;i++)Schedule(position,Quaternion.Euler(0,i*60,0)*aim,.7f,9,.35f,damage*.72f,true,true,StrikeStyle.Poison);
+                        health=Mathf.Min(MaxNow,health+12);VfxHealBurst(hero.position);
                     }
-                    else Schedule(target,aim,3,3,.23f,damage,true,false);
+                    else Schedule(target,aim,3,3,.23f,damage,true,false,StrikeStyle.Poison);
                     break;
                 case 4:
                     if(ultimate){radiant=6;PlayHero("Charge");}
-                    else{Schedule(target,aim,2.4f,2,.30f,damage,true,false);health=Mathf.Min(MaxNow,health+8*journal.Magic);}
+                    else{Schedule(target,aim,2.4f,2,.30f,damage,true,false,StrikeStyle.Arcane);health=Mathf.Min(MaxNow,health+8*journal.Magic);VfxHealBurst(hero.position);}
                     break;
                 case 5:
                     if(ultimate)

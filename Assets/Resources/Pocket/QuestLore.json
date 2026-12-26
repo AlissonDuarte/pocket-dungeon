@@ -1,0 +1,673 @@
+{
+  "quests": [
+    {
+      "id": "1.1",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "Chave do Ossário",
+      "resumo": "Encontre a chave no beco leste para destrancar a arena do Rei Esqueleto.",
+      "historia": "O aprendiz que selou esta cripta trancou o salão real às pressas e escondeu a chave perto dos suprimentos antes de fugir. Sem ela, o portão de ossos permanece imóvel diante da arena. Recupere a chave de latão para encarar o soberano da cripta e conter o vazamento do livro.",
+      "etapas": [
+        "Vá até a ala de Suprimentos no beco leste e pegue a Chave do Ossário.",
+        "Leve a chave até o portão selado antes da Arena do Rei Esqueleto.",
+        "Interaja com o portão para destrancar a passagem do chefe."
+      ]
+    },
+    {
+      "id": "1.2",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "O Escudeiro Medroso",
+      "resumo": "Liberte o escudeiro preso na cela e escolte-o até a sala segura.",
+      "historia": "Um jovem escudeiro entrou na cripta atrás do seu cavaleiro e acabou trancado nas jaulas com nada além de uma panela na cabeça. Ele morre de medo dos esqueletos, mas ainda guarda suprimentos de reserva na mochila. Solte o rapaz e garanta que ele chegue vivo ao refúgio antes do chefe.",
+      "etapas": [
+        "Encontre o escudeiro preso na cela da área das Jaulas.",
+        "Quebre o cadeado golpeando-o duas vezes (ou derrote o Carcereiro na sala vizinha para usar a chave dele).",
+        "Caminhe perto do escudeiro para escoltá-lo até a sala de Preparação.",
+        "Escolha sua recompensa: Poção de cura para o chefe ou Escudo +20."
+      ]
+    },
+    {
+      "id": "1.3",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "A Lembrança do Aprendiz",
+      "resumo": "Recupere o amuleto do fantasma no caixão marcado por velas.",
+      "historia": "O espírito do aprendiz continua preso na Sala da Guarda porque perdeu o amuleto de proteção antes de cair. Sem essa lembrança, ele não consegue descansar nem enfraquecer a magia que sustenta os ossos. Ache o caixão marcado por velas no claustro e devolva a relíquia para ganhar vantagem contra mortos-vivos.",
+      "etapas": [
+        "Fale com o Fantasma do Aprendiz na Sala da Guarda para liberar os caixões.",
+        "Vá ao Claustro dos Espinhos e procure o caixão cercado por um candelabro de velas.",
+        "Abra o caixão certo para pegar o amuleto.",
+        "Volte ao fantasma e entregue o amuleto para ganhar +15% de dano contra mortos-vivos."
+      ]
+    },
+    {
+      "id": "1.4",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "Os Sinos da Catacumba",
+      "resumo": "Ouça a melodia da lápide musical e toque os três sinos na mesma ordem.",
+      "historia": "Os guardiões antigos escondiam oferendas atrás de uma parede selada por acústica, aberta apenas quando a cantiga fúnebre ecoava na sequência exata. Os sinos coloridos continuam pendurados perto da Sala do Carcereiro, esperando alguém com bom ouvido. Escute a lápide e repita as notas para revelar a cripta lateral.",
+      "etapas": [
+        "Encontre a lápide musical na Sala do Carcereiro e interaja para ouvir a sequência.",
+        "Observe as cores e a ordem em que os três sinos tocam.",
+        "Toque os três sinos na mesma sequência para abrir a cripta lateral."
+      ]
+    },
+    {
+      "id": "1.5",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "Dorminhoco de Ossos",
+      "resumo": "Ande devagar até o baú vigiado sem acordar o esqueleto gigante.",
+      "historia": "Até esqueletos enormes ficam exaustos depois de séculos patrulhando os mesmos corredores úmidos. Este guerreiro cochila pesado ao lado de um baú, mas tem sono leve para passos apressados e golpes no ar. Caminhe devagar, sem correr nem esquivar, para pegar o tesouro antes que ele desperte furioso.",
+      "etapas": [
+        "Localize o esqueleto gigante roncando no Claustro dos Espinhos.",
+        "Ao se aproximar, mova-se devagar e evite atacar ou usar a esquiva.",
+        "Abra o baú vigiado silenciosamente para pegar o item antes que ele acorde."
+      ]
+    },
+    {
+      "id": "1.6",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "O Caixão Dourado",
+      "resumo": "Abra o caixão dourado e sobreviva à emboscada de ratos e morcegos.",
+      "historia": "Um caixão banhado a ouro reluz no meio da Sala dos Enigmas, bom demais para estar vazio em uma masmorra amaldiçoada. Ratos de ossário e morcegos-de-cera fizeram ninho dentro do relicário, protegendo o equipamento raro deixado ali. Encare o risco, limpe o enxame e conquiste o saque dourado.",
+      "etapas": [
+        "Encontre o caixão dourado brilhante na Sala dos Enigmas.",
+        "Interaja com o caixão para abri-lo e disparar a emboscada.",
+        "Derrote todos os ratos e morcegos para receber um equipamento raro."
+      ]
+    },
+    {
+      "id": "1.7",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "Guia do Escaravelho-Vela",
+      "resumo": "Poupe os escaravelhos-vela, siga sua luz até a rachadura e quebre a parede.",
+      "historia": "Pequenos escaravelhos carregam pingos de cera acesa nas costas para iluminar as frestas por onde passam. Os que vivem na Descida para o Fosso conhecem uma passagem secreta atrás de uma rachadura, mas fogem se forem atacados. Proteja sua luz frágil, siga o besouro guia e derrube a parede falsa.",
+      "etapas": [
+        "Encontre os escaravelhos-vela na Descida para o Fosso sem golpeá-los.",
+        "Aproxime-se para que o escaravelho guia comece a andar e acompanhe sua luz.",
+        "Quando ele parar diante da rachadura na parede, golpeie-a para abrir o baú secreto."
+      ]
+    },
+    {
+      "id": "1.8",
+      "livro": "Cripta do Aprendiz",
+      "titulo": "O Dado Esquecido do Mestre",
+      "resumo": "Encontre a lápide marcada com o número 20 e golpeie-a três vezes.",
+      "historia": "Entre as jaulas da cripta, alguém esculpiu um 20 discreto na pedra em homenagem às noites em que tudo se decidia na rolagem de um dado. Dizem que despertar essa lembrança traz de volta a antiga mesa do Mestre e um manto digno de jogador veterano. Procure a lápide escondida e dê três pancadas certeiras para revelar o segredo.",
+      "etapas": [
+        "Procure nos cantos afastados das Jaulas a lápide marcada com o número 20.",
+        "Golpeie a lápide três vezes até ela se desfazer.",
+        "Revele a mesa secreta e desbloqueie a Capa Quadriculada."
+      ]
+    },
+    {
+      "id": "2.1",
+      "livro": "Pântano Podre",
+      "titulo": "Os Dois Selos das Ilhas",
+      "resumo": "Pegue os selos de Musgo e de Âmbar nas ilhas e encaixe-os nos pedestais centrais.",
+      "historia": "O arquipélago do Pântano Podre trancou a ponte do Sapo Rei dividindo a trava entre duas ilhas tomadas por monstros. Sem os selos de Musgo e de Âmbar brilhando juntos na Clareira Central, o portão de raízes não cede. Atravesse a lama, recupere os dois artefatos e acenda os pedestais para liberar o chefe.",
+      "etapas": [
+        "Vá ao Ninho dos Slimes e pegue o Selo de Musgo.",
+        "Vá às Raízes Altas e pegue o Selo de Âmbar.",
+        "Leve os dois selos até os pedestais brilhantes na Clareira Central e encaixe cada um no seu lugar."
+      ]
+    },
+    {
+      "id": "2.2",
+      "livro": "Pântano Podre",
+      "titulo": "O Antídoto do Herborista",
+      "resumo": "Colha três ervas no lodo e leve ao herborista para ganhar proteção contra ácido.",
+      "historia": "O velho herborista do pântano sabe que o veneno do Sapo Rei corrói até a armadura mais grossa. Ele prometeu destilar um frasco protetor, mas as únicas ervas capazes de cortar o ácido brotam no meio do Ninho dos Slimes. Colha três mudas na ilha oeste e volte ao eremita antes de encarar o rei anfíbio.",
+      "etapas": [
+        "Fale com o Velho Herborista na Clareira Central.",
+        "Siga até o Ninho dos Slimes e colha as 3 ervas brilhantes.",
+        "Retorne ao herborista para receber o frasco contra ácido para a luta do chefe."
+      ]
+    },
+    {
+      "id": "2.3",
+      "livro": "Pântano Podre",
+      "titulo": "Pontes que Afundam",
+      "resumo": "Puxe a alavanca e pise nas três pontes antes que afundem em 15 segundos.",
+      "historia": "Um contrabandista amarrou seu baú de espólios a engrenagens velhas sob a turfa ácida do Poço Tóxico. Quando a alavanca é puxada, três passarelas de madeira sobem por apenas quinze segundos antes de voltarem para o fundo do brejo. Acione o mecanismo e atravesse rápido todas as tábuas para erguer o baú escondido.",
+      "etapas": [
+        "Encontre e puxe a alavanca das pontes no Poço Tóxico.",
+        "Corra e pise nas 3 passarelas iluminadas antes que o tempo de 15 segundos acabe.",
+        "Quando o baú subir das águas, interaja com ele para pegar a recompensa."
+      ]
+    },
+    {
+      "id": "2.4",
+      "livro": "Pântano Podre",
+      "titulo": "Caldeirão de Magia Selvagem",
+      "resumo": "Derrote a Bruxa do Lodo e jogue uma moeda no caldeirão para tentar a sorte.",
+      "historia": "Na cabana fumegante, a Bruxa do Lodo ferve uma mistura tão instável que ninguém sabe se sai bênção ou travessura. Os moradores do pântano dizem que o caldo responde apenas a quem paga uma moeda de ouro como oferenda. Vença a dona da cabana e jogue sua ficha na magia selvagem, pronto para sair mais forte, curado ou coaxando.",
+      "etapas": [
+        "Chegue à Cabana da Bruxa do Lodo e derrote a mini-chefe que vigia o local.",
+        "Tenha pelo menos 1 moeda e interaja com o caldeirão borbulhante.",
+        "Receba o efeito sorteado pela magia selvagem."
+      ]
+    },
+    {
+      "id": "2.5",
+      "livro": "Pântano Podre",
+      "titulo": "Pescaria do Peixe-Lama",
+      "resumo": "Ache a poça escondida nas Jaulas e acerte a barra para fisgar o peixe-lama.",
+      "historia": "Nos fundos das Jaulas formou-se uma poça funda onde um peixe-lama teimoso salta fora da água para provocar quem passa. Além de tesouros perdidos no barro, esse peixe tem um cheiro irresistível para certos habitantes elegantes do pântano. Lance a linha na poça e toque no momento certo para puxá-lo na sacola.",
+      "etapas": [
+        "Explore os cantos das Jaulas até achar a poça com o peixe-lama saltando.",
+        "Interaja com a poça para iniciar o minijogo de pesca.",
+        "Toque em Puxar quando o marcador entrar na faixa verde para fisgar o peixe-lama."
+      ]
+    },
+    {
+      "id": "2.6",
+      "livro": "Pântano Podre",
+      "titulo": "Trio de Libélulas",
+      "resumo": "Siga as libélulas até o baú escondido e jogue um peixe-lama no toco faminto.",
+      "historia": "Três libélulas-lanterna sobrevoam as Ruínas Alagadas como se quisessem guiar alguém até um antigo esconderijo. Ao lado do tesouro, há um toco marcado por patas de anfíbio que espera pelo petisco certo para sair da toca. Acompanhe o trio luminoso, abra o baú e entregue um peixe-lama para ganhar um novo amigo de cartola.",
+      "etapas": [
+        "Aproxime-se das três libélulas brilhantes nas Ruínas Alagadas e siga seu voo até o Toco Oco.",
+        "Abra o baú das libélulas no local onde elas pousarem.",
+        "Se ainda não tiver um peixe-lama, pesque na poça das Jaulas (missão 2.5).",
+        "Interaja com o toco ao lado do baú para jogar o peixe e desbloquear o Sapo-Cavalheiro."
+      ]
+    },
+    {
+      "id": "3.1",
+      "livro": "Minas Desabando",
+      "titulo": "Desvio do Vagonete",
+      "resumo": "Puxe a alavanca do desvio e empurre o vagonete de pólvora até o entulho.",
+      "historia": "Um desmoronamento fechou a entrada da Escavação do Capataz com toneladas de pedra bruta. Por sorte, ainda existe um vagonete abarrotado de pólvora nos trilhos de Preparação, mas a chave do desvio está travada na ala oeste. Vire o trilho primeiro e conduza a carga explosiva até abrir caminho à força.",
+      "etapas": [
+        "Vá ao Veio de Cristal e puxe a alavanca do desvio nos trilhos.",
+        "Volte à sala de Preparação e interaja com o vagonete de pólvora para empurrá-lo.",
+        "Acompanhe o vagonete de perto pelo caminho até ele explodir o entulho do portão."
+      ]
+    },
+    {
+      "id": "3.2",
+      "livro": "Minas Desabando",
+      "titulo": "O Veio do Prospector",
+      "resumo": "Fale com o prospector, empurre o carrinho de minério e detenha os goblins no caminho.",
+      "historia": "Um velho minerador encontrou um veio raro na Galeria dos Goblins, mas os dinamitadores da mina já estão de olho na carga. Sozinho ele não consegue levar o minério até a oficina da Sala dos Enigmas para refiná-lo. Empurre o carrinho ao lado dele, segure a emboscada no caminho e garanta golpes mais fortes contra pedra e armadura.",
+      "etapas": [
+        "Fale com o Velho Prospector na Galeria dos Goblins.",
+        "Interaja com o carrinho de minério próximo para começar a empurrá-lo pelos trilhos.",
+        "Fique perto do carrinho e derrote os goblins dinamitadores que surgirem no meio do trajeto.",
+        "Escolte o carrinho até a Sala dos Enigmas para receber o bônus e as moedas."
+      ]
+    },
+    {
+      "id": "3.3",
+      "livro": "Minas Desabando",
+      "titulo": "Aposta do Goblin Mascarado",
+      "resumo": "Aposte 30 moedas com o goblin mascarado e tire 12 ou mais no d20.",
+      "historia": "Nem todo goblin nas jaulas quer briga com picareta; este aqui prefere aliviar os bolsos dos aventureiros usando uma máscara roxa e um dado de vinte lados. Ele promete uma peça rara se o número for alto e o dobro de ouro no vinte natural, mas um azar extremo solta morcegos do chapéu. Separe trinta moedas se tiver coragem de encarar a sorte.",
+      "etapas": [
+        "Encontre o Goblin Mascarado na área das Jaulas e tenha pelo menos 30 moedas.",
+        "Fale com ele e aceite apostar 30 moedas na rolagem do d20.",
+        "Tire 12 ou mais para ganhar um item raro (ou derrote os morcegos se tirar 1 e tente de novo se quiser)."
+      ]
+    },
+    {
+      "id": "3.4",
+      "livro": "Minas Desabando",
+      "titulo": "Parede de Dinamite",
+      "resumo": "Use o barril aceso ou uma explosão inimiga para estourar a parede de cristal.",
+      "historia": "Uma barreira de cristal maciço fecha a passagem direta entre o Túnel Desabando e o Posto do Golem. Sua superfície é dura demais para qualquer lâmina comum, mas um barril de pólvora com pavio aceso foi largado ali por descuido dos goblins. Empurre o barril contra o cristal para abrir um atalho valioso e recolher moedas extras.",
+      "etapas": [
+        "Encontre a parede de cristal bloqueando a passagem no Túnel Desabando.",
+        "Localize o barril aceso próximo ao túnel (ou atraia uma bomba inimiga até a parede).",
+        "Interaja com o barril para rolá-lo contra o cristal e abrir o atalho definitivo."
+      ]
+    },
+    {
+      "id": "3.5",
+      "livro": "Minas Desabando",
+      "titulo": "Alerta do Canário",
+      "resumo": "Leve a gaiola do canário e siga seus piados rápidos até a parede falsa.",
+      "historia": "Mineiros antigos nunca desciam às galerias sem um canário-de-cristal para farejar perigos invisíveis e passagens seladas. Este passarinho ficou esquecido numa gaiola na Galeria dos Goblins, mas ainda canta mais agitado sempre que sente vento vindo de trás da pedra. Carregue a gaiola no ombro e ouça o ritmo dos piados para achar o cofre oculto.",
+      "etapas": [
+        "Procure a gaiola do canário nos cantos da Galeria dos Goblins e pegue-a.",
+        "Explore a Sala dos Enigmas observando a frequência dos piados e faíscas do canário no ombro.",
+        "Quando ele disparar perto da parede, golpeie a rachadura oculta para abrir o segredo."
+      ]
+    },
+    {
+      "id": "3.6",
+      "livro": "Minas Desabando",
+      "titulo": "Rastro da Lesma de Cristal",
+      "resumo": "Siga o rastro luminoso da lesma de cristal até encontrar e minerar a veia escondida.",
+      "historia": "Nos túneis mais úmidos do Veio de Cristal vive uma lesma que se alimenta apenas de pó de quartzo puro e deixa um rastro violeta por onde desliza. Os goblins nunca tiveram paciência para segui-la sem perder a trilha, mas ela sempre volta ao filão mais rico da mina. Acompanhe o brilho devagar até a veia secreta e garanta cristais extras.",
+      "etapas": [
+        "Encontre a lesma nos cantos do Veio de Cristal e chegue perto para ela começar a andar.",
+        "Siga o rastro de brilho roxo deixado por ela até a borda da sala de Preparação.",
+        "Quando a veia de cristal aparecer, interaja ou golpeie-a para minerar os cristais."
+      ]
+    },
+    {
+      "id": "3.7",
+      "livro": "Minas Desabando",
+      "titulo": "Picareta Encravada na Pedra",
+      "resumo": "Ache a rocha brilhante e acerte três puxões no tempo certo para soltar a picareta.",
+      "historia": "Algum minerador lendário fincou uma picareta de cristal azul tão fundo em um bloco de minério que ninguém na mina conseguiu arrancá-la. A pedra ainda vibra com a energia do veio, exigindo jeito e ritmo certo em vez de força bruta. Dê três puxões precisos no tempo da barra para tomar o troféu brilhante para você.",
+      "etapas": [
+        "Procure a rocha brilhante com uma picareta cravada nos cantos da sala de Suprimentos.",
+        "Interaja com a rocha para iniciar o minijogo de puxar.",
+        "Toque em Puxar na faixa verde 3 vezes seguidas no tempo certo para soltar a Picareta de Cristal."
+      ]
+    },
+    {
+      "id": "4.1",
+      "livro": "Templo das Areias",
+      "titulo": "Feixe do Sol Dourado",
+      "resumo": "Gire os três espelhos até alinhar o raio solar no portão do Faraó.",
+      "historia": "O Templo das Areias sela a sala do trono atrás de uma trava movida exclusivamente pela luz do sol. Três espelhos antigos no Corredor das Flechas saíram do ângulo com o tempo e quebraram o circuito dourado. Gire cada disco de bronze até que o raio atravesse a câmara e destranque a entrada do Faraó Serpente.",
+      "etapas": [
+        "Vá até o Corredor das Flechas e localize os 3 espelhos montados sobre colunas.",
+        "Interaja com cada espelho para girá-lo até o feixe ficar dourado e apontar para o próximo ponto.",
+        "Alinhe os 3 espelhos para conectar o raio solar ao portão do Trono do Faraó."
+      ]
+    },
+    {
+      "id": "4.2",
+      "livro": "Templo das Areias",
+      "titulo": "O Diário do Explorador",
+      "resumo": "Escolte o explorador pelos três obeliscos do templo e proteja-o das emboscadas.",
+      "historia": "Um explorador teimoso descobriu inscrições sobre uma falha na armadura do Faraó Serpente, divididas entre três obeliscos no fundo do templo. Ele sabe traduzir os hieróglifos, mas não dura um minuto sozinho quando múmias e cobras saem da areia. Acompanhe o estudioso em cada parada, limpe os monstros e garanta vantagem crítica na batalha final.",
+      "etapas": [
+        "Fale com o Explorador no Pátio Dourado para iniciar a expedição.",
+        "Caminhe ao lado dele enquanto ele segue até os 3 obeliscos entre o Enigma do Sol e o Corredor das Flechas.",
+        "Derrote as cobras e múmias que atacarem durante a leitura de cada obelisco.",
+        "Proteja-o até o terceiro obelisco para descobrir o ponto fraco do Faraó (+20% de crítico)."
+      ]
+    },
+    {
+      "id": "4.3",
+      "livro": "Templo das Areias",
+      "titulo": "Charada da Esfinge",
+      "resumo": "Responda corretamente à charada da Esfinge para abrir sua recompensa sem soltar escorpiões.",
+      "historia": "Guardando a área das Jaulas há milênios, uma esfinge de pedra de olhos azuis brilhantes prefere testar a mente dos invasores antes de qualquer combate. Quem acerta sua pergunta leva um amuleto guardado entre as patas; quem erra acorda os escorpiões enterrados sob o piso. Leia com atenção e escolha a resposta certa de primeira.",
+      "etapas": [
+        "Encontre a estátua da Esfinge na área das Jaulas e interaja para ouvir a charada.",
+        "Escolha uma das três respostas na tela.",
+        "Se errar, derrote os dois escorpiões que surgirem e tente responder novamente até acertar."
+      ]
+    },
+    {
+      "id": "4.4",
+      "livro": "Templo das Areias",
+      "titulo": "Balança de Anúbis",
+      "resumo": "Deposite metade das moedas na Balança de Anúbis por um escudo que segura 3 golpes do chefe.",
+      "historia": "Diante da antecâmara real repousa a balança dourada de Anúbis, pesando a ganância dos saqueadores contra o valor da própria vida. O altar exige pelo menos quarenta moedas no bolso para abrir o pacto e cobra metade do ouro em troca de areia protetora. Decida se o sacrifício financeiro vale três defesas garantidas contra o Faraó.",
+      "etapas": [
+        "Chegue à sala de Preparação com pelo menos 40 moedas e aproxime-se da Balança de Anúbis.",
+        "Interaja com a balança e avalie o valor cobrado (metade do seu ouro atual).",
+        "Escolha Depositar para receber o escudo de areia que absorve os 3 primeiros golpes do chefe."
+      ]
+    },
+    {
+      "id": "4.5",
+      "livro": "Templo das Areias",
+      "titulo": "Caçada ao Escaravelho Dourado",
+      "resumo": "Persiga o escaravelho rola-ouro sem perdê-lo de vista até ele desenterrar um baú.",
+      "historia": "Um escaravelho metálico atravessa as dunas da Areia Movediça rolando uma esfera de resina brilhante maior que ele mesmo. Lendas do deserto contam que esses insetos sempre enterram o tesouro mais valioso exatamente onde param de correr. Mantenha o passo firme atrás dele sem se afastar demais, ou o bicho mergulha na areia e some.",
+      "etapas": [
+        "Encontre o escaravelho rola-ouro na Areia Movediça e aproxime-se para iniciar a corrida.",
+        "Corra atrás dele de perto sem deixar a distância crescer demais, evitando que ele suma na areia.",
+        "Quando ele parar e revelar o baú enterrado, interaja com o baú para pegar o tesouro."
+      ]
+    },
+    {
+      "id": "4.6",
+      "livro": "Templo das Areias",
+      "titulo": "O Lagartinho da Placa",
+      "resumo": "Aproxime-se devagar do calango para ele correr até a placa e abrir a porta secreta.",
+      "historia": "Um calango-de-duna toma sol despreocupado na sala de Suprimentos, mas basta o barulho de uma bota apressada para ele mergulhar na areia. Se alguém chegar em silêncio e sem movimentos bruscos, o lagartinho confia e dispara bem por cima de uma placa oculta no piso. Tenha paciência e deixe a criaturinha destrancar o esconderijo para você.",
+      "etapas": [
+        "Localize o calango tomando sol na área de Suprimentos.",
+        "Caminhe devagar até perto dele, sem correr, atacar ou esquivar, e aguarde um instante sem fazer barulho.",
+        "Observe o calango correr sobre a placa dourada para abrir a porta secreta.",
+        "Entre na passagem aberta e recolha o item e os cristais do baú."
+      ]
+    },
+    {
+      "id": "4.7",
+      "livro": "Templo das Areias",
+      "titulo": "A Pirâmide Invertida",
+      "resumo": "Colete três fragmentos de mapa pelo templo para revelar e tocar o gato dourado.",
+      "historia": "Pedaços rasgados de um antigo pergaminho egípcio foram levados pelo vento para os cantos mais escondidos do templo. Juntos, eles apontam o altar secreto de uma estátua felina dourada que permanece invisível aos olhos desatentos. Reúna os três fragmentos e toque o gato dourado no Enigma do Sol para receber as Orelhas de Bastet.",
+      "etapas": [
+        "Procure nos cantos da Sala inicial, do Pátio Dourado e do Corredor das Flechas os 3 fragmentos de mapa.",
+        "Após juntar os 3 fragmentos, siga para os cantos afastados da sala Enigma do Sol.",
+        "Interaja com o gato dourado revelado para desbloquear as Orelhas de Bastet."
+      ]
+    },
+    {
+      "id": "5.1",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "Bloco no Lago Congelado",
+      "resumo": "Deslize o bloco de gelo até a placa dourada em até três empurrões.",
+      "historia": "A ponte para o Salão da Rainha só abaixa quando um bloco pesado de gelo maciço pressiona o gatilho no centro do Lago Congelado. Como a superfície é lisa feito vidro, cada empurrão faz a pedra congelada deslizar sem parar até bater em um batente. Planeje os ângulos pelas pedras do caminho e encaixe o bloco em até três movimentos.",
+      "etapas": [
+        "Vá ao Lago Congelado e observe a posição do bloco de gelo, dos batentes de pedra e da placa dourada.",
+        "Posicione-se do lado oposto ao sentido desejado e interaja com o bloco para empurrá-lo.",
+        "Alcance a placa dourada em até 3 movimentos (se errar, use o marcador R para reiniciar o bloco)."
+      ]
+    },
+    {
+      "id": "5.2",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "A Chama do Vigia",
+      "resumo": "Leve a tocha do vigia ao braseiro da ala sul evitando sofrer dano pelo caminho.",
+      "historia": "O Vigia da Última Brasa protege a única fagulha viva do Pátio Nevado contra a nevasca eterna da fortaleza. Ele precisa que alguém leve o fogo até o braseiro apagado na Muralha da Ventania para criar um abrigo contra o frio cortante. Carregue a tocha com cuidado, pois cada golpe sofrido enfraquece a chama até apagar.",
+      "etapas": [
+        "Fale com o Vigia no Pátio Nevado para acender a tocha em sua mão.",
+        "Siga para a Muralha da Ventania desviando de golpes para a chama não apagar.",
+        "Se a tocha apagar após muitos danos, volte ao vigia para reacendê-la.",
+        "Interaja com o braseiro apagado para acendê-lo e ganhar imunidade ao congelamento."
+      ]
+    },
+    {
+      "id": "5.3",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "Pescaria no Buraco do Gelo",
+      "resumo": "Pesque no buraco aberto no Lago Congelado acertando o tempo da barra.",
+      "historia": "Sob a crosta espessa do Lago Congelado ainda nadam trutas cristalinas brilhantes e afundam antigos cofres de viajantes congelados. Alguém abriu uma fenda redonda perto da margem, perfeita para tentar a pesca antes de encarar a nevasca da muralha. Acerte o puxão na faixa verde para garantir cura imediata ou um bom punhado de ouro.",
+      "etapas": [
+        "Procure o buraco aberto no gelo na borda do Lago Congelado.",
+        "Interaja com o buraco para lançar a linha e iniciar o minijogo.",
+        "Toque em Puxar quando o marcador passar pela faixa verde para recolher o prêmio."
+      ]
+    },
+    {
+      "id": "5.4",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "Pares da Geada",
+      "resumo": "Pise nas seis lajes congeladas das Jaulas para combinar os três pares de runas.",
+      "historia": "Seis placas de pedra estão cobertas por uma camada de geada que esconde antigas runas arcanas na área das Jaulas. Ao pisar em uma laje, o símbolo brilha por um instante e exige que você lembre onde está o seu par exato. Complete os três pares da memória para quebrar o selo e ganhar equipamento e cristais.",
+      "etapas": [
+        "Vá até a área das Jaulas e pise em uma das 6 lajes congeladas para revelar sua runa.",
+        "Pise em uma segunda laje para tentar formar um par idêntico e memorize os símbolos caso erre.",
+        "Combine os 3 pares de runas para concluir o desafio e receber o item."
+      ]
+    },
+    {
+      "id": "5.5",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "Estátua Congelada",
+      "resumo": "Quebre o gelo em torno do guerreiro congelado com três golpes e enfrente a surpresa.",
+      "historia": "Uma estátua congelada segura um baú fechado na sala de Suprimentos, cercada por estacas de gelo sólido. Nem tudo o que fica preso no gelo da Rainha permanece morto para sempre, e rachar essa prisão pode libertar tanto tesouros quanto um Yeti furioso. Golpeie o gelo três vezes se estiver pronto para lidar com o que sair dali.",
+      "etapas": [
+        "Encontre o guerreiro preso no bloco de gelo dentro da sala de Suprimentos.",
+        "Golpeie a estátua congelada 3 vezes até o gelo estilhaçar.",
+        "Recolha o tesouro imediato ou derrote o Yeti Furioso caso ele seja libertado para pegar a recompensa rara."
+      ]
+    },
+    {
+      "id": "5.6",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "Olhar da Coruja",
+      "resumo": "Fique parado perto das corujas-das-torres para revelar salas ocultas no mapa.",
+      "historia": "Corujas brancas empoleiradas nos pinheiros mortos observam a fortaleza inteira do alto sem nunca piscar. Elas sabem exatamente onde ficam o Covil do Yeti e a câmara do tesouro, mas só confiam essa pista a quem sabe parar e observar em silêncio. Aproxime-se de cada ave e aguarde imóvel para marcar os segredos no mapa.",
+      "etapas": [
+        "Encontre a primeira coruja no canto do Pátio Nevado e a segunda no canto da Muralha da Ventania.",
+        "Chegue bem perto de cada coruja e fique completamente parado por cerca de dois segundos.",
+        "Observe o rastro brilhante na direção do olhar dela e confira as novas salas reveladas no mapa."
+      ]
+    },
+    {
+      "id": "5.7",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "Passos da Lebre Branca",
+      "resumo": "Siga a lebre branca pisando sobre suas pegadas para evitar gelo fino até o baú.",
+      "historia": "Uma lebre branca conhece o único trajeto firme por cima das fendas traiçoeiras entre a Sala dos Enigmas e o Lago Congelado. Quem tenta cortar caminho fora de suas pegadas afunda no gelo fino e desperta estalactites perigosas. Acompanhe os saltos da lebre passo a passo para alcançar em segurança a saliência do baú secreto.",
+      "etapas": [
+        "Aproxime-se da lebre branca na Sala dos Enigmas para que ela comece a pular.",
+        "Siga a lebre de perto e pise apenas na trilha marcada pelas pegadas brilhantes.",
+        "Evite sair do rastro para não ativar armadilhas no gelo fino.",
+        "Ao chegar à saliência secreta no Lago Congelado, abra o baú da lebre."
+      ]
+    },
+    {
+      "id": "5.8",
+      "livro": "Fortaleza de Gelo",
+      "titulo": "Boneco de Neve do Cartógrafo",
+      "resumo": "Ache cenoura, cachecol e pedrinhas pelos cantos e monte o boneco perto da fogueira.",
+      "historia": "Antes de perder o controle dos livros, o Cartógrafo começou a erguer um boneco de neve perto da fogueira de Preparação, mas abandonou a obra pela metade. Os enfeites acabaram espalhados pelas bordas geladas de três alas diferentes da fortaleza. Reúna a cenoura, o cachecol vermelho e as pedrinhas para terminar o boneco e levá-lo à biblioteca.",
+      "etapas": [
+        "Procure nos cantos afastados do Pátio Nevado (cenoura), das Jaulas (pedrinhas) e da Muralha da Ventania (cachecol).",
+        "Após juntar as 3 peças, vá até a fogueira da sala de Preparação.",
+        "Interaja com o monte de neve ao lado da fogueira para montar o Boneco de Neve e desbloquear o enfeite no Hub."
+      ]
+    },
+    {
+      "id": "6.1",
+      "livro": "Floresta Assombrada",
+      "titulo": "A Ronda do Coveiro",
+      "resumo": "Escolte o coveiro pelas clareiras para acender três lampiões e dissipar a névoa do chefe.",
+      "historia": "A escuridão da Floresta Assombrada sufoca quem se afasta do fogo, e o Portão dos Selos não cede enquanto a névoa do Ent Ancião dominar as trilhas. O velho coveiro faz sua ronda com uma lanterna fria que afasta os espectros e protege quem caminha ao seu lado. Acompanhe o guarda pelos três postes apagados para iluminar o caminho até o chefe.",
+      "etapas": [
+        "Fale com o Coveiro na Clareira dos Corvos para iniciar a ronda.",
+        "Caminhe dentro do círculo de luz azul dele, acompanhando o trajeto até o Bosque dos Sussurros e o Portão dos Selos.",
+        "Aguarde enquanto ele acende os 3 lampiões pelo caminho para liberar a arena do Ent Ancião."
+      ]
+    },
+    {
+      "id": "6.2",
+      "livro": "Floresta Assombrada",
+      "titulo": "Pegadas do Lobisomem",
+      "resumo": "Siga as pegadas brilhantes desviando dos galhos secos para pegar o amuleto do covil.",
+      "historia": "Um lobisomem escondeu um amuleto valioso nos fundos de Suprimentos e cobriu a trilha de volta com galhos quebradiços para ouvir qualquer ladrão. As pegadas luminosas mostram o caminho certo desde a Clareira Morta, mas dois estalos de madeira já bastam para atrair a fera. Pise com cuidado entre os gravetos e saqueie o covil em silêncio.",
+      "etapas": [
+        "Encontre o rastro de pegadas brilhantes na Clareira Morta e comece a segui-lo.",
+        "Desvie dos galhos secos espalhados nas bordas da trilha (pisar em 2 acorda o lobisomem).",
+        "Chegue ao canto da sala de Suprimentos, derrote a fera se ela acordar e pegue o amuleto do covil."
+      ]
+    },
+    {
+      "id": "6.3",
+      "livro": "Floresta Assombrada",
+      "titulo": "Círculo de Cogumelos",
+      "resumo": "Fique parado por três segundos no anel de cogumelos brilhantes para se teletransportar.",
+      "historia": "Um círculo perfeito de cogumelos noturnos cresce nos fundos da Clareira Morta, zumbindo com magia antiga da floresta. Quem tem coragem de parar imóvel no centro por três segundos gira junto com o mundo até uma clareira isolada. Lá dentro aguarda uma fonte milagrosa ou uma emboscada de cogumelos de esporos pronta para testar seus reflexos.",
+      "etapas": [
+        "Procure o anel de cogumelos brilhantes em um canto afastado da Clareira Morta.",
+        "Entre no centro do círculo e fique completamente parado por 3 segundos até o teleporte acontecer.",
+        "Na clareira secreta, receba a cura da fonte ou derrote os cogumelos de esporos para ganhar um item (use o anel azul para voltar)."
+      ]
+    },
+    {
+      "id": "6.4",
+      "livro": "Floresta Assombrada",
+      "titulo": "Aviso do Corvo-Sentinela",
+      "resumo": "Ouça o aviso do corvo e golpeie o baú suspeito antes de tentar abri-lo.",
+      "historia": "Um corvo esperto pousou sobre um baú isolado no Círculo das Almas e não para de grasnar toda vez que alguém se aproxima. Ele está tentando avisar os distraídos de que aquelas ferragens escondem dentes afiados prontos para morder. Ouça os três grasnados de alerta e ataque o Mímico primeiro para começar a luta em vantagem.",
+      "etapas": [
+        "Aproxime-se do baú com um corvo empoleirado no Círculo das Almas e observe os 3 grasnados de alerta.",
+        "Em vez de abrir o baú normalmente, golpeie-o direto para surpreender e atordoar o Mímico.",
+        "Derrote o Mímico revelado para recolher o saque e o item da recompensa."
+      ]
+    },
+    {
+      "id": "6.5",
+      "livro": "Floresta Assombrada",
+      "titulo": "Mariposas das Árvores Vivas",
+      "resumo": "Ache a árvore cercada por mariposas no Cemitério Antigo e ataque antes que ela acorde.",
+      "historia": "No meio do Cemitério Antigo, uma árvore seca atrai mariposas-fátuas que rodeiam seu tronco sem parar, atraídas pela seiva desperta dentro da casca. Não se trata de madeira morta comum, mas de um Ent disfarçado esperando um viajante descuidado chegar perto demais. Use as mariposas como pista e dê o primeiro golpe para atordoar a criatura.",
+      "etapas": [
+        "Procure no Cemitério Antigo a árvore seca rodeada por três mariposas brilhantes em órbita.",
+        "Golpeie a árvore antes de ficar parado perto dela para acertar um ataque surpresa no Ent.",
+        "Derrote o Ent enfraquecido para recolher os tesouros derrubados."
+      ]
+    },
+    {
+      "id": "6.6",
+      "livro": "Floresta Assombrada",
+      "titulo": "Roda dos Cogumelos Cantantes",
+      "resumo": "Pare perto dos cogumelos azuis, escute o eco e pise neles na mesma ordem.",
+      "historia": "Na Toca do Alfa brotam quatro cogumelos azuis bioluminescentes que ressoam como uma caixinha de música quando a floresta fica quieta. A melodia antiga da mata só responde a quem tem paciência de parar, ouvir o eco e repetir cada nota com os próprios pés. Acerte a sequência inteira para carregar esporos azuis brilhantes em sua esquiva.",
+      "etapas": [
+        "Encontre o grupo de 4 cogumelos azuis brilhantes na Toca do Alfa.",
+        "Fique parado por um instante perto deles para que toquem e iluminem a sequência de 4 notas.",
+        "Pise nos cogumelos seguindo exatamente a mesma ordem para desbloquear os Esporos Azuis."
+      ]
+    },
+    {
+      "id": "7.1",
+      "livro": "Forja Vulcânica",
+      "titulo": "Comportas de Basalto",
+      "resumo": "Empurre o bloco de basalto a oeste e puxe a corrente na linha de fundição.",
+      "historia": "A ponte para a Forja Infernal só se ergue quando as comportas de lava dos dois lados da caverna são travadas ao mesmo tempo. Um bloco pesado de basalto aguarda encaixe na sala de Preparação, enquanto a corrente principal ficou presa na Linha de Fundição. Conclua os dois mecanismos para liberar o confronto contra o Ferreiro Infernal.",
+      "etapas": [
+        "Na sala de Preparação, empurre o bloco de basalto pelo trilho até o encaixe brilhante.",
+        "Na Linha de Fundição, encontre e puxe a corrente da comporta leste.",
+        "Com as duas travas concluídas, siga para o portão da Forja Infernal."
+      ]
+    },
+    {
+      "id": "7.2",
+      "livro": "Forja Vulcânica",
+      "titulo": "Peças do Autômato",
+      "resumo": "Recupere uma engrenagem de núcleo de autômatos ou salamandras e leve ao Fole-Manso.",
+      "historia": "Fole-Manso é um velho autômato aposentado que descansa no Pátio de Brasas porque perdeu a engrenagem central de sua fornalha fria. Segundo ele, os autômatos ativos e as salamandras da forja costumam engolir essas peças por puro apetite metálico. Recupere uma engrenagem de núcleo em combate e devolva ao robozinho para ganhar +15% de dano na fase.",
+      "etapas": [
+        "Fale com o Fole-Manso no Pátio de Brasas.",
+        "Derrote autômatos ou salamandras pelo vulcão até derrubarem uma engrenagem de núcleo brilhante.",
+        "Pegue a engrenagem caída e volte ao Fole-Manso para ativar a forja portátil (+15% de dano)."
+      ]
+    },
+    {
+      "id": "7.3",
+      "livro": "Forja Vulcânica",
+      "titulo": "Pescaria de Obsidiana",
+      "resumo": "Pesque na borda do poço de lava da Prova da Bigorna acertando a barra rápida.",
+      "historia": "Em um poço fervente nos cantos da Prova da Bigorna flutuam pepitas de obsidiana dourada que só submergem depois de segundos. Pescá-las com gancho exige reflexo bem mais afiado do que nas águas calmas de outros livros, pois o metal derretido não espera ninguém. Acerte o tempo exato da barra acelerada para tirar um belo tesouro direto da lava.",
+      "etapas": [
+        "Procure o poço de lava brilhante nas bordas da Prova da Bigorna.",
+        "Interaja com o poço para iniciar o minijogo de pesca (o marcador é mais rápido).",
+        "Toque em Puxar exatamente na faixa verde para pescar a recompensa de obsidiana."
+      ]
+    },
+    {
+      "id": "7.4",
+      "livro": "Forja Vulcânica",
+      "titulo": "A Bigorna Amaldiçoada",
+      "resumo": "Aceite o pacto da bigorna em brasa: menos vida máxima por golpes que queimam.",
+      "historia": "Antes do salão do Ferreiro Infernal há uma bigorna amaldiçoada que continua rubra mesmo longe dos canais de magma. Quem bate sua arma ali sente parte da própria vitalidade esvair-se para o metal, mas cada golpe passa a queimar os inimigos continuamente. Pese bem se vale trocar resistência por chamas antes do chefe.",
+      "etapas": [
+        "Encontre a bigorna brilhando sobre a laje vermelha nos cantos da sala de Preparação.",
+        "Interaja com ela e leia os termos do pacto de fogo.",
+        "Escolha Aceitar para perder 20% da vida máxima na fase e ganhar ataques incendiários (ou Recuar)."
+      ]
+    },
+    {
+      "id": "7.5",
+      "livro": "Forja Vulcânica",
+      "titulo": "Caminho da Lagartixa de Fogo",
+      "resumo": "Siga a lagartixa-faísca pelas pedras seguras que ela acende até os cristais.",
+      "historia": "Uma minúscula lagartixa-faísca corre ágil pelas bordas da Maré de Lava, sabendo exatamente quais rochas submersas não afundam no magma. A cada passo, suas patinhas acendem a pedra segura como um farol alaranjado para quem tiver coragem de acompanhá-la de perto. Não perca o bichinho de vista e colete os cristais puros escondidos na ilhota.",
+      "etapas": [
+        "Aproxime-se da lagartixa brilhante na Maré de Lava para que ela comece a correr.",
+        "Acompanhe o bichinho de perto pisando nas pedras laranjas que ele acender pelo caminho.",
+        "Ao chegar à ilhota secreta, interaja com os cristais revelados para recolher 35 cristais."
+      ]
+    },
+    {
+      "id": "7.6",
+      "livro": "Forja Vulcânica",
+      "titulo": "Boliche do Tatu de Cinzas",
+      "resumo": "Dê um golpe leve no tatu de cinzas para fazê-lo rolar e derrubar os barris.",
+      "historia": "Um tatu-cinza descansa enrolado na beira da Linha de Fundição, alinhado perfeitamente com um trio de barris e caixotes recheados de ouro longe do alcance. A carapaça dura do bicho aguenta o tranco melhor que qualquer bola de ferro quando recebe um empurrão certeiro. Dê um golpe leve nele e aproveite o strike para embolsar as moedas escondidas.",
+      "etapas": [
+        "Procure o tatu-cinza nos cantos da Linha de Fundição, alinhado diante de barris e caixotes.",
+        "Golpeie o tatu uma vez para fazê-lo rolar em alta velocidade pela pista.",
+        "Veja os barris explodirem com o impacto para ganhar 75 moedas automaticamente."
+      ]
+    },
+    {
+      "id": "7.7",
+      "livro": "Forja Vulcânica",
+      "titulo": "O Anel no Rio de Lava",
+      "resumo": "Encontre o anel dourado na Sentinela de Ferro e jogue-o na lava.",
+      "historia": "Em uma pedra isolada nos confins da Sentinela de Ferro repousa um anel dourado que parece sussurrar o seu nome com promessas tentadoras. Ele é bonito demais para um lugar tão sombrio, e quem tenta colocá-lo no bolso descobre logo que a joia insiste em voltar para a pedra. Faça a escolha certa diante do calor e jogue o anel na lava para ganhar uma aura flamejante.",
+      "etapas": [
+        "Explore os cantos da sala Sentinela de Ferro até encontrar o anel dourado sobre uma pedra.",
+        "Interaja com o anel para abrir o dilema.",
+        "Escolha Jogar na lava para destruir a tentação e desbloquear a Aura de Brasa Dourada."
+      ]
+    },
+    {
+      "id": "8.1",
+      "livro": "Torre do Cartógrafo",
+      "titulo": "Os Três Selos de Tinta",
+      "resumo": "Colete dois tomos de tinta e toque os pedestais na ordem mostrada no tapete.",
+      "historia": "Para alcançar O Último Mapa, o Cartógrafo exigiu que os segredos de suas páginas voltassem à encadernação principal antes de destrancar a espiral. Dois tomos de tinta estão espalhados pelas alas das Minas e do Fogo, enquanto um tapete bordado no Portão das Páginas revela o código de cores final. Recupere os livros e ative os pedestais na sequência exata para encarar o criador da biblioteca.",
+      "etapas": [
+        "Vá à Página das Minas e à Página do Fogo para pegar os 2 tomos de tinta.",
+        "Siga até o Portão das Páginas e observe a ordem numérica das três cores desenhadas no tapete.",
+        "Toque os 3 pedestais coloridos ao redor da sala na mesma sequência do tapete para abrir o portão do Cartógrafo."
+      ]
+    },
+    {
+      "id": "8.2",
+      "livro": "Torre do Cartógrafo",
+      "titulo": "As Páginas do Rascunho",
+      "resumo": "Recupere as duas páginas do Rascunho Lúcido na estante da noite e com o Escriba.",
+      "historia": "Um pedaço de rascunho animado vaga pelo Átrio dos Mapas desesperado porque lhe arrancaram duas folhas vitais do desenho da Torre. Uma acabou usada como marcador numa estante da Página da Noite, enquanto o Escriba fugiu com a outra para a Página do Sol. Devolva as duas páginas ao Rascunho Lúcido para revelar de imediato todos os segredos do minimapa.",
+      "etapas": [
+        "Fale com o Rascunho Lúcido no Átrio dos Mapas para iniciar a busca pelas páginas.",
+        "Vá aos cantos da Página da Noite e vasculhe a estante com velas para recuperar a primeira página.",
+        "Passe pelo centro da Página do Sol, derrote o Escriba da emboscada e pegue a página derrubada por ele.",
+        "Volte ao Rascunho no Átrio dos Mapas para revelar o mapa inteiro da Torre."
+      ]
+    },
+    {
+      "id": "8.3",
+      "livro": "Torre do Cartógrafo",
+      "titulo": "O Dado do Bibliotecário",
+      "resumo": "Fale com o livro falante tendo uma bênção ativa e role 11 ou mais no d20 para dobrá-la.",
+      "historia": "Um grimório falante de boca atrevida se esconde na ala dos Personagens Presos e só conversa com aventureiros que já carregam alguma bênção de qualidade. Ele adora apostar o destino da sua magia em uma única rolagem de d20: sucesso garante poder dobrado, enquanto azar troca a bênção por outra com trinta moedas de consolo. Separe sua melhor bênção e teste a sorte nas páginas dele.",
+      "etapas": [
+        "Garanta que você tenha pelo menos 1 bênção ativa antes de apostar.",
+        "Encontre o livro falante na área dos Personagens Presos e interaja para aceitar a aposta.",
+        "Role o d20: 11 ou mais dobra uma bênção sua; 10 ou menos troca por outra e paga 30 moedas."
+      ]
+    },
+    {
+      "id": "8.4",
+      "livro": "Torre do Cartógrafo",
+      "titulo": "O Livro Proibido",
+      "resumo": "Abra o tomo proibido na Página do Fogo para ganhar magia forte e enfrentar os guardiões.",
+      "historia": "Flutuando sobre um pedestal isolado na Página do Fogo, um tomo acorrentado pulsa com tinta violeta proibida até pelos arquivistas da Torre. Abri-lo canaliza uma habilidade aleatória poderosa direto para o seu botão de magia por quarenta e cinco segundos ou duas salas. O preço é imediato: dois livros mordedores e um morcego gigante saltam das folhas para defender o feitiço.",
+      "etapas": [
+        "Procure o livro roxo flutuante sobre um pedestal nos cantos da Página do Fogo.",
+        "Interaja com o tomo para ativar a magia proibida temporária no botão de habilidade.",
+        "Derrote os livros mordedores e o morcego gigante invocados na hora."
+      ]
+    },
+    {
+      "id": "8.5",
+      "livro": "Torre do Cartógrafo",
+      "titulo": "Rascunho da Pena e Tinteiro",
+      "resumo": "Pare perto do tinteiro na Página da Noite, observe o trajeto da pena e repita nas runas.",
+      "historia": "Uma pena autônoma paira sobre um tinteiro na Página da Noite, desenhando no ar um código secreto que abre o cofre embutido na parede da Torre. As runas do piso permanecem secas e mudas se alguém chegar correndo sem observar a escrita mágica. Fique imóvel junto ao tinteiro, memorize o trajeto da pena e toque os três símbolos na ordem certa.",
+      "etapas": [
+        "Encontre a pena flutuante e as 3 runas (+, =, %) no chão da Página da Noite.",
+        "Fique parado perto da pena para ela voar e acender as 3 runas na sequência secreta.",
+        "Interaja com as runas na mesma ordem desenhada para abrir o cofre escondido e pegar o item."
+      ]
+    },
+    {
+      "id": "8.6",
+      "livro": "Torre do Cartógrafo",
+      "titulo": "Bilhete da Coruja de Origami",
+      "resumo": "Desdobre a coruja de origami na Página do Sol para ler um bilhete sobre o Cartógrafo.",
+      "historia": "Em um canto ensolarado da Página do Sol, uma delicada coruja de papel descansa sobre um livro vermelho torto fora da estante. Ela guarda um recado bem-humorado sobre o próprio Cartógrafo e um segredo ligado diretamente à estante do seu quarto no Hub. Desdobre o bilhete para adotar a corujinha no ombro e revelar a passagem oculta na biblioteca.",
+      "etapas": [
+        "Procure um livro vermelho torto com uma coruja de papel nos cantos da Página do Sol.",
+        "Interaja para desdobrar a coruja de origami e ler o bilhete secreto.",
+        "Guarde o bilhete para desbloquear a Corujinha no Ombro e abrir uma surpresa na estante do Hub."
+      ]
+    }
+  ]
+}

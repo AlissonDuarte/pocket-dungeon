@@ -360,9 +360,9 @@ namespace PocketDungeon
             if (!world) return;
             var go = new GameObject("Corte", typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(world, false);
-            go.transform.position = pos + Vector3.up * .92f;
+            go.transform.position = pos + Vector3.up * 1.02f;
             go.transform.rotation = Quaternion.LookRotation(dir.sqrMagnitude > .001f ? dir : Vector3.forward);
-            int segs = Mathf.Max(10, Mathf.RoundToInt(arcDeg / 6f));
+            int segs = Mathf.Max(12, Mathf.RoundToInt(arcDeg / 5f));
             var verts = new Vector3[(segs + 1) * 2];
             var uvs = new Vector2[(segs + 1) * 2];
             var tris = new int[segs * 6];
@@ -370,8 +370,8 @@ namespace PocketDungeon
             {
                 float t = i / (float)segs, a = (t - .5f) * arcDeg * Mathf.Deg2Rad;
                 var ray = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
-                float inner = Mathf.Lerp(radius * .96f, radius * .44f, Mathf.Sin(t * Mathf.PI));
-                verts[i * 2] = ray * inner; verts[i * 2 + 1] = ray * radius;
+                float inner = Mathf.Lerp(radius * .92f, radius * .24f, Mathf.Sin(t * Mathf.PI));
+                verts[i * 2] = ray * inner; verts[i * 2 + 1] = ray * (radius * 1.12f);
                 uvs[i * 2] = new Vector2(t, 0f); uvs[i * 2 + 1] = new Vector2(t, 1f);
                 if (i == segs) continue;
                 int k = i * 6, v = i * 2;

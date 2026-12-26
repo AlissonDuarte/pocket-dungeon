@@ -12,6 +12,8 @@ namespace PocketDungeon
 
         public static Texture2D Ring()
         {
+            var pack = Resources.Load<Texture2D>("Pocket/VfxPack/circle_03");
+            if (pack) return pack;
             if (ringTex) return ringTex;
             const int s = 128;
             ringTex = new Texture2D(s, s, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "PocketVfx_ring" };
@@ -32,6 +34,8 @@ namespace PocketDungeon
 
         public static Texture2D SmokePuff()
         {
+            var pack = Resources.Load<Texture2D>("Pocket/VfxPack/smoke_04");
+            if (pack) return pack;
             if (smokeTex) return smokeTex;
             const int s = 128;
             smokeTex = new Texture2D(s, s, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "PocketVfx_smoke" };
@@ -60,6 +64,8 @@ namespace PocketDungeon
 
         public static Texture2D Streak()
         {
+            var pack = Resources.Load<Texture2D>("Pocket/VfxPack/spark_05");
+            if (pack) return pack;
             if (streakTex) return streakTex;
             const int s = 64;
             streakTex = new Texture2D(s, s, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "PocketVfx_streak" };
@@ -139,9 +145,9 @@ namespace PocketDungeon
             var ps = OneShotFx("VFX_RastroEspada", pos + Vector3.up * 0.95f, true, PocketVfxTex.Streak(), 0.55f);
             if (!ps) return;
             var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.34f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, heavy ? 5.2f : 3.6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.10f, heavy ? 0.24f : 0.17f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.42f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, heavy ? 6.2f : 4.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, heavy ? 0.48f : 0.34f);
             main.startColor = heavy
                 ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.42f, 1f), new Color(1f, 0.96f, 0.82f, 1f))
                 : new ParticleSystem.MinMaxGradient(new Color(0.76f, 0.92f, 1f, 1f), new Color(1f, 0.97f, 0.88f, 1f));
@@ -335,8 +341,8 @@ namespace PocketDungeon
             {
                 var main = rise.main;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.2f);
-                main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 2.8f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.34f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f, 3.2f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.30f, 0.56f);
                 main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.38f, 1f, 0.58f), new Color(1f, 0.92f, 0.55f));
                 main.maxParticles = 32;
                 var shape = rise.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = 0.85f;

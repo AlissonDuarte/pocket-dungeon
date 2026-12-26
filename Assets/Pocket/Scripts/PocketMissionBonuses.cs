@@ -269,42 +269,71 @@ namespace PocketDungeon
             if (hubHero) AttachMissionCosmetics(hubHero, true);
         }
 
-        // ---------- Quest helper ----------
+        // ---------- Quest helper (v18: sequential step-by-step + clickable to open Quest Panel) ----------
         RectTransform missionHelper;
         Text missionLines;
         Image missionPlate;
+        Text questBtnLabel;
 
         void BuildMissionHelper()
         {
-            missionPlate = Fill(ui, 24, 146, 412, 60, NightInk, 0, 1, Card);
-            missionPlate.raycastTarget = false;
+            missionPlate = Fill(ui, 24, 146, 446, 84, NightInk, 0, 1, Card);
+            missionPlate.raycastTarget = true;
+            var plateBtn = missionPlate.gameObject.AddComponent<Button>();
+            plateBtn.targetGraphic = missionPlate;
+            plateBtn.onClick.AddListener(OpenQuestPanel);
             missionHelper = missionPlate.rectTransform;
-            missionLines = Label("", missionHelper, 18, 9, 380, 40, 18, parchment);
-            missionLines.alignment = TextAnchor.UpperLeft; missionLines.lineSpacing = 1.06f;
+            missionLines = Label("", missionHelper, 16, 8, 414, 64, 17, parchment);
+            missionLines.alignment = TextAnchor.UpperLeft; missionLines.lineSpacing = 1.08f;
             missionLines.horizontalOverflow = HorizontalWrapMode.Wrap; missionLines.verticalOverflow = VerticalWrapMode.Overflow;
             missionLines.supportRichText = true;
+
+            // Dedicated HUD button to open Quest Panel (next to Pause)
+            var qBtn = UI("Quests", ui, -382, 22, 110, 44, OpenQuestPanel, new Color(0.22f, 0.18f, 0.30f, 0.94f), 17);
+            var qRt = qBtn.GetComponent<RectTransform>();
+            qRt.anchorMin = qRt.anchorMax = new Vector2(1, 1);
+            qRt.anchoredPosition = new Vector2(-382, -22);
+            questBtnLabel = qBtn.GetComponentInChildren<Text>();
         }
 
         IEnumerable<Mission> ShownMissions() => missions.Where(m => m.found && m.Active)
-            .OrderBy(m => m.rank == MissionRank.Mandatory ? 0 : 1);
+            .OrderBy(m => IsManuallyTracked(m) ? -1 : m.rank == MissionRank.Mandatory ? 0 : 1);
 
         void DrawMissionHelper()
         {
             if (!missionHelper) return;
-            var shown = ShownMissions().Take(5).ToArray();
-            missionPlate.gameObject.SetActive(shown.Length > 0);
-            if (shown.Length == 0) return;
-            var lines = new List<string>();
-            foreach (var mission in shown)
+            int foundCount = missions.Count(m => m.found);
+            if (questBtnLabel) questBtnLabel.text = foundCount > 0 ? $"Quests ({foundCount})" : "Quests";
+            var tracked = ActiveTrackedMission();
+            var shown = ShownMissions().Take(4).ToArray();
+            missionPlate.gameObject.SetActive(tracked != null);
+            if (tracked == null) return;
+
+            var lore = LoreFor(tracked);
+            int stepIdx = CurrentStepIndex(tracked, lore);
+            int totalSteps = lore?.etapas != null && lore.etapas.Length > 0 ? lore.etapas.Length : Mathf.Max(1, tracked.goal);
+            string stepText = CurrentStepText(tracked);
+            string modeTag = IsManuallyTracked(tracked) ? "Rastreada" : "Auto";
+
+            string distStr = "";
+            if (hero && SequentialQuestTarget(tracked) is Vector3 dest)
+                distStr = $"  <color=#8FD8F5>→ {Mathf.RoundToInt(Distance(hero.position, dest))} m</color>";
+
+            var lines = new List<string>
             {
-                string count = mission.goal > 1 ? $"  {mission.step}/{mission.goal}" : "";
-                lines.Add($"<color=#{(mission.rank == MissionRank.Mandatory ? "FFD468" : "BFE3D0")}><b>{mission.title}</b></color>{count}");
-                if (mission == shown[0]) lines.Add($"<size=16>{mission.text}</size>");
+                $"<color=#FFD468><b>★ {tracked.title}</b></color>  <size=14><color=#B8B0C4>[{modeTag} · Passo {stepIdx + 1}/{totalSteps}]</color></size>{distStr}",
+                $"<size=16>▶ {stepText}</size>"
+            };
+            foreach (var other in shown)
+            {
+                if (other == tracked) continue;
+                string count = other.goal > 1 ? $" {other.step}/{other.goal}" : "";
+                lines.Add($"<size=14><color=#BFE3D0>• {other.title}{count}</color></size>");
             }
             missionLines.text = string.Join("\n", lines);
-            float height = Mathf.Max(24, missionLines.preferredHeight);
+            float height = Mathf.Max(40, missionLines.preferredHeight);
             missionLines.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-            missionHelper.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height + 20);
+            missionHelper.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height + 18);
         }
 
         void BuildBossWard()

@@ -159,7 +159,7 @@ namespace PocketDungeon
             switch(item.kind)
             {
                 case "baú":
-                    DropChestLoot(item.position, book.areas[item.area].type is "bau" or "tesouro");health=Mathf.Min(MaxNow,health+18);item.used=true;Say("Suprimentos recolhidos");
+                    DropChestLoot(item.position, book.areas[item.area].type is "bau" or "tesouro");health=Mathf.Min(MaxNow,health+18);VfxHealBurst(hero.position);item.used=true;Say("Suprimentos recolhidos");
                     if(book.areas[item.area].type=="bau")Complete(item.area);
                     break;
                 case "relíquia":
@@ -178,6 +178,7 @@ namespace PocketDungeon
                     Say("Jaulas abertas");Sfx("door");break;
                 case "fogueira":case "fonte":
                     health=Mathf.Min(MaxNow,health+32);poison=chill=0;areaClock=Mathf.Min(areaClock,15);
+                    VfxHealBurst(hero.position);
                     item.used=item.kind=="fonte";Say("Vida recuperada");break;
                 case "salto":
                     Travel(ZoneCenter(item.id),false);break;
@@ -191,16 +192,18 @@ namespace PocketDungeon
         Vector3 Objective()
         {
             if(fighting>=0)return ZoneCenter(fighting);
+            if(!string.IsNullOrEmpty(trackedMissionId) && ActiveTrackedMission() is Mission manual && SequentialQuestTarget(manual) is Vector3 manualPos)
+                return manualPos;
             var relic=items.FirstOrDefault(x=>x.kind=="relíquia"&&!x.used);
             if(relic!=null)return relic.position;
             var next=items.FirstOrDefault(x=>x.kind=="pedestal"&&carried.Contains(x.id));
             if(next!=null)return next.position;
             var plate=items.FirstOrDefault(x=>x.area==currentArea&&!x.used&&x.kind is "placa" or "alavanca");
             if(plate!=null)return plate.position;
+            if(MissionObjective() is Vector3 mission)return mission;
             var path=book.areas.Select((zone,i)=>(zone,i)).Where(x=>!x.zone.optional&&!cleared.Contains(x.i)&&GateOpen(x.i)
                 &&(x.zone.parent<0||cleared.Contains(x.zone.parent))).OrderBy(x=>Distance(ZoneCenter(x.i),hero.position)).FirstOrDefault();
             if(path.zone!=null)return ZoneCenter(path.i);
-            if(MissionObjective() is Vector3 mission)return mission;
             var portal=items.FirstOrDefault(x=>x.kind=="portal");
             return portal!=null?portal.position:ZoneCenter(currentArea);
         }

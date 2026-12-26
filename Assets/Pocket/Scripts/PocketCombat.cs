@@ -35,8 +35,9 @@ namespace PocketDungeon
         {
             public GameObject mark;
             public Vector3 center, axis;
-            public float width,length,delay,damage,inner,lead;public Transform fill;
+            public float width,length,delay,damage,inner,lead;public Transform fill, prop;
             public bool player, line;
+            public StrikeStyle style;
         }
         float DamageScale => difficulty switch {1=>1.3f,2=>1.9f,_=>.68f};
         float HealthScale => difficulty switch {1=>1.6f,2=>2.4f,_=>1};
@@ -52,6 +53,7 @@ namespace PocketDungeon
                 input+=new Vector2((kb.dKey.isPressed||kb.rightArrowKey.isPressed?1:0)-(kb.aKey.isPressed||kb.leftArrowKey.isPressed?1:0),
                     (kb.wKey.isPressed||kb.upArrowKey.isPressed?1:0)-(kb.sKey.isPressed||kb.downArrowKey.isPressed?1:0));
                 if(kb.escapeKey.wasPressedThisFrame){mode=5;DrawPause();return;}
+                if(kb.qKey.wasPressedThisFrame){OpenQuestPanel();return;}
             }
             if(pad!=null)
             {
@@ -440,17 +442,14 @@ namespace PocketDungeon
             BossAttack(e,p,axis,dmg);
         }
 
-        void Schedule(Vector3 p,Vector3 axis,float width,float length,float delay,float damage,bool friendly,bool line)
+        void Schedule(Vector3 p,Vector3 axis,float width,float length,float delay,float damage,bool friendly,bool line,StrikeStyle style=StrikeStyle.Default)
         {
             float ground=board.Height(p.x,p.z);
             if(ground<-90)return;
             p.y=ground+.05f;
-            var color=friendly?Ink("81C9DE"):Ink("DE6140");
-            var size=line?new Vector3(width*2,.045f,length):new Vector3(width*2,.035f,width*2);
-            var mark=Primitive(line?PrimitiveType.Cube:PrimitiveType.Cylinder,"Área de impacto",p+(line?axis*length*.5f:Vector3.zero),size,color,world);
-            if(line&&axis.sqrMagnitude>.01f)mark.transform.rotation=Quaternion.LookRotation(axis);
-            var fill=PaintWarning(mark,friendly,line);
-            strikes.Add(new Strike{mark=mark,fill=fill,lead=Mathf.Max(delay,.01f),center=p,axis=axis,width=width,length=length,delay=delay,damage=damage,player=friendly,line=line});
+            var s=new Strike{lead=Mathf.Max(delay,.01f),center=p,axis=axis,width=width,length=length,delay=delay,damage=damage,player=friendly,line=line,style=style==StrikeStyle.Default?InferStrikeStyle(friendly,line):style};
+            BuildStyledStrike(s);
+            strikes.Add(s);
         }
         static bool Hits(Strike s,Vector3 point)
         {
@@ -464,8 +463,9 @@ namespace PocketDungeon
         {
             for(int i=strikes.Count-1;i>=0;i--)
             {
-                var s=strikes[i];s.delay-=dt;if(s.delay>0){GrowWarning(s);continue;}
-                strikes.RemoveAt(i);Destroy(s.mark);
+                var s=strikes[i];s.delay-=dt;if(s.delay>0){UpdateStyledStrike(s);continue;}
+                strikes.RemoveAt(i);if(s.mark)Destroy(s.mark);
+                DetonateStyledStrike(s);
                 if(!s.player)BlastMissionProps(s);
                 if(!s.player&&Hits(s,hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position)))
                 {
@@ -482,8 +482,9 @@ namespace PocketDungeon
             hazardClock=zone.spikes?3.6f:zone.rocks||zone.darts?2.9f:1.4f;
             if(zone.spikes||zone.rocks||zone.darts)
             {
+                var trapStyle=zone.spikes?StrikeStyle.Spike:zone.rocks?StrikeStyle.Rock:StrikeStyle.Dart;
                 for(int i=0;i<3;i++)Schedule(i==0?hero.position:SpawnSpot(currentArea),forward,zone.spikes?1.2f:1.6f,8,
-                    zone.spikes?1.1f:.75f,zone.rocks?11:zone.spikes?10:9,false,zone.darts);
+                    zone.spikes?1.1f:.75f,zone.rocks?11:zone.spikes?10:9,false,zone.darts,trapStyle);
             }
             if(tile.c=="x"&&poisonProof<=0){poison=3;Receive(4,hero.position);}
             if (tile.c is "a" or "b")
