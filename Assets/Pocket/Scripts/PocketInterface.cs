@@ -129,7 +129,6 @@ namespace PocketDungeon
         }
         void ClearUI()
         {
-            if (wardrobePreview) { wardrobePreview.gameObject.SetActive(false); Destroy(wardrobePreview.gameObject); }
             foreach(Transform child in ui){child.gameObject.SetActive(false);Destroy(child.gameObject);}
             if(mapTexture)Destroy(mapTexture);
             mapTexture=null;

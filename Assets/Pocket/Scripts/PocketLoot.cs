@@ -14,6 +14,7 @@ namespace PocketDungeon
             public int quantity;
             public string outfitId;
             public Transform visual;
+            public GameObject aura;
             public Vector3 ground;
         }
 
@@ -26,15 +27,15 @@ namespace PocketDungeon
         {
             SpawnLoot(LootKind.Coins, point, foe.boss ? 80 : Mathf.Max(1, foe.data.gold) * (difficulty + 1));
             if (foe.boss || foe.elite || foe.data.elite)
-                SpawnLoot(LootKind.Crystals, point + Vector3.right * .42f, foe.boss ? 4 + difficulty : 1);
-            if (foe.boss) RollOutfit(point + Vector3.left * .42f, .10f);
+                SpawnLoot(LootKind.Crystals, point + Vector3.right * .98f, foe.boss ? 4 + difficulty : 1);
+            if (foe.boss) RollOutfit(point + Vector3.left * .98f, .10f);
         }
 
         void DropChestLoot(Vector3 point, bool specialChest)
         {
             SpawnLoot(LootKind.Coins, point, specialChest ? 14 : 8);
-            if (specialChest) SpawnLoot(LootKind.Crystals, point + Vector3.right * .42f, 2);
-            RollOutfit(point + Vector3.left * .42f, specialChest ? .07f : .025f);
+            if (specialChest) SpawnLoot(LootKind.Crystals, point + Vector3.right * .98f, 2);
+            RollOutfit(point + Vector3.left * .98f, specialChest ? .07f : .025f);
         }
 
         void RollOutfit(Vector3 point, float chance)
@@ -61,31 +62,59 @@ namespace PocketDungeon
             point.y = board.Height(point.x, point.z);
             var pivot = new GameObject(kind.ToString()).transform;
             pivot.SetParent(world, false);
-            pivot.position = point + Vector3.up * .56f;
+            pivot.position = point + Vector3.up * .86f;
+            Color color = kind switch
+            {
+                LootKind.Coins => Ink("FFC541"),
+                LootKind.Crystals => Ink("4DDEFF"),
+                _ => Outfits.FirstOrDefault(outfit => outfit?.id == outfitId)?.rarity switch
+                {
+                    OutfitRarity.Legendary => Ink("FFB752"),
+                    OutfitRarity.Epic => Ink("D57DFF"),
+                    _ => Ink("65C2FF")
+                }
+            };
+            var luminous = LootGlow(color);
+            var aura = PlaceDecal("decal_heroi_anel", point + Vector3.up * .032f, 1.38f, 0,
+                new Color(color.r, color.g, color.b, .77f), pivot);
+            if (aura) aura.transform.localPosition = Vector3.down * .79f;
             if (kind == LootKind.Coins)
             {
                 var coin = Primitive(PrimitiveType.Cylinder, "Moeda", pivot.position,
-                    new Vector3(.38f,.043f,.38f), Ink("FFCE58"), pivot);
-                coin.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                    new Vector3(.74f,.058f,.74f), color, pivot);
+                coin.transform.localRotation = Quaternion.Euler(84, 0, 0);
+                coin.GetComponent<Renderer>().sharedMaterial = luminous;
+                var stamp = Primitive(PrimitiveType.Cube, "Marca da moeda", pivot.position + Vector3.back * .065f,
+                    new Vector3(.30f, .30f, .035f), Ink("A46E22"), pivot);
+                stamp.transform.localRotation = Quaternion.Euler(0, 0, 45);
             }
             else if (kind == LootKind.Crystals)
             {
-                var crystal = Model("worlds/crystal", pivot.position - Vector3.up * .22f, pivot, .57f, 0, maxFootprint: .55f);
+                var crystal = Model("worlds/crystal", pivot.position - Vector3.up * .45f, pivot, 1.0f, 0, maxFootprint: .86f);
                 if (crystal)
-                {
-                    var glow = MaterialFor(Ink("73E8FF"));
-                    glow.EnableKeyword("_EMISSION");
-                    glow.SetColor("_EmissionColor", Ink("44AFFA") * 1.4f);
                     foreach (var renderer in crystal.GetComponentsInChildren<Renderer>())
-                        renderer.sharedMaterial = glow;
-                }
+                        renderer.sharedMaterial = luminous;
             }
             else
             {
-                Model("hex/sack", pivot.position - Vector3.up * .20f, pivot, .42f, 0, maxFootprint: .48f);
-                Box("Fita do embrulho", pivot.position, new Vector3(.48f,.09f,.16f), Ink("C474A7"), pivot);
+                Model("dungeon/chest", pivot.position - Vector3.up * .37f, pivot, .67f, 0, maxFootprint: .99f);
+                foreach (float x in new[] { -.24f, .24f })
+                    Box("Fita do embrulho", pivot.position + new Vector3(x, .25f, 0), new Vector3(.09f, .12f, .68f), color, pivot)
+                        .GetComponent<Renderer>().sharedMaterial = luminous;
             }
-            loot.Add(new LootPickup { kind = kind, quantity = quantity, outfitId = outfitId, ground = point, visual = pivot });
+            if (aura) aura.transform.SetParent(world, true);
+            loot.Add(new LootPickup { kind = kind, quantity = quantity, outfitId = outfitId, ground = point, visual = pivot, aura = aura });
+        }
+
+        Material LootGlow(Color color)
+        {
+            string key = "loot_" + ColorUtility.ToHtmlStringRGB(color);
+            if (materials.TryGetValue(key, out var material)) return material;
+            material = new Material(MaterialFor(color));
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", color * 1.25f);
+            materials.Add(key, material);
+            return material;
         }
 
         void UpdateLoot(float dt)
@@ -95,7 +124,7 @@ namespace PocketDungeon
             {
                 var pickup = loot[i];
                 pickup.visual.Rotate(0, 105f * dt, 0, Space.World);
-                pickup.visual.position = pickup.ground + Vector3.up * (.55f + Mathf.Sin(Time.time * 4f + i) * .11f);
+                pickup.visual.position = pickup.ground + Vector3.up * (.86f + Mathf.Sin(Time.time * 3.7f + i) * .23f);
                 if (health <= 0 || won || Distance(hero.position, pickup.ground) > 1.32f ||
                     Mathf.Abs(hero.position.y - pickup.ground.y) > 1.1f) continue;
                 switch (pickup.kind)
@@ -111,6 +140,7 @@ namespace PocketDungeon
                         break;
                 }
                 Destroy(pickup.visual.gameObject);
+                if (pickup.aura) Destroy(pickup.aura);
                 loot.RemoveAt(i);
                 collected = true;
             }
@@ -128,31 +158,71 @@ namespace PocketDungeon
             if (!string.IsNullOrEmpty(id) && !Outfits.Any(item => item != null && item.id == id && CanWear(item, store))) return false;
             journal.equippedOutfit = id;
             journal.skin = 0;
+            RefreshHubOutfit();
             if (!captureMode || Journal.OverrideFilePath != null) journal.Write();
             return true;
         }
 
-        Mesh outfitCapeMesh;
+        Mesh outfitCapeMesh, outfitTrimMesh;
 
-        void AttachOutfit(Transform wearer, OutfitEntry item)
+        Transform AttachOutfit(Transform wearer, OutfitEntry item)
         {
-            if (item == null) return;
-            if (!outfitCapeMesh)
+            if (item == null) return null;
+            if (!outfitCapeMesh) outfitCapeMesh = SewMantle(false);
+            if (!outfitTrimMesh) outfitTrimMesh = SewMantle(true);
+            var outfit = new GameObject("Traje " + item.id).transform;
+            outfit.SetParent(wearer, false);
+            var cloth = MaterialFor(Color.Lerp(item.color, Color.white, .17f));
+            var trim = MaterialFor(Color.Lerp(item.color, Ink("FFD289"), .62f));
+            AddFabric("Manto", outfitCapeMesh, cloth);
+            AddFabric("Bainha", outfitTrimMesh, trim);
+            var clasp = Primitive(PrimitiveType.Sphere, "Fecho", wearer.TransformPoint(new Vector3(.12f, 1.01f, .30f)),
+                Vector3.one * .13f, Ink("EDC57D"), outfit);
+            clasp.transform.localScale = new Vector3(.13f, .13f, .062f);
+            return outfit;
+
+            void AddFabric(string name, Mesh mesh, Material material)
             {
-                outfitCapeMesh = new Mesh { name = "Corte do manto" };
-                outfitCapeMesh.vertices = new[] {
-                    new Vector3(-.22f, 1.22f, -.18f), new Vector3(.22f, 1.22f, -.18f),
-                    new Vector3(-.29f, .91f, -.29f), new Vector3(.29f, .91f, -.29f),
-                    new Vector3(-.34f, .45f, -.45f), new Vector3(.34f, .45f, -.45f)
-                };
-                outfitCapeMesh.triangles = new[] { 0,1,2, 1,3,2, 2,3,4, 3,5,4, 2,1,0, 2,3,1, 4,3,2, 4,5,3 };
-                outfitCapeMesh.RecalculateNormals();
-                outfitCapeMesh.normals = Enumerable.Repeat(Vector3.back, 6).ToArray();
+                var fabric = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+                fabric.transform.SetParent(outfit, false);
+                fabric.GetComponent<MeshFilter>().sharedMesh = mesh;
+                fabric.GetComponent<MeshRenderer>().sharedMaterial = material;
             }
-            var cloak = new GameObject("Traje " + item.id, typeof(MeshFilter), typeof(MeshRenderer));
-            cloak.transform.SetParent(wearer, false);
-            cloak.GetComponent<MeshFilter>().sharedMesh = outfitCapeMesh;
-            cloak.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(item.color);
+        }
+
+        static Mesh SewMantle(bool trim)
+        {
+            // Open at the chest, with fabric folded over both shoulders and a flared back hem.
+            const int columns = 13;
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            float[] levels = trim ? new[] { .068f, 0f } : new[] { 1f, .70f, .36f, 0f };
+            for (int row = 0; row < levels.Length; row++)
+                for (int col = 0; col < columns; col++)
+                {
+                    float theta = Mathf.Lerp(-138f, 138f, (float)col / (columns - 1)) * Mathf.Deg2Rad;
+                    float upper = levels[row];
+                    float back = Mathf.Clamp01(Mathf.Cos(theta) * .5f + .5f);
+                    float fold = Mathf.Cos(theta * 5f) * .028f * (1f - upper);
+                    float y = Mathf.Lerp(Mathf.Lerp(.56f, .20f, back), 1.14f, upper);
+                    float radius = Mathf.Lerp(.50f, .31f, upper) + fold + (trim ? .006f : 0f);
+                    vertices.Add(new Vector3(Mathf.Sin(theta) * radius, y,
+                        -Mathf.Cos(theta) * (radius * .88f + .055f)));
+                    if (row == 0 || col == 0) continue;
+                    int d = row * columns + col, c = d - 1, b = d - columns, a = b - 1;
+                    triangles.AddRange(new[] { a, c, b, b, c, d });
+                }
+            // Independent inner vertices keep the normals of the two cloth faces intact.
+            int count = vertices.Count;
+            vertices.AddRange(vertices.ToArray());
+            int outer = triangles.Count;
+            for (int i = 0; i < outer; i += 3)
+                triangles.AddRange(new[] { triangles[i] + count, triangles[i + 2] + count, triangles[i + 1] + count });
+            var mesh = new Mesh { name = trim ? "Bainha do manto" : "Manto costurado" };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            return mesh;
         }
     }
 }

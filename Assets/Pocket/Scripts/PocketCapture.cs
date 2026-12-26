@@ -11,34 +11,37 @@ namespace PocketDungeon
             captureMode=true;
             Directory.CreateDirectory(folder);
             journal = new Journal();
-            OpenHub();
-            yield return CaptureFrame(folder, "00_biblioteca_v6", versionedPair: false);
             for (int i = 0; i < atlas.books.Length; i++)
             {
                 FrameBook(i);
-                Vector3 focus = hero.position + Vector3.up * .85f;
-                view.transform.position = focus + (view.transform.position - focus) * 1.24f;
-                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_v6", versionedPair: false);
+                if (i is 1 or 5 or 7)
+                {
+                    Vector3 focus = hero.position + Vector3.up * .85f;
+                    view.transform.position = focus + (view.transform.position - focus) * 1.15f;
+                }
+                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_v7", versionedPair: false);
             }
             OpenHub();
-            DrawBuild();
-            yield return CaptureFrame(folder, "09_build_v6", versionedPair: false);
-            var outfit = System.Array.Find(Outfits, entry => entry != null && entry.source == OutfitSource.Drop);
-            if (outfit != null)
-            {
-                journal.ownedOutfits = new[] { outfit.id };
-                EquipOutfit(outfit.id, new MockPocketStore(false));
-            }
+            var outfits = System.Array.FindAll(Outfits, entry => entry != null && entry.source == OutfitSource.Drop);
+            journal.ownedOutfits = System.Array.ConvertAll(outfits, entry => entry.id);
             journal.gold = 120;
             journal.earnedCrystals = 16;
+            var store = new MockPocketStore(false);
             DrawWardrobe();
-            yield return CaptureFrame(folder, "10_guarda_roupa_v6", versionedPair: false);
+            yield return CaptureFrame(folder, "10_guarda_roupa_antes_v7", versionedPair: false);
+            for (int i = 0; i < Mathf.Min(2, outfits.Length); i++)
+            {
+                var outfit = outfits[i];
+                EquipOutfit(outfit.id, store);
+                DrawWardrobe();
+                yield return CaptureFrame(folder, $"10_guarda_roupa_{outfit.id}_v7", versionedPair: false);
+            }
             FrameBook(1);
-            SpawnLoot(LootKind.Coins, hero.position + new Vector3(-1.9f, 0, 1.9f), 8);
-            SpawnLoot(LootKind.Crystals, hero.position + new Vector3(2.1f, 0, 1.2f), 2);
-            if (outfit != null)
-                SpawnLoot(LootKind.Outfit, hero.position + new Vector3(1.5f, 0, -2f), 1, outfit.id);
-            yield return CaptureFrame(folder, "11_hud_loot_v6", versionedPair: false);
+            SpawnLoot(LootKind.Coins, hero.position + new Vector3(-2.5f, 0, -.5f), 8);
+            SpawnLoot(LootKind.Crystals, hero.position + new Vector3(.9f, 0, .7f), 2);
+            if (outfits.Length > 0)
+                SpawnLoot(LootKind.Outfit, hero.position + new Vector3(2.6f, 0, -.8f), 1, outfits[Mathf.Min(1, outfits.Length - 1)].id);
+            yield return CaptureFrame(folder, "11_hud_loot_v7", versionedPair: false);
             Debug.Log("POCKET CAPTURES OK");
             Application.Quit();
         }

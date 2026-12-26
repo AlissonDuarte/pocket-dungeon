@@ -8,7 +8,18 @@ namespace PocketDungeon
     public sealed partial class PocketGame
     {
         Text lootStatus;
-        Transform wardrobePreview;
+        Transform hubHero, hubOutfit;
+
+        void RefreshHubOutfit()
+        {
+            if (mode != 0 || !hubHero) return;
+            if (hubOutfit)
+            {
+                hubOutfit.gameObject.SetActive(false);
+                Destroy(hubOutfit.gameObject);
+            }
+            hubOutfit = AttachOutfit(hubHero, EquippedOutfit());
+        }
 
         void DrawWardrobe() => DrawWardrobePage(0);
 
@@ -43,17 +54,8 @@ namespace PocketDungeon
             UI("Traje inicial", body, 181, 507, 180, 52, () => { EquipOutfit(null, store); DrawWardrobePage(page); }, size: 18);
             if (page > 0) UI("Anterior", body, 474, 507, 137, 52, () => DrawWardrobePage(page - 1), size: 18);
             if (page < lastPage) UI("Próxima", body, 624, 507, 148, 52, () => DrawWardrobePage(page + 1), size: 18);
-            const float depth = 4f;
-            float viewHalfHeight = depth * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad);
-            var point = view.ViewportToWorldPoint(new Vector3(.5f,.38f,depth)) +
-                view.transform.right * (viewHalfHeight * (16f / 9f) * .66f);
-            wardrobePreview = new GameObject("Prévia do traje").transform;
-            wardrobePreview.SetParent(world);
-            wardrobePreview.position = point;
-            Model("models/guardian", point, wardrobePreview, 1.75f, 180, maxFootprint: 1f);
-            AttachOutfit(wardrobePreview, EquippedOutfit());
-            wardrobePreview.RotateAround(point, Vector3.up, 55f);
-            wardrobePreview.localScale = Vector3.one * .62f;
+            hubHero.rotation = Quaternion.Euler(0, 22f, 0);
+            RefreshHubOutfit();
         }
     }
 }

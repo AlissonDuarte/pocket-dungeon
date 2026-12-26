@@ -150,6 +150,7 @@ namespace PocketDungeon
             };
 
             var swampMudTiles = new List<Vector3>();
+            var continuousTiles = new List<Tile>();
             foreach(var t in book.cells)
             {
                 var center=board.Center(t);
@@ -177,18 +178,13 @@ namespace PocketDungeon
                 {
                     var slab=Box("Base",center+Vector3.down*.62f,new Vector3(4.03f,1.13f,4.03f),floor,staticRoot);
                     bool useSecondary = t.c is "m" or "x" or "i" or "q" or "a" or "b";
-                    // Quebra de chão liso por livro (DENSIDADE_ATMOSFERA_V3.md Seção 2):
-                    if (!useSecondary && t.c == ".")
-                    {
-                        if (selectedBook == 3 && edgeTile && ((t.x + t.z) & 1) == 0) useSecondary = true; // patches de duna nos cantos das Areias
-                        else if (selectedBook == 5 && (t.x == 0 || t.z == 0 || ((t.x * 3 + t.z) % 4 == 0))) useSecondary = true; // trilha de pedra musgosa na Floresta
-                        else if (selectedBook == 7 && edgeTile && ((t.x + t.z) % 3 == 0)) useSecondary = true; // tapete/mezanino de mogno na Torre
-                    }
                     var surface = useSecondary ? secondarySurface : primarySurface;
                     var slabRenderer = slab.GetComponent<Renderer>();
                     if(surface)slabRenderer.sharedMaterial=surface;
                     if (selectedBook == 1 && !useSecondary && primarySurface)
                         swampMudTiles.Add(center);
+                    else if (UsesContinuousFloor(t))
+                        continuousTiles.Add(t);
                     else
                         PocketDungeon.Art.BookTileVariation.ApplyToTile(slabRenderer, t.Key, selectedBook + 1,
                             allowRandom90Rotation: organicFloor && !useSecondary, colorVariance: 0.075f);
@@ -205,7 +201,7 @@ namespace PocketDungeon
                                         new Vector3(d.x != 0 ? 0.28f : 4.06f, 0.20f, d.y != 0 ? 0.28f : 4.06f), Ink("1F1616"), staticRoot);
                             }
                         }
-                        else if (((t.x + t.z) % 3 == 0) && t.c == ".")
+                        else if (t.c == "." && Board.Directions.Count(d => board.Tiles.TryGetValue(t.Key + d, out var neighbor) && (neighbor.c is "a" or "b")) >= 2)
                         {
                             Model("dungeon/floor_tile_grate", center + Vector3.up * 0.01f, staticRoot, 0.14f, 0f, fitFootprint: true, maxFootprint: 3.96f);
                         }
@@ -377,6 +373,7 @@ namespace PocketDungeon
                 AddItem("salto",ZoneCenter(jump.source)+new Vector3(1.45f,0,-1.45f),jump.source,jump.destination,null,Ink("9E7FE3"));
 
             AddLandforms(rng,staticRoot);
+            BuildContinuousFloor(continuousTiles, staticRoot);
             if (swampMudTiles.Count > 0) BuildSwampMud(swampMudTiles, staticRoot);
             BuildRoomStructures(staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
@@ -682,7 +679,7 @@ namespace PocketDungeon
                         Vector3 offset = k == 0 ? Vector3.zero : new Vector3(
                             (float)(rng.NextDouble() - 0.5) * 1.55f, 0f, (float)(rng.NextDouble() - 0.5) * 1.55f);
                         Vector3 pos = anchorBase + offset;
-                        if (Distance(pos, center) < 2.6f) continue;
+                        if (Distance(pos, center) < 2.6f || constructionColliders.ContainsKey(Board.Key(pos))) continue;
 
                         float baseSize = modelKey.Contains("tree_dead_large") ? 4.4f
                             : modelKey.Contains("Tree") ? 3.2f

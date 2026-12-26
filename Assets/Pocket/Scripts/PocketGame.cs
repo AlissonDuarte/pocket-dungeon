@@ -77,6 +77,8 @@ namespace PocketDungeon
         {
             if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             if(swampMudMesh){Destroy(swampMudMesh);swampMudMesh=null;}
+            if (continuousFloorMesh) Destroy(continuousFloorMesh);
+            if (continuousFloorMaterial) Destroy(continuousFloorMaterial);
             ClearSwampReflection();
             constructionColliders.Clear();
             loot.Clear();
@@ -140,7 +142,12 @@ namespace PocketDungeon
             Model("dungeon/candle_triple", new Vector3(7.4f, 1.32f, 2.2f), libRoot, 0.65f, 20f, maxFootprint: 0.7f);
 
             Model("dungeon/table_long_tablecloth_decorated_A", new Vector3(0f, 0f, 3.8f), libRoot, 1.35f, 0f, maxFootprint: 4.2f);
-            Model("models/guardian", new Vector3(-5.5f, 0f, -0.6f), libRoot, 1.8f, 148f);
+            hubHero = new GameObject("Viajante da biblioteca").transform;
+            hubHero.SetParent(libRoot, false);
+            hubHero.SetPositionAndRotation(new Vector3(-4.62f, 0, -1.74f), Quaternion.Euler(0, 22f, 0));
+            Model("models/guardian", hubHero.position, hubHero, 1.85f, 202f);
+            Glow(new Vector3(-5.8f, 2.6f, -5.0f), Ink("FDE3BD"), 6f, 3.1f);
+            RefreshHubOutfit();
 
             // Os 8 Tomos Mágicos em atriles nas laterais e centro
             for(int i=0;i<8;i++)

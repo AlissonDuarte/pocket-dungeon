@@ -116,7 +116,7 @@ namespace PocketDungeon
         }
         Vector3 SpawnSpot(int index)
         {
-            var available=book.cells.Where(t=>t.area==index&&t.c!="o"&&string.IsNullOrEmpty(t.up)).ToArray();
+            var available=book.cells.Where(t=>t.area==index&&t.c!="o"&&string.IsNullOrEmpty(t.up)&&!constructionColliders.ContainsKey(t.Key)).ToArray();
             if(available.Length==0)return hero.position;
             var options=available.Where(t=>Distance(board.Center(t),hero.position)>3.5f).ToArray();
             if(options.Length==0)options=available;

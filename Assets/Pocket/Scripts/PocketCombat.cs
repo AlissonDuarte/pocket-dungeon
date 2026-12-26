@@ -13,7 +13,8 @@ namespace PocketDungeon
             public Transform body;
             public Foe data;
             public float hp, max, windup, rest, stun, burn, slow, mark;
-            public Vector3 aim;
+            public Vector3 aim, detour;
+            public float nextDetour;
             public int phase;
             public string previous;
             public Vector3 jumpFrom,jumpTo;
@@ -171,7 +172,7 @@ namespace PocketDungeon
             foreach(var foe in foes.ToArray())
             {
                 Vector3 delta=Flat(foe.body.position-hero.position);
-                if(foe.hp<=0||delta.magnitude>reach||Vector3.Dot(delta.normalized,forward)<(combo==2?-.10f:.15f))continue;
+                if(foe.hp<=0||delta.magnitude>reach||ConstructionBlocks(hero.position, foe.body.position)||Vector3.Dot(delta.normalized,forward)<(combo==2?-.10f:.15f))continue;
                 bool crit=UnityEngine.Random.value<journal.Crit+(weapon==5&&Vector3.Dot(foe.body.forward,delta.normalized)>.6f ? .25f:0);
                 crit|=shadowCrit>0;
                 float damage=strength*(crit?1.5f+journal.attributes[1]*.06f:1);
@@ -280,14 +281,24 @@ namespace PocketDungeon
                 }
                 e.rest-=dt;
                 float reach=e.boss?8:Mathf.Max(1.6f,e.data.reach);
-                if(range<reach&&e.rest<=0)
+                if(range<reach&&e.rest<=0 && !ConstructionBlocks(p, Vector3.Lerp(p, hero.position, .94f)))
                 {
                     e.aim=hero.position; e.windup=e.boss ? .48f:Mathf.Max(.34f,e.data.windup);
                     continue;
                 }
-                if(range>Mathf.Min(reach*.72f,3.0f))
+                bool blocked = ConstructionBlocks(p, p + delta.normalized * Mathf.Min(range, 5f));
+                if (range > Mathf.Min(reach * .72f, 3f) || blocked)
                 {
                     Vector3 direction=delta.normalized;
+                    if (blocked || e.nextDetour > Time.time)
+                    {
+                        if (Time.time >= e.nextDetour || (Distance(p, e.detour) < .21f && blocked))
+                        {
+                            e.detour = SteerAroundConstruction(p, hero.position);
+                            e.nextDetour = Time.time + .22f;
+                        }
+                        if (Distance(p, e.detour) > .15f) direction = Flat(e.detour - p).normalized;
+                    }
                     Vector3 next=Move(p,direction*e.data.speed*dt*(e.slow>0 ? .6f:1));
                     if(next==p)
                     {
@@ -350,13 +361,13 @@ namespace PocketDungeon
             {
                 var s=strikes[i];s.delay-=dt;if(s.delay>0)continue;
                 strikes.RemoveAt(i);Destroy(s.mark);
-                if(!s.player&&Hits(s,hero.position))
+                if(!s.player&&Hits(s,hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position)))
                 {
                     Receive(s.damage,s.center);
                     if(book.theme=="gelo")chill=Mathf.Max(chill,1.4f);
                     if(book.theme=="pantano"&&fighting>=0&&book.areas[fighting].type=="chefe")poison=Mathf.Max(poison,2);
                 }
-                if(s.player)foreach(var f in foes.ToArray())if(f.hp>0&&Hits(s,f.body.position)){Damage(f,s.damage);f.mark=4;}
+                if(s.player)foreach(var f in foes.ToArray())if(f.hp>0&&Hits(s,f.body.position) && (!s.line || !ConstructionBlocks(s.center, f.body.position))){Damage(f,s.damage);f.mark=4;}
             }
             var tile=board.Tiles[Board.Key(hero.position)];
             Zone zone=book.areas[currentArea];

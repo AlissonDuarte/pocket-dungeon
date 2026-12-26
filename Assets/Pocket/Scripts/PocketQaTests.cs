@@ -373,9 +373,7 @@ namespace PocketDungeon
             var saved = Journal.Read();
             check(loot.Count == 0 && journal.gold >= 95 && journal.earnedCrystals >= 6 &&
                 saved.gold == journal.gold && saved.earnedCrystals == journal.earnedCrystals, "Proximidade recolhe e grava as duas moedas");
-            check(constructionColliders.Count > 0 &&
-                constructionColliders.All(pair => !pair.Value.Contains(board.Center(board.Tiles[pair.Key]) + Vector3.up * .5f)),
-                "Constru??es nas margens preservam o centro do piso");
+            CheckConstructionRoutes(check);
         }
 
         void TestWardrobeEquip(Action<bool, string> check)
@@ -393,6 +391,9 @@ namespace PocketDungeon
             journal = Journal.Read();
             OpenBook(0);
             check(hero.Find("Traje " + drop.id) && journal.MaxHealth == hp && journal.Damage == damage, "Traje aparece ap?s recarga e tem zero efeito em vida/dano");
+            OpenHub();
+            DrawWardrobe();
+            check(hubHero.Find("Traje " + drop.id), "Guarda-roupa veste o her?i da biblioteca");
             store.SetEntitlement(shop.entitlementId, true, true);
             check(EquipOutfit(shop.id, store) && EquippedOutfit() == shop, "Licen?a libera roupa de loja");
             store.SetEntitlement(shop.entitlementId, false, false);
@@ -444,6 +445,7 @@ namespace PocketDungeon
             for (int i = 0; i < atlas.books.Length; i++)
             {
                 OpenBook(i);
+                CheckConstructionRoutes(Check);
                 int zone = Array.FindIndex(book.areas, x => x.key == (i is 1 or 7 ? "hub" : "sala1"));
                 currentArea = Mathf.Max(0, zone);
                 visited.Add(currentArea);
@@ -500,6 +502,32 @@ namespace PocketDungeon
                 Destroy(rt);
                 Destroy(syncTex);
             }
+        }
+
+        void CheckConstructionRoutes(Action<bool, string> check)
+        {
+            var playable = book.cells.Where(cell => cell.area >= 0 && cell.c != "o").ToArray();
+            int[] roomCounts = new int[book.areas.Length];
+            foreach (var pair in constructionColliders)
+                roomCounts[board.Tiles[pair.Key].area]++;
+            int least = roomCounts.Min(), most = roomCounts.Max();
+            check(constructionColliders.Count > 0 && least >= 1 &&
+                constructionColliders.All(pair => board.Tiles[pair.Key].c == "." &&
+                    ConstructionBlocks(pair.Value.center + new Vector3(-2f, -.8f, 0),
+                        pair.Value.center + new Vector3(2f, -.8f, 0))),
+                $"{book.theme}: {constructionColliders.Count} bloqueios reais, {least} a {most} estruturas por sala");
+
+            bool connected = true;
+            foreach (var room in playable.GroupBy(cell => cell.area))
+            {
+                int area = room.Key;
+                var doors = book.joins.SelectMany(join => new[] { join.a.Key, join.b.Key })
+                    .Where(key => board.Tiles[key].area == area).Distinct();
+                var routes = BuildDoorRoutes(room.ToArray(), doors, Board.Key(ZoneCenter(area)));
+                connected &= routes.All(point => !constructionColliders.Values.Any(bounds =>
+                    bounds.Contains(point + Vector3.up * .28f)));
+            }
+            check(connected, $"{book.theme}: as constru??es preservam as rotas entre as portas");
         }
 
         void RenderBenchmarkStep(float dt, Vector3 roomCenter, float elapsed, bool offscreenBatch, RenderTexture rt, Texture2D syncTex)
