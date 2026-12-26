@@ -23,8 +23,8 @@ namespace PocketDungeon
             Directory.CreateDirectory(tmpDir);
 
             string norm = (scenarioArg ?? "all").Trim().ToLowerInvariant();
-            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "missions", "perf" };
-            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19" };
+            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "missions", "perf" };
+            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20" };
             string[] toRun = norm == "all" ? allScenarios
                 : norm == "fast" ? fastScenarios
                 : new[] { norm };
@@ -80,6 +80,7 @@ namespace PocketDungeon
                             case "swamp_water": TestSwampWater(Check); break;
                             case "v18": TestV18(Check); break;
                             case "v19": TestV19(Check); break;
+                            case "v20": TestV20(Check); break;
                             default:
                                 Check(false, $"Cenário desconhecido: '{sc}'. Opções: build_points, respec, forge, dlc_mock, save_load, death_return, loot_pickup, wardrobe_equip, crystals_split_save, sustain, swamp_water, missions, perf, fast, all.");
                                 break;

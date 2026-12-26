@@ -353,11 +353,7 @@ namespace PocketDungeon
             Vector2 point=MapUv(hero.position);
             mapHero.rectTransform.anchoredPosition=point*170;
         }
-        void DrawBlessings(int[] choices)
-        {
-            var body=Panel(1010,272);Label("Escolha uma bênção",body,25,17,960,56,32,parchment,true,true);
-            for(int i=0;i<choices.Length;i++){int id=choices[i];UI(Boons[id],body,27+i*326,111,305,100,()=>Bless(id));}
-        }
+        void DrawBlessings(int[] choices) => DrawBlessingsV20(choices);
         void DrawResult()
         {
             ClearUI();var body=Panel(730,309);
