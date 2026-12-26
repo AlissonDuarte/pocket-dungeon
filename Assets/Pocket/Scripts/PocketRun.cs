@@ -140,6 +140,7 @@ namespace PocketDungeon
         {
             var item=NextInteractable();
             if(item==null)return;
+            if (item.kind == "guia") { Say(GeographyAdvice[selectedBook], 7f); return; }
             switch(item.kind)
             {
                 case "baú":

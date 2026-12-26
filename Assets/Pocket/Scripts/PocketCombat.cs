@@ -105,8 +105,14 @@ namespace PocketDungeon
             Vector3 velocity=action==3?dash*14:action==4?dash*13:move*journal.Move*factor*(chill>0 ? .64f:1);
             if(pullTime>0){pullTime-=dt;velocity+=Flat(pullCenter-hero.position).normalized*3.4f;}
             var tile=board.Tiles[Board.Key(hero.position)];
-            if(tile.c is "m" or "q")velocity*=tile.c=="q" ? .47f:.67f;
-            if(tile.c=="i")velocity=Vector3.Lerp(heroMomentum,velocity,dt*3);
+            if (selectedBook == 0 && tile.c is "m" or "q") velocity *= tile.c == "q" ? .47f : .67f;
+            if (selectedBook == 1 && tile.c == "m" && !tile.bridge && action != 3) velocity *= .55f;
+            if (selectedBook == 3 && tile.c == "q" && action != 3)
+                velocity *= Mathf.Lerp(.65f,.29f,Mathf.Clamp01(sinkTime += dt));
+            else sinkTime = 0;
+            if (selectedBook == 6 && tile.c is "a" or "b" && action != 3) velocity *= .87f;
+            if (tile.c == "i" && action is not (3 or 4))
+                velocity = Vector3.Lerp(heroMomentum,velocity,dt * (selectedBook == 4 ? 1.22f : 3f));
             heroMomentum=velocity;
             var before=hero.position;
             hero.position=Move(before,velocity*dt);
@@ -380,7 +386,15 @@ namespace PocketDungeon
                     zone.spikes?1.1f:.75f,zone.rocks?11:zone.spikes?10:9,false,zone.darts);
             }
             if(tile.c=="x"){poison=3;Receive(4,hero.position);}
-            if((tile.c is "a" or "b")&&areaClock>(tile.c=="a"?8:15))Receive(9,hero.position);
+            if (tile.c is "a" or "b")
+            {
+                if (selectedBook == 6)
+                {
+                    float heat = Mathf.Repeat(time + (tile.c == "a" ? 0 : 3f), 6f);
+                    if (heat > 3.55f) Receive(9, hero.position);
+                }
+                else if (areaClock > (tile.c == "a" ? 8 : 15)) Receive(9, hero.position);
+            }
             if(tile.c=="s"&&areaClock%5>2.9f)Receive(8,hero.position);
             if(zone.cold&&areaClock>32&& !items.Any(x=>x.kind=="fogueira"&&Distance(x.position,hero.position)<3.7f)){chill=3;Receive(5,hero.position);}
         }

@@ -204,6 +204,7 @@ namespace PocketDungeon
             cooldown=dodgeDelay=actionTime=attackTime=comboTime=invincible=hazardClock=areaClock=poison=chill=barrier=0;
             puzzleArea=-1;plateOrder=null;rideDuration=0;rideVehicle=null;pullTime=0;
             radiant=steelWindow=shadowCrit=healClock=0;skillsCast=steelStacks=0;glacial=false;
+            sinkTime = 0; heroMomentum = Vector3.zero;
             combo=0; touchMove=Vector2.zero; touchAttack=touchSkill=touchDodge=touchSpecial=touchUse=false;
             notice="";
         }
@@ -251,7 +252,7 @@ namespace PocketDungeon
             Vector3 focus=hero.position+Vector3.up*.85f;
             var opponent=foes.Find(e=>e.boss&&e.hp>0);
             Vector3 look=boss&&opponent!=null?Flat(opponent.body.position-hero.position).normalized:forward;
-            bool passage=board.Tiles.TryGetValue(Board.Key(hero.position),out var tile)&&tile.area<0;
+            bool passage=board.Tiles.TryGetValue(Board.Key(hero.position),out var tile)&&tile.area<0&&!tile.bridge;
             Vector3 offset=boss?-look*6.7f+Vector3.up*3.1f:passage?new Vector3(0,11.0f,-10.5f):new Vector3(0,14.6f,-12.8f);
             float fov=boss?58:passage?44:49;
             view.fieldOfView=snap?fov:Mathf.Lerp(view.fieldOfView,fov,Time.deltaTime*3.3f);

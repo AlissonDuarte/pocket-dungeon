@@ -172,7 +172,23 @@ namespace PocketDungeon
                 }
                 else if(t.bridge)
                 {
-                    for(int i=0;i<5;i++)Box("Tábua",center+new Vector3(0,-.17f,(i-2)*.8f),new Vector3(3.98f,.34f,.77f),Ink("816348"),staticRoot);
+                    bool across = selectedBook != 0 &&
+                        Board.Directions.Count(d => d.x != 0 && board.Connected(t.Key, t.Key + d)) >
+                        Board.Directions.Count(d => d.y != 0 && board.Connected(t.Key, t.Key + d));
+                    if (selectedBook == 6 && secondarySurface)
+                    {
+                        var river = Box("Rio sob a ponte", center + Vector3.down * 1.15f,
+                            across ? new Vector3(4.06f,.2f,12.2f) : new Vector3(12.2f,.2f,4.06f),
+                            Ink("BC4D21"), staticRoot);
+                        river.GetComponent<Renderer>().sharedMaterial = secondarySurface;
+                    }
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float offset = (i - 2) * .8f;
+                        Box("Ponte", center + new Vector3(across ? offset : 0, -.17f, across ? 0 : offset),
+                            across ? new Vector3(.77f,.34f,3.98f) : new Vector3(3.98f,.34f,.77f),
+                            Ink(selectedBook == 6 ? "584241" : "816348"), staticRoot);
+                    }
                 }
                 else
                 {
@@ -246,9 +262,9 @@ namespace PocketDungeon
                     var side=center+outward*2;
                     bool hasNeighborTile = board.Tiles.ContainsKey(neighbor);
                     bool southCameraEdge = d.y < 0;
-                    bool openBiome = selectedBook is 1 or 5; // Só Pântano e Floresta são matas abertas; Cripta, Minas, Areias, Gelo, Vulcão e Torre têm muralhas contínuas!
+                    bool openBiome = selectedBook is 1 or 4 or 5 || (selectedBook == 3 && t.area >= 0 && book.areas[t.area].key == "fosso") || (selectedBook == 6 && t.bridge); // Só Pântano e Floresta são matas abertas; Cripta, Minas, Areias, Gelo, Vulcão e Torre têm muralhas contínuas!
 
-                    if (!hasNeighborTile)
+                    if (!hasNeighborTile && !t.bridge)
                     {
                         var terrace = Box("Patamar", side + outward * 0.55f + Vector3.down * 1.15f,
                             new Vector3(d.x != 0 ? 1.15f : 4.25f, 1.45f, d.y != 0 ? 1.15f : 4.25f), floor * 0.70f, staticRoot);
@@ -293,7 +309,7 @@ namespace PocketDungeon
                             Model(colKey, side + outward * .12f, staticRoot, southCameraEdge ? 1.35f : 2.65f, rng.Next(4)*90, maxFootprint: 1.15f);
                         }
                     }
-                    else if (openBiome && !hasNeighborTile)
+                    else if (openBiome && !hasNeighborTile && !t.bridge)
                     {
                         float yaw = Vector3.SignedAngle(Vector3.forward, outward, Vector3.up);
                         Box("Degrau Borda", side + outward * .24f + Vector3.down * .42f,
@@ -321,6 +337,13 @@ namespace PocketDungeon
                     }
                 }
 
+                if (selectedBook == 2 && t.c is "r" or "T" or "t")
+                {
+                    foreach (float x in new[] { -.64f, .64f })
+                        Box("Trilho da mina", center + new Vector3(0,.075f,x), new Vector3(4.02f,.11f,.11f), Ink("7F8A95"), staticRoot);
+                    for (int cross = -1; cross <= 1; cross++)
+                        Box("Dormente", center + new Vector3(cross * 1.29f,.032f,0), new Vector3(.22f,.07f,1.68f), Ink("66492F"), staticRoot);
+                }
                 if(t.c=="o"&&!Model(book.areas[t.area].pillar??theme.pillar,center,staticRoot,2.55f,0,maxFootprint:1.42f))
                     Model("dungeon/pillar_decorated",center,staticRoot,2.55f,0,maxFootprint:1.42f);
 
@@ -375,6 +398,7 @@ namespace PocketDungeon
             AddLandforms(rng,staticRoot);
             BuildContinuousFloor(continuousTiles, staticRoot);
             if (swampMudTiles.Count > 0) BuildSwampMud(swampMudTiles, staticRoot);
+            AddGeographyGuide();
             BuildRoomStructures(staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
@@ -731,15 +755,19 @@ namespace PocketDungeon
             if(selectedBook!=0)
             {
                 Color tint=Ink(selectedBook switch {1=>"1B3328",2=>"221B18",3=>"9E744B",4=>"466982",5=>"132030",6=>"3B120C",_=>"1A1B3D"});
-                var abyss = Box("Horizonte",mid+Vector3.down*4.6f,new Vector3(240,.85f,240),tint,parent);
-                if (selectedBook is 1 or 4 && secondarySurface)
+                float bottom = book.cells.Min(tile => tile.low) * Board.Step - 4.6f;
+                Vector3 dimensions = mapBounds[1] - mapBounds[0];
+                var abyss = Box("Horizonte", mid + Vector3.up * bottom,
+                    new Vector3(dimensions.x + 90f, .85f, dimensions.z + 90f), tint, parent);
+                if (selectedBook == 1) abyss.GetComponent<Renderer>().sharedMaterial.SetFloat("_Smoothness", .83f);
+                if (selectedBook == 4 && secondarySurface)
                     abyss.GetComponent<Renderer>().sharedMaterial = secondarySurface;
 
                 var types=theme.vista_far?.Length>0?theme.vista_far:theme.trees?.Length>0?theme.trees:theme.props;
                 for(int i=0;i<84;i++)
                 {
                     var p=new Vector3(Mathf.Lerp(mapBounds[0].x-18,mapBounds[1].x+18,(float)rng.NextDouble()),
-                        selectedBook == 7 ? -2.2f : -3.8f,
+                        selectedBook == 7 ? -2.2f : bottom + .8f,
                         Mathf.Lerp(mapBounds[0].z-18,mapBounds[1].z+18,(float)rng.NextDouble()));
                     if(book.cells.Any(t=>(t.Key-Board.Key(p)).sqrMagnitude<7))continue;
                     if (selectedBook == 7 && rng.NextDouble() < 0.72)

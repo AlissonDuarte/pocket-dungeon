@@ -14,34 +14,27 @@ namespace PocketDungeon
             for (int i = 0; i < atlas.books.Length; i++)
             {
                 FrameBook(i);
-                if (i is 1 or 5 or 7)
-                {
-                    Vector3 focus = hero.position + Vector3.up * .85f;
-                    view.transform.position = focus + (view.transform.position - focus) * 1.15f;
-                }
-                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_v7", versionedPair: false);
+                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_jogo_v8", versionedPair: false);
+                var position = view.transform.position;
+                var rotation = view.transform.rotation;
+                var fog = RenderSettings.fog;
+                float far = view.farClipPlane;
+                canvas.gameObject.SetActive(false);
+                RenderSettings.fog = false;
+                view.orthographic = true;
+                view.farClipPlane = 1000;
+                var min = mapBounds[0];
+                var max = mapBounds[1];
+                var focus = (min + max) * .5f;
+                view.orthographicSize = Mathf.Max((max.x - min.x) * .29f, (max.z - min.z) * .5f) + 14f;
+                view.transform.SetPositionAndRotation(focus + new Vector3(0, 420, -25), Quaternion.Euler(86.6f, 0, 0));
+                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_mapa_v8", versionedPair: false);
+                view.orthographic = false;
+                view.farClipPlane = far;
+                view.transform.SetPositionAndRotation(position, rotation);
+                RenderSettings.fog = fog;
+                canvas.gameObject.SetActive(true);
             }
-            OpenHub();
-            var outfits = System.Array.FindAll(Outfits, entry => entry != null && entry.source == OutfitSource.Drop);
-            journal.ownedOutfits = System.Array.ConvertAll(outfits, entry => entry.id);
-            journal.gold = 120;
-            journal.earnedCrystals = 16;
-            var store = new MockPocketStore(false);
-            DrawWardrobe();
-            yield return CaptureFrame(folder, "10_guarda_roupa_antes_v7", versionedPair: false);
-            for (int i = 0; i < Mathf.Min(2, outfits.Length); i++)
-            {
-                var outfit = outfits[i];
-                EquipOutfit(outfit.id, store);
-                DrawWardrobe();
-                yield return CaptureFrame(folder, $"10_guarda_roupa_{outfit.id}_v7", versionedPair: false);
-            }
-            FrameBook(1);
-            SpawnLoot(LootKind.Coins, hero.position + new Vector3(-2.5f, 0, -.5f), 8);
-            SpawnLoot(LootKind.Crystals, hero.position + new Vector3(.9f, 0, .7f), 2);
-            if (outfits.Length > 0)
-                SpawnLoot(LootKind.Outfit, hero.position + new Vector3(2.6f, 0, -.8f), 1, outfits[Mathf.Min(1, outfits.Length - 1)].id);
-            yield return CaptureFrame(folder, "11_hud_loot_v7", versionedPair: false);
             Debug.Log("POCKET CAPTURES OK");
             Application.Quit();
         }
@@ -58,7 +51,8 @@ namespace PocketDungeon
         void FrameBook(int i)
         {
             OpenBook(i);
-            int zone=System.Array.FindIndex(book.areas,x=>x.key==(i is 1 or 7?"hub":"sala1"));
+            string key = i switch { 1 => "hub", 2 => "fosso", 5 => "hub", 7 => "hub", _ => "sala1" };
+            int zone=System.Array.FindIndex(book.areas,x=>x.key==key);
             currentArea=Mathf.Max(0,zone);
             visited.Add(currentArea);
             Vector3 center = ZoneCenter(currentArea);
@@ -80,7 +74,7 @@ namespace PocketDungeon
             canvas.planeDistance=1;
             yield return null;
             Canvas.ForceUpdateCanvases();
-            RefreshSwampReflection(force: true);
+            if (!view.orthographic) RefreshSwampReflection(force: true);
             view.Render();
             var previous=RenderTexture.active;
             RenderTexture.active=target;

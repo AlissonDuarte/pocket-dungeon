@@ -164,6 +164,9 @@ for theme in themes.values():
 content=dict(books=books,enemies=[dict(id=k,**v) for k,v in enemies.items()],
              bosses=[dict(id=k,**v) for k,v in bosses.items()],themes=[dict(id=k,**v) for k,v in themes.items()],
              gear=gd_value("game.gd","GEAR"))
+from compose_geography import regenerate
+for book in books:
+    regenerate(book)
 (output / "Atlas.json").write_text(json.dumps(content,ensure_ascii=False,indent=1),encoding="utf-8")
 for path in (origin/"assets/sfx").glob("*.wav"):
     target=output/"Audio"/path.name
