@@ -151,6 +151,7 @@ namespace PocketDungeon
                 var glow = flame.GetComponent<Renderer>();
                 glow.sharedMaterial = FlameMaterial();
                 glow.shadowCastingMode = ShadowCastingMode.Off;
+                torchFlameSpots.Add(spot + Vector3.up * .75f - outward * .42f);
                 Torchlight(spot + Vector3.up * .95f - outward * .9f, 2.4f, 7.5f);
             }
             else if (banner != null && rng.NextDouble() < .6)
@@ -163,6 +164,7 @@ namespace PocketDungeon
             spot.y = board.Height(spot.x, spot.z);
             if (spot.y < -50) return;
             if (!NativeModel(key, spot, parent, 1, 0)) return;
+            torchFlameSpots.Add(spot + Vector3.up * (height * .82f));
             Torchlight(spot + Vector3.up * height, 1.8f, 6.5f);
         }
     }

@@ -89,7 +89,8 @@ namespace PocketDungeon
                     if(blessings.Contains("gelo")||journal.nodes[2]>0||journal.nodes[10]>0)
                         Schedule(hero.position,Vector3.forward,doubledBlessing=="gelo"?3:2,2,.32f,doubledBlessing=="gelo"?6:3,true,false);
                     BuildDodge();
-                    Burst(hero.position+Vector3.up*.2f,Ink("C9C2B8"),7);
+                    if(HeroInSwampWater())VfxWaterSplash(hero.position,big:true);
+                    else VfxDodgeDust(hero.position,dash);
                     PlayHero("Dash",1.5f,true);Sfx("dash");
                 }
                 else if(charge&&special>=100)
@@ -100,6 +101,7 @@ namespace PocketDungeon
                     {
                         action=4;actionTime=.55f;invincible=.75f;dash=Aim(move,9);forward=dash;
                         landed=false;PlayHero("Charge",1.6f,true);Sfx("slam");
+                        VfxSpecialBurst(hero.position,new Color(1f,.85f,.30f),new Color(1f,.45f,.12f),2.3f);
                     }
                 }
                 else if(skill&&cooldown<=0)
@@ -173,6 +175,7 @@ namespace PocketDungeon
                 foreach(var foe in foes.ToArray())if(foe.hp>0&&Distance(foe.body.position,hero.position)<2&&!charged.Contains(foe))
                 {
                     charged.Add(foe);Damage(foe,journal.Damage*3.8f);foe.stun=1.2f;hitStop=.08f;shake=.2f;
+                    VfxSpecialBurst(foe.body.position,new Color(1f,.86f,.32f),new Color(1f,.42f,.12f),2.6f);
                 }
             actionTime-=dt;
             if(action!=0&&actionTime<=0)
@@ -255,6 +258,7 @@ namespace PocketDungeon
             float damage=journal.Damage*journal.Magic*(ultimate?3.6f:scales[slot]);
             if(!ultimate&&grimoireTime>0){damage*=2;cooldown*=.6f;}
             ApplySpell(slot,ultimate,target,damage);
+            VfxSpecialBurst(target,ultimate?new Color(1f,.84f,.32f):new Color(.48f,.85f,1f),new Color(.88f,.45f,1f),ultimate?3.2f:2.1f);
             if(ultimate)invincible=.5f;
             Sfx("slam");
         }
@@ -272,6 +276,7 @@ namespace PocketDungeon
                     if(blessings.Contains("espinhos"))Damage(foe,amount*(doubledBlessing=="espinhos"?1.4f:.7f));
                 }
                 if(journal.attributes[3]>=4||journal.nodes[14]>0)barrier=journal.attributes[3]>=4?18:15;
+                VfxShieldAbsorb(hero.position,perfectBlock:true);
                 Sfx("block");return;
             }
             amount*=1-journal.Armor;
@@ -279,6 +284,7 @@ namespace PocketDungeon
             NoteMissionDamage();
             float absorbed=Mathf.Min(barrier,amount);barrier-=absorbed;
             absorbed+=AbsorbOrbShield(amount-absorbed);
+            if(absorbed>.01f)VfxShieldAbsorb(hero.position,perfectBlock:false);
             health-=amount-absorbed;invincible=.35f;
             FlashModel(costume,new Color(2.4f,.55f,.45f),.2f);
             PopNumber(hero.position+Vector3.up*2.5f,amount-absorbed,Ink("FF6B5E"),.17f);
@@ -317,7 +323,7 @@ namespace PocketDungeon
             {
                 FlashModel(foe.model,new Color(3.2f,3.2f,3.2f),.09f);
                 PopNumber(foe.body.position+Vector3.up*(1.8f*Mathf.Max(1,foe.data.scale)),amount,crit?Ink("FFD84A"):Color.white,crit?.24f:.18f);
-                Burst(foe.body.position+Vector3.up*.9f,Ink(foe.data.model.Contains("skeletons/")?"EDE3CF":"C2485A"),5);
+                VfxHitImpact(foe.body.position+Vector3.up*.95f,crit,foe.data.model.Contains("skeletons/"));
                 if(foe.rigged&&!foe.boss&&foe.windup<=0&&foe.hp>0){foe.flinch=.35f;foe.swing=0;PlayChar(foe.model,"Hit_B",2.4f,true);}
             }
             if(foe.hp>0)return;

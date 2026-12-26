@@ -54,6 +54,7 @@ namespace PocketDungeon
             bool runsNorthSouth = board.Connected(t.Key, t.Key + North) || board.Connected(t.Key, t.Key + South);
             var spot = center + (runsNorthSouth ? new Vector3(1.55f, 0, 0) : new Vector3(0, 0, 1.55f));
             NativeModel("worlds/tiki", spot, parent, 1, 0);
+            torchFlameSpots.Add(spot + Vector3.up * 2.25f);
             Torchlight(spot + Vector3.up * 2.55f, 1.9f, 6.5f);
         }
 
@@ -183,6 +184,7 @@ namespace PocketDungeon
                     if (torchSpots.Exists(o => (Flat(o - spot)).sqrMagnitude < 7.2f * 7.2f)) continue;
                     var model = NativeModel(post, spot, parent, 1, 0);
                     if (!model) continue;
+                    torchFlameSpots.Add(spot + Vector3.up * 2.25f);
                     Torchlight(spot + Vector3.up * 2.55f, 1.7f, 6.5f);
                 }
             }

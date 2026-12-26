@@ -77,7 +77,7 @@ namespace PocketDungeon
         void AddMacroTile(Tile tile, Vector3 center, Transform root, List<Tile> floor,
             System.Random random)
         {
-            if (tile.bridge && selectedBook == 1) return; // v15: rope bridges are built in BuildSwampBridges.
+            if (tile.bridge && (selectedBook == 1 || selectedBook == 6)) return; // v16: suspension bridges are built in BuildV16Bridges.
             if (tile.bridge)
             {
                 // The lava has north/south crossings; the marsh has two winding

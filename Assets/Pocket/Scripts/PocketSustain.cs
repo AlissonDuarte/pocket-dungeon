@@ -107,6 +107,7 @@ namespace PocketDungeon
                 post.GetComponent<Renderer>().sharedMaterial = white;
             }
             var aura = PlaceDecal("decal_heroi_anel", point + Vector3.up * .035f, 1.25f, 0, new Color(color.r, color.g, color.b, .8f), world);
+            AttachOrbVfx(pivot, shield);
             Burst(pivot.position, color, 5);
             var orb = new SustainOrb { shield = shield, visual = pivot, aura = aura, ground = point };
             if (toss.HasValue && Distance(toss.Value, point) > .1f) { orb.from = point; orb.to = toss.Value; orb.pop = OrbPop; }
@@ -165,7 +166,7 @@ namespace PocketDungeon
                 orbShield = Mathf.Min(orbShield + OrbShieldShare * MaxNow, OrbShieldCap * MaxNow);
                 orbShieldTime = OrbShieldSpan;
                 PopNumber(hero.position + Vector3.up * 2.6f, orbShield - before, OrbBlue, .2f);
-                Burst(chest, OrbBlue, 10);
+                VfxShieldAbsorb(hero.position, perfectBlock: false);
                 if (costume) FlashModel(costume, new Color(.8f, 1.6f, 3.2f), .25f);
                 Sfx("block");
             }
@@ -174,7 +175,7 @@ namespace PocketDungeon
                 float before = health;
                 health = Mathf.Min(MaxNow, health + OrbHealShare * MaxNow);
                 PopNumber(hero.position + Vector3.up * 2.6f, health - before, Ink("6BF08A"), .2f);
-                Burst(chest, OrbRed, 10);
+                VfxHealBurst(hero.position);
                 if (costume) FlashModel(costume, new Color(3.0f, 1.1f, 1.1f), .25f);
                 Sfx("bless");
             }
@@ -260,7 +261,7 @@ namespace PocketDungeon
         void WarnRise(Vector3 point)
         {
             var ring = PlaceDecal("decal_heroi_anel", point + Vector3.up * .05f, 1.6f, 0, new Color(.75f, 1f, .9f, .85f), world);
-            for (int i = 0; i < 4; i++) Mote(point + new Vector3(Random.Range(-.4f, .4f), .1f, Random.Range(-.4f, .4f)), Ink("BDEFD8"), .5f, .2f);
+            VfxWaterSplash(point, big: false);
             rises.Add(new WaterRise { point = point, delay = WaterWarn, ring = ring });
         }
 
@@ -276,14 +277,14 @@ namespace PocketDungeon
             foe.summoned = true; foe.hurtAt = -99f;
             foe.rest = Mathf.Max(foe.rest, .8f);
             waterSummoned++;
-            Burst(point + Vector3.up * .3f, Ink("7FD6C0"), 7);
+            VfxWaterSplash(point, big: true);
             Sfx("splash");
         }
 
         void SinkSummoned(Opponent f)
         {
             Vector3 p = f.body ? f.body.position : hero.position;
-            Burst(p + Vector3.up * .3f, Ink("7FD6C0"), 6);
+            VfxWaterSplash(p, big: true);
             f.hp = 0;
             if (f.body) Destroy(f.body.gameObject);
         }

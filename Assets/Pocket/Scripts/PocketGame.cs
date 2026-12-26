@@ -97,6 +97,8 @@ namespace PocketDungeon
             if (continuousFloorMaterial) Destroy(continuousFloorMaterial);
             ClearSwampReflection();
             ClearMacroTerrain();
+            ClearBridgeSpans();
+            ResetV16Vfx();
             constructionColliders.Clear();
             loot.Clear(); ResetSustain(true); ResetPresentation();
             world=new GameObject("Cenário").transform;
@@ -258,6 +260,7 @@ namespace PocketDungeon
             UpdateLoot(dt);
             UpdateSwampWater(dt);
             UpdateSustain(dt);
+            UpdateV16Vfx(dt);
             UpdateMissions(dt);
             CameraFollow(false);
             DrawPlayStatus();
@@ -271,7 +274,7 @@ namespace PocketDungeon
             if(!allowPit && (!board.Tiles.TryGetValue(next,out var tile) || tile.c=="o" ||
                 (current!=next && !CanCross(current,next))))return position;
             if(!allowPit)candidate=KeepOffCryptWalls(candidate);
-            candidate.y=board.Height(candidate.x,candidate.z);
+            candidate.y=BridgeHeightAt(candidate);
             return ConstructionBlocks(position,candidate) ? position : candidate;
         }
 

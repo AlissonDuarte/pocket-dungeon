@@ -351,7 +351,7 @@ namespace PocketDungeon
             }
         }
 
-        // Crescent that follows the blade and fades in .2 s
+        // Crescent that follows the blade and fades in .2 s (v16: UV-mapped gradient slash + additive spark trail)
         void SpawnSwoosh(Vector3 pos, Vector3 dir, float radius, float arcDeg, Color color)
         {
             if (!world) return;
@@ -359,29 +359,33 @@ namespace PocketDungeon
             go.transform.SetParent(world, false);
             go.transform.position = pos + Vector3.up * .92f;
             go.transform.rotation = Quaternion.LookRotation(dir.sqrMagnitude > .001f ? dir : Vector3.forward);
-            int segs = Mathf.Max(8, Mathf.RoundToInt(arcDeg / 7f));
+            int segs = Mathf.Max(10, Mathf.RoundToInt(arcDeg / 6f));
             var verts = new Vector3[(segs + 1) * 2];
+            var uvs = new Vector2[(segs + 1) * 2];
             var tris = new int[segs * 6];
             for (int i = 0; i <= segs; i++)
             {
                 float t = i / (float)segs, a = (t - .5f) * arcDeg * Mathf.Deg2Rad;
                 var ray = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
-                float inner = Mathf.Lerp(radius * .97f, radius * .52f, Mathf.Sin(t * Mathf.PI));
+                float inner = Mathf.Lerp(radius * .96f, radius * .44f, Mathf.Sin(t * Mathf.PI));
                 verts[i * 2] = ray * inner; verts[i * 2 + 1] = ray * radius;
+                uvs[i * 2] = new Vector2(t, 0f); uvs[i * 2 + 1] = new Vector2(t, 1f);
                 if (i == segs) continue;
                 int k = i * 6, v = i * 2;
                 tris[k] = v; tris[k + 1] = v + 1; tris[k + 2] = v + 3; tris[k + 3] = v; tris[k + 4] = v + 3; tris[k + 5] = v + 2;
             }
-            var mesh = new Mesh { vertices = verts, triangles = tris };
+            var mesh = new Mesh { vertices = verts, uv = uvs, triangles = tris };
             mesh.RecalculateNormals();
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var baseMat = Resources.Load<Material>("Pocket/DecalAlpha");
-            var mat = baseMat ? new Material(baseMat) : new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            mat.SetColor("_BaseColor", color);
+            var mat = new Material(PocketFx.Mat(true, PocketVfxTex.SlashArc(), "slash_arc"));
+            bool heavy = arcDeg >= 160f;
+            Color hdr = heavy ? new Color(1.5f, 1.25f, .62f, .95f) : new Color(1.25f, 1.38f, 1.6f, .9f);
+            mat.SetColor("_BaseColor", hdr);
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            slashes.Add(new Slash { body = go, mesh = mesh, material = mat, color = color });
+            slashes.Add(new Slash { body = go, mesh = mesh, material = mat, color = hdr });
+            VfxSlashTrail(pos, dir, radius, arcDeg, heavy);
         }
     }
 }

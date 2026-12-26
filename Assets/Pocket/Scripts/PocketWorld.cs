@@ -466,8 +466,10 @@ namespace PocketDungeon
             BuildRoomStructures(staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
             BuildSwampScenery(staticRoot);
+            if (selectedBook == 6) BuildV16Bridges(staticRoot);
             BuildCryptScenery(staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
+            BuildTorchVfx();
 
             // Partículas ambientes procedurais URP v3 (1 chamada por livro)
             var vfxGo = new GameObject("ParticulasAmbiente");
