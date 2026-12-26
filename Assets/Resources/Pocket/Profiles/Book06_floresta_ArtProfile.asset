@@ -16,36 +16,36 @@ MonoBehaviour:
   bookId: floresta
   displayName: "Livro 6 \u2014 Floresta Assombrada"
   tileSize: 4
-  sunColor: {r: 0.48235294, g: 0.6392157, b: 0.8509804, a: 1}
-  sunIntensity: 0.48
-  sunEuler: {x: 48, y: 35, z: 0}
-  shadowStrength: 0.85
-  ambientSky: {r: 0.15686275, g: 0.22745098, b: 0.34901962, a: 1}
-  ambientEquator: {r: 0.105882354, g: 0.14901961, b: 0.21960784, a: 1}
-  ambientGround: {r: 0.050980393, g: 0.07058824, b: 0.10980392, a: 1}
-  cameraBackground: {r: 0.03529412, g: 0.050980393, b: 0.078431375, a: 1}
+  sunColor: {r: 0.60784316, g: 0.7607843, b: 0.9607843, a: 1}
+  sunIntensity: 0.88
+  sunEuler: {x: 46, y: 35, z: 0}
+  shadowStrength: 0.78
+  ambientSky: {r: 0.23921569, g: 0.32941177, b: 0.47843137, a: 1}
+  ambientEquator: {r: 0.16862746, g: 0.23137255, b: 0.32941177, a: 1}
+  ambientGround: {r: 0.09411765, g: 0.13333334, b: 0.1882353, a: 1}
+  cameraBackground: {r: 0.05490196, g: 0.08235294, b: 0.13333334, a: 1}
   fogEnabled: 1
   fogMode: 3
-  fogColor: {r: 0.07058824, g: 0.10980392, b: 0.16862746, a: 1}
+  fogColor: {r: 0.101960786, g: 0.16078432, b: 0.2509804, a: 1}
   fogStart: 24
   fogEnd: 68
-  fogDensity: 0.024
-  bloomThreshold: 0.9
-  bloomIntensity: 0.48
+  fogDensity: 0.02
+  bloomThreshold: 0.88
+  bloomIntensity: 0.52
   bloomScatter: 0.68
-  vignetteIntensity: 0.38
-  vignetteSmoothness: 0.55
-  vignetteColor: {r: 0.019607844, g: 0.03137255, b: 0.05882353, a: 1}
-  postExposure: 0
-  contrast: 14
-  saturation: 6
-  splitToningShadows: {r: 0.0627451, g: 0.11764706, b: 0.21176471, a: 1}
-  splitToningHighlights: {r: 1, g: 0.8235294, b: 0.5882353, a: 1}
+  vignetteIntensity: 0.3
+  vignetteSmoothness: 0.52
+  vignetteColor: {r: 0.03137255, g: 0.05490196, b: 0.101960786, a: 1}
+  postExposure: 0.25
+  contrast: 12
+  saturation: 8
+  splitToningShadows: {r: 0.08627451, g: 0.15686275, b: 0.27058825, a: 1}
+  splitToningHighlights: {r: 1, g: 0.84705883, b: 0.6509804, a: 1}
   splitToningBalance: 0
   primaryTexturePrefix: L06_floresta_solo_humus
   secondaryTexturePrefix: L06_floresta_pedra_musgo
-  primaryTiling: 1
-  secondaryTiling: 1
+  primaryTiling: 1.75
+  secondaryTiling: 1.5
   primaryEmissionIntensity: 0
   secondaryEmissionIntensity: 0
   floorPrefabs: []

@@ -21,6 +21,28 @@ namespace PocketDungeon.Editor
             model.materialImportMode=ModelImporterMaterialImportMode.ImportStandard;
             model.materialLocation=ModelImporterMaterialLocation.InPrefab;
         }
+
+        void OnPreprocessTexture()
+        {
+            bool isUi = assetPath.StartsWith("Assets/Resources/Pocket/UI/");
+            bool isDecal = assetPath.StartsWith("Assets/Resources/Pocket/Decals/");
+            if (!isUi && !isDecal) return;
+            var tex = (TextureImporter)assetImporter;
+            tex.textureType = TextureImporterType.Default;
+            tex.sRGBTexture = true;
+            tex.alphaSource = TextureImporterAlphaSource.FromInput;
+            tex.alphaIsTransparency = true;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.mipmapEnabled = isDecal;
+            tex.npotScale = TextureImporterNPOTScale.None;
+            tex.textureCompression = TextureImporterCompression.Uncompressed;
+            tex.maxTextureSize = 1024;
+        }
+    }
+
+    internal static class SerializedPropExt
+    {
+        public static void Let(this SerializedProperty prop, Action<SerializedProperty> act) { if (prop != null) act(prop); }
     }
 
     public static class PocketBuild
@@ -34,15 +56,24 @@ namespace PocketDungeon.Editor
                 renderer=ScriptableObject.CreateInstance<UniversalRendererData>();
                 AssetDatabase.CreateAsset(renderer,"Assets/Pocket/Forward.asset");
             }
+            EnsureSsaoFeature(renderer);
+
             var pipeline=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Pocket/Pipeline.asset");
             if(!pipeline)
             {
                 pipeline=UniversalRenderPipelineAsset.Create(renderer);
-                pipeline.shadowDistance=65;
-                pipeline.supportsHDR=true;
-                pipeline.msaaSampleCount=2;
                 AssetDatabase.CreateAsset(pipeline,"Assets/Pocket/Pipeline.asset");
             }
+            pipeline.shadowDistance=70;
+            pipeline.supportsHDR=true;
+            pipeline.msaaSampleCount=4;
+            var pso = new SerializedObject(pipeline);
+            pso.FindProperty("m_AdditionalLightsRenderingMode")?.Let(p => p.intValue = (int)LightRenderingMode.PerPixel);
+            pso.FindProperty("m_AdditionalLightsPerObjectLimit")?.Let(p => p.intValue = 8);
+            pso.FindProperty("m_AdditionalLightShadowsSupported")?.Let(p => p.boolValue = true);
+            pso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(pipeline);
+
             GraphicsSettings.defaultRenderPipeline=pipeline;
             QualitySettings.renderPipeline=pipeline;
             PlayerSettings.companyName="Game Lab";
@@ -58,6 +89,10 @@ namespace PocketDungeon.Editor
                 var input=config.FindProperty("activeInputHandler");
                 if(input!=null){input.intValue=1;config.ApplyModifiedPropertiesWithoutUndo();}
             }
+
+            EnsureRuntimeShaderAssets();
+            ReimportUiAndDecals();
+
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             new GameObject("Pocket Dungeon",typeof(PocketGame));
             EditorSceneManager.SaveScene(scene,SceneName);
@@ -68,6 +103,87 @@ namespace PocketDungeon.Editor
             CreatePackageAssets();
             Debug.Log("POCKET BASE READY");
         }
+
+        static void EnsureSsaoFeature(UniversalRendererData renderer)
+        {
+            if (!renderer) return;
+            foreach (var f in renderer.rendererFeatures)
+                if (f != null && f.GetType().Name.Contains("ScreenSpaceAmbientOcclusion")) return;
+            var ssao = ScriptableObject.CreateInstance("ScreenSpaceAmbientOcclusion") as ScriptableRendererFeature;
+            if (!ssao) return;
+            ssao.name = "SSAO";
+            ssao.SetActive(true);
+            AssetDatabase.AddObjectToAsset(ssao, renderer);
+            var so = new SerializedObject(renderer);
+            var list = so.FindProperty("m_RendererFeatures");
+            var map = so.FindProperty("m_RendererFeatureMap");
+            if (list != null)
+            {
+                int idx = list.arraySize;
+                list.InsertArrayElementAtIndex(idx);
+                list.GetArrayElementAtIndex(idx).objectReferenceValue = ssao;
+                if (map != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ssao, out _, out long localId))
+                {
+                    map.InsertArrayElementAtIndex(map.arraySize);
+                    map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            EditorUtility.SetDirty(renderer);
+        }
+
+        static void EnsureRuntimeShaderAssets()
+        {
+            Shader sky = Shader.Find("PocketDungeon/SkyboxGradient");
+            if (sky != null)
+            {
+                const string skyPath = "Assets/Resources/Pocket/SkyboxGradient.mat";
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+                if (!mat) { mat = new Material(sky); AssetDatabase.CreateAsset(mat, skyPath); }
+                else { mat.shader = sky; EditorUtility.SetDirty(mat); }
+            }
+
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit != null)
+            {
+                const string decalPath = "Assets/Resources/Pocket/DecalAlpha.mat";
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(decalPath);
+                if (!mat) { mat = new Material(unlit); AssetDatabase.CreateAsset(mat, decalPath); }
+                mat.shader = unlit;
+                mat.SetFloat("_Surface", 1f);
+                mat.SetFloat("_Blend", 0f);
+                mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZWrite", 0f);
+                mat.SetFloat("_AlphaClip", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = (int)RenderQueue.Transparent;
+                EditorUtility.SetDirty(mat);
+            }
+        }
+
+        static void ReimportUiAndDecals()
+        {
+            foreach (string folder in new[] { "Assets/Resources/Pocket/UI", "Assets/Resources/Pocket/Decals" })
+            {
+                if (!Directory.Exists(folder)) continue;
+                foreach (string file in Directory.GetFiles(folder, "*.png"))
+                {
+                    string assetPath = file.Replace('\\', '/');
+                    var imp = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                    if (imp != null && (imp.textureCompression != TextureImporterCompression.Uncompressed || imp.wrapMode != TextureWrapMode.Clamp || !imp.alphaIsTransparency))
+                    {
+                        imp.alphaSource = TextureImporterAlphaSource.FromInput;
+                        imp.alphaIsTransparency = true;
+                        imp.wrapMode = TextureWrapMode.Clamp;
+                        imp.npotScale = TextureImporterNPOTScale.None;
+                        imp.textureCompression = TextureImporterCompression.Uncompressed;
+                        imp.SaveAndReimport();
+                    }
+                }
+            }
+        }
+
         static void CreatePackageAssets()
         {
             const string folder="Assets/Resources/Pocket/Packages";

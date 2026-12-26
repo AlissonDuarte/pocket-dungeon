@@ -9,6 +9,27 @@ namespace PocketDungeon.Art
     /// </summary>
     public static class BookArtApplier
     {
+        public static void ApplySkybox(Color top, Color horizon, Color bottom, Camera mainCamera, float exponent = 1.6f)
+        {
+            var template = Resources.Load<Material>("Pocket/SkyboxGradient");
+            Shader skyShader = template != null ? template.shader : Shader.Find("PocketDungeon/SkyboxGradient");
+            if (skyShader != null)
+            {
+                var skyMat = template != null ? new Material(template) : new Material(skyShader);
+                skyMat.SetColor("_TopColor", top);
+                skyMat.SetColor("_HorizonColor", horizon);
+                skyMat.SetColor("_BottomColor", bottom);
+                skyMat.SetFloat("_Exponent", exponent);
+                RenderSettings.skybox = skyMat;
+                if (mainCamera != null) mainCamera.clearFlags = CameraClearFlags.Skybox;
+            }
+            else if (mainCamera != null)
+            {
+                mainCamera.clearFlags = CameraClearFlags.SolidColor;
+                mainCamera.backgroundColor = bottom;
+            }
+        }
+
         public static void Apply(BookArtProfile profile, Light directionalLight = null, Camera mainCamera = null, Volume globalVolume = null)
         {
             if (profile == null) return;
@@ -45,13 +66,9 @@ namespace PocketDungeon.Art
                 directionalLight.shadowStrength = profile.shadowStrength;
             }
 
-            // 4. Camera Background
+            // 4. Camera Background + Skybox Gradiente (elimina fundo sólido chapado)
             if (mainCamera == null) mainCamera = Camera.main;
-            if (mainCamera != null)
-            {
-                mainCamera.clearFlags = CameraClearFlags.SolidColor;
-                mainCamera.backgroundColor = profile.cameraBackground;
-            }
+            ApplySkybox(profile.ambientSky * 0.55f, profile.fogColor, profile.cameraBackground * 0.65f, mainCamera, 1.6f);
 
             // 5. Global URP Volume
             if (globalVolume == null)

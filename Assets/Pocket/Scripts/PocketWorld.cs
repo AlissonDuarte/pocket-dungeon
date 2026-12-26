@@ -11,47 +11,107 @@ namespace PocketDungeon
     {
         PocketDungeon.Art.BookArtProfile artProfile;
         Material primarySurface, secondarySurface;
+        int shadowLightsPlaced;
+
         void Lighting(Theme look)
         {
-            view.clearFlags=CameraClearFlags.SolidColor;
-            view.backgroundColor=Ink(look?.sky??"1D172D");
-            RenderSettings.ambientMode=AmbientMode.Flat;
-            RenderSettings.ambientLight=Ink(look?.ambient??"AD94BD")*.7f;
-            RenderSettings.fog=look!=null;
-            RenderSettings.fogMode=FogMode.ExponentialSquared;
-            RenderSettings.fogColor=Color.Lerp(view.backgroundColor,Ink(look?.ambient??"AD94BD"),.35f);
-            fogDistance=look?.id=="floresta" ? .040f:.020f;
-            RenderSettings.fogDensity=fogDistance;
+            shadowLightsPlaced = 0;
             var sun=new GameObject("Luz principal",typeof(Light)).GetComponent<Light>();
             sun.transform.SetParent(world);sun.transform.rotation=Quaternion.Euler(48,-37,0);
-            sun.type=LightType.Directional;sun.color=Ink(look?.sun??"FFE1AF");
-            sun.intensity=look==null?1.05f:Mathf.Max(.55f,look.sun_energy)*1.17f;
+            sun.type=LightType.Directional;sun.color=Ink(look?.sun??"FFE3B8");
+            sun.intensity=look==null?0.78f:Mathf.Max(.55f,look.sun_energy)*1.15f;
             sun.shadows=LightShadows.Soft;
             var volume=new GameObject("Pós-processamento",typeof(Volume)).GetComponent<Volume>();
             volume.transform.SetParent(world);volume.isGlobal=true;
-            var bloom=volume.profile.Add<Bloom>(true);bloom.threshold.Override(1.18f);bloom.intensity.Override(.20f);
-            var color=volume.profile.Add<ColorAdjustments>(true);color.contrast.Override(9);color.saturation.Override(6);
+            var tone=volume.profile.Add<Tonemapping>(true);tone.mode.Override(TonemappingMode.ACES);
+            var bloom=volume.profile.Add<Bloom>(true);bloom.threshold.Override(1.02f);bloom.intensity.Override(.34f);
+            var vig=volume.profile.Add<Vignette>(true);vig.intensity.Override(.26f);vig.smoothness.Override(.48f);
+            var color=volume.profile.Add<ColorAdjustments>(true);color.contrast.Override(10);color.saturation.Override(7);
             view.GetUniversalAdditionalCameraData().renderPostProcessing=true;
-            artProfile=look==null?null:Resources.Load<PocketDungeon.Art.BookArtProfile>(
+
+            if (look == null)
+            {
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = Ink("6C5A8E");
+                RenderSettings.ambientEquatorColor = Ink("4A395B");
+                RenderSettings.ambientGroundColor = Ink("241A2E");
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = Ink("221833");
+                RenderSettings.fogStartDistance = 16f;
+                RenderSettings.fogEndDistance = 48f;
+                PocketDungeon.Art.BookArtApplier.ApplySkybox(Ink("271E42"), Ink("3B294B"), Ink("130E1F"), view, 1.5f);
+                return;
+            }
+
+            artProfile=Resources.Load<PocketDungeon.Art.BookArtProfile>(
                 $"Pocket/Profiles/Book{selectedBook+1:00}_{look.id}_ArtProfile");
             primarySurface=secondarySurface=null;
-            if(!artProfile)return;
+            if(!artProfile)
+            {
+                PocketDungeon.Art.BookArtApplier.ApplySkybox(Ink(look.ambient)*0.55f, Ink(look.sky), Ink(look.sky)*0.55f, view);
+                return;
+            }
             PocketDungeon.Art.BookArtApplier.Apply(artProfile,sun,view,volume);
             primarySurface=Resources.Load<Material>("Pocket/Surfaces/M_"+artProfile.primaryTexturePrefix);
             secondarySurface=Resources.Load<Material>("Pocket/Surfaces/M_"+artProfile.secondaryTexturePrefix);
             fogDistance=artProfile.fogDensity;
-            if(selectedBook==0)
-            {
-                sun.intensity*=.68f;
-                color.postExposure.Override(-.48f);
-            }
         }
+
+        GameObject PlaceDecal(string decalName, Vector3 pos, float size, float yaw, Color tint, Transform parent)
+        {
+            var tex = Resources.Load<Texture2D>("Pocket/Decals/" + decalName);
+            if (!tex) return null;
+            string matKey = decalName + "_" + ColorUtility.ToHtmlStringRGBA(tint);
+            if (!decalMaterials.TryGetValue(matKey, out var mat))
+            {
+                var baseMat = Resources.Load<Material>("Pocket/DecalAlpha");
+                mat = baseMat ? new Material(baseMat) : new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                mat.SetTexture("_BaseMap", tex);
+                mat.mainTexture = tex;
+                mat.SetColor("_BaseColor", tint);
+                mat.color = tint;
+                mat.renderQueue = (int)RenderQueue.Transparent;
+                decalMaterials[matKey] = mat;
+            }
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Decal_" + decalName;
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(parent, true);
+            quad.transform.SetPositionAndRotation(pos, Quaternion.Euler(90f, yaw, 0f));
+            quad.transform.localScale = new Vector3(size, size, 1f);
+            var r = quad.GetComponent<Renderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return quad;
+        }
+
+        static readonly string[] SwampVeg = {
+            "polytope/PT_Fruit_Tree_01_green", "polytope/PT_Generic_Shrub_01_green",
+            "polytope/PT_Caesars_Mushroom_01", "polytope/PT_River_Rock_Pile_02", "polytope/PT_Grass_02"
+        };
+        static readonly string[] ForestVeg = {
+            "polytope/PT_Pine_Tree_03_dead", "polytope/PT_Fruit_Tree_01_dead",
+            "polytope/PT_Generic_Shrub_01_dead", "polytope/PT_Menhir_Rock_02", "polytope/PT_Caesars_Mushroom_01"
+        };
 
         void BuildMap()
         {
             Lighting(theme);
             var staticRoot=new GameObject("Geometria modular").transform;staticRoot.SetParent(world);
             var rng=new System.Random(778+selectedBook*211);
+            bool organicFloor = selectedBook is 1 or 2 or 4 or 5 or 6;
+            string floorDecal = selectedBook is 1 or 5 ? "decal_pantano_lama" : "decal_rachadura_pedra";
+            Color decalTint = selectedBook switch
+            {
+                1 => new Color(0.75f, 0.85f, 0.65f, 0.45f),
+                4 => new Color(0.75f, 0.88f, 1.00f, 0.36f),
+                5 => new Color(0.65f, 0.78f, 0.92f, 0.42f),
+                6 => new Color(1.00f, 0.58f, 0.25f, 0.42f),
+                _ => new Color(1f, 1f, 1f, 0.34f)
+            };
+
             foreach(var t in book.cells)
             {
                 var center=board.Center(t);
@@ -60,8 +120,14 @@ namespace PocketDungeon
                 if(incline)
                 {
                     Vector2Int rise=Board.Rise(t);
-                    var platform=Box("Rampa",center+Vector3.down*.24f,new Vector3(4.04f,.40f,4.04f),floor,staticRoot);
-                    platform.transform.rotation=Quaternion.FromToRotation(Vector3.up,new Vector3(-rise.x*.5f,1,-rise.y*.5f).normalized);
+                    for (int st = 0; st < 4; st++)
+                    {
+                        float frac = (st - 1.5f) / 4f;
+                        Vector3 stepPos = center + new Vector3(-rise.x * frac * 3.8f, frac * 1.9f - 0.16f, -rise.y * frac * 3.8f);
+                        Vector3 stepScale = rise.x != 0 ? new Vector3(1.06f, 0.44f, 4.02f) : new Vector3(4.02f, 0.44f, 1.06f);
+                        var stepBox = Box("Degrau", stepPos, stepScale, floor * (0.94f + st * 0.02f), staticRoot);
+                        if (primarySurface) stepBox.GetComponent<Renderer>().sharedMaterial = primarySurface;
+                    }
                 }
                 else if(t.bridge)
                 {
@@ -71,14 +137,24 @@ namespace PocketDungeon
                 {
                     var slab=Box("Base",center+Vector3.down*.62f,new Vector3(4.03f,1.13f,4.03f),floor,staticRoot);
                     var surface=t.c is "m" or "x" or "i" or "q" or "a" or "b"?secondarySurface:primarySurface;
-                    if(surface)slab.GetComponent<Renderer>().sharedMaterial=surface;
+                    var slabRenderer = slab.GetComponent<Renderer>();
+                    if(surface)slabRenderer.sharedMaterial=surface;
+                    PocketDungeon.Art.BookTileVariation.ApplyToTile(slabRenderer, t.Key, selectedBook + 1,
+                        allowRandom90Rotation: organicFloor && surface == primarySurface, colorVariance: 0.065f);
+
                     if(t.c=="R")
                     {
-                        var sigil=Primitive(PrimitiveType.Cylinder,"Runa",center+Vector3.up*.006f,
-                            new Vector3(2.4f,.04f,2.4f),Ink(theme.flame)*.72f,staticRoot);
-                        sigil.GetComponent<Renderer>().receiveShadows=false;
+                        string runeDecal = selectedBook == 7 ? "decal_torre_astrolabio" : "decal_heroi_anel";
+                        PlaceDecal(runeDecal, center + Vector3.up * 0.022f, selectedBook == 7 ? 4.8f : 2.6f, 0f,
+                            new Color(1f, 0.94f, 0.78f, 0.78f), staticRoot);
+                    }
+                    else if (t.c == "." && rng.NextDouble() < 0.17)
+                    {
+                        PlaceDecal(floorDecal, center + new Vector3((float)(rng.NextDouble() - 0.5) * 1.1f, 0.018f, (float)(rng.NextDouble() - 0.5) * 1.1f),
+                            2.2f + (float)rng.NextDouble() * 1.2f, rng.Next(4) * 90f, decalTint, staticRoot);
                     }
                 }
+
                 bool edge=false;
                 foreach(var d in Board.Directions)
                 {
@@ -87,46 +163,126 @@ namespace PocketDungeon
                     edge=true;
                     var outward=new Vector3(d.x,0,d.y);
                     var side=center+outward*2;
-                    bool wall=theme.style!="aberto" && (!board.Tiles.ContainsKey(neighbor)||selectedBook==0);
-                    if(wall)
+                    bool hasNeighborTile = board.Tiles.ContainsKey(neighbor);
+                    bool southCameraEdge = d.y < 0;
+                    bool openBiome = theme.style=="aberto";
+
+                    // Desnível / degrau externo de fundação (regra de profundidade 3D)
+                    if (!hasNeighborTile)
                     {
-                        float height=selectedBook==0?1.4f:1.06f;
-                        var ledge=Box("Muralha",side+Vector3.up*(height*.5f-.06f),
-                            new Vector3(d.x!=0 ? .43f:4,height,d.y!=0 ? .43f:4),Ink(theme.cliff)*.65f,staticRoot);
-                        if(primarySurface)ledge.GetComponent<Renderer>().sharedMaterial=selectedBook==2?secondarySurface??primarySurface:primarySurface;
-                        Box("Beiral",side+Vector3.up*(height-.035f),new Vector3(d.x!=0 ? .60f:4.08f,.15f,d.y!=0 ? .60f:4.08f),
-                            Ink(theme.cliff)*.59f,staticRoot);
-                        if(rng.NextDouble()<.12)
-                            Model("dungeon/pillar_decorated",side+outward*.19f,staticRoot,2.25f,rng.Next(4)*90,maxFootprint:1.15f);
+                        var terrace = Box("Patamar", side + outward * 0.55f + Vector3.down * 1.15f,
+                            new Vector3(d.x != 0 ? 1.15f : 4.25f, 1.45f, d.y != 0 ? 1.15f : 4.25f), floor * 0.72f, staticRoot);
+                        if (primarySurface) terrace.GetComponent<Renderer>().sharedMaterial = primarySurface;
                     }
-                    else if(rng.NextDouble()<.27)
-                        Box("Estrato",side+outward*.38f+Vector3.down*.75f,new Vector3(d.x!=0 ? .82f:3.8f,1.6f,d.y!=0 ? .82f:3.8f),floor*.73f,staticRoot);
+
+                    if(!openBiome && (!hasNeighborTile || selectedBook==0))
+                    {
+                        float yaw = Vector3.SignedAngle(Vector3.forward, outward, Vector3.up);
+                        if (southCameraEdge)
+                        {
+                            // Meia-parede na borda sul para nunca obstruir a câmera
+                            if (!Model("dungeon/wall_half", side, staticRoot, 1.05f, yaw, fitFootprint: true, maxFootprint: 4.15f))
+                                Box("Mureta", side + Vector3.up * 0.42f, new Vector3(d.x != 0 ? .42f : 4.04f, .85f, d.y != 0 ? .42f : 4.04f), floor * .64f, staticRoot);
+                        }
+                        else
+                        {
+                            string wallKey = selectedBook == 2 ? "dungeon/wall_cracked"
+                                : selectedBook == 7 && rng.NextDouble() < 0.35 ? "dungeon/wall_arched"
+                                : rng.NextDouble() < 0.22 ? "dungeon/wall_cracked" : "dungeon/wall";
+                            float wallH = selectedBook == 0 ? 2.55f : 2.15f;
+                            var wallGo = Model(wallKey, side, staticRoot, wallH, yaw, maxFootprint: 4.15f);
+                            if (!wallGo)
+                            {
+                                var ledge = Box("Muralha", side + Vector3.up * (wallH * .5f - .06f),
+                                    new Vector3(d.x != 0 ? .46f : 4.04f, wallH, d.y != 0 ? .46f : 4.04f), Ink(theme.cliff) * .68f, staticRoot);
+                                if (primarySurface) ledge.GetComponent<Renderer>().sharedMaterial = selectedBook == 2 ? secondarySurface ?? primarySurface : primarySurface;
+                            }
+                            else if (selectedBook is 2 or 3 or 4 or 6 or 7)
+                            {
+                                // Tinge levemente as paredes modulares KayKit para casar com a pedra de cada bioma
+                                Color wallTint = selectedBook switch
+                                {
+                                    2 => Ink("8C786A"),
+                                    3 => Ink("E3BE8C"),
+                                    4 => Ink("BBD4EC"),
+                                    6 => Ink("7A5852"),
+                                    _ => Ink("9A92C9")
+                                };
+                                TintRenderers(wallGo, wallTint);
+                            }
+                        }
+                        if(rng.NextDouble()<.18)
+                        {
+                            string colKey = selectedBook is 3 or 7 ? "worlds/ruin_column" : "dungeon/pillar_decorated";
+                            Model(colKey, side + outward * .16f, staticRoot, southCameraEdge ? 1.5f : 2.75f, rng.Next(4)*90, maxFootprint: 1.15f);
+                        }
+                    }
+                    else if (openBiome && !hasNeighborTile)
+                    {
+                        // Pântano (1) e Floresta (5) ou Torre/Vulcão abertos: borda orgânica com Polytope + degraus
+                        Box(" Degrau Borda", side + outward * .22f + Vector3.down * .42f,
+                            new Vector3(d.x != 0 ? .68f : 4.05f, .95f, d.y != 0 ? .68f : 4.05f), floor * .78f, staticRoot);
+                        if (!southCameraEdge && (selectedBook == 1 || selectedBook == 5) && rng.NextDouble() < 0.48)
+                        {
+                            var vegSet = selectedBook == 1 ? SwampVeg : ForestVeg;
+                            string veg = vegSet[rng.Next(vegSet.Length)];
+                            float vSize = veg.Contains("Tree") ? (2.6f + (float)rng.NextDouble() * 1.3f)
+                                : veg.Contains("Menhir") ? 2.2f : (1.05f + (float)rng.NextDouble() * 0.65f);
+                            Model(veg, side + outward * 0.35f, staticRoot, vSize, rng.Next(360), maxFootprint: 2.6f);
+                        }
+                        else if (selectedBook == 5 && rng.NextDouble() < 0.28)
+                        {
+                            float yaw = Vector3.SignedAngle(Vector3.forward, outward, Vector3.up);
+                            Model("bits/fence_broken", side, staticRoot, 1.35f, yaw, maxFootprint: 3.8f);
+                        }
+                    }
                 }
-                if(t.c=="o"&&!Model(book.areas[t.area].pillar??theme.pillar,center,staticRoot,2.45f,0,maxFootprint:1.42f))
+
+                if(t.c=="o"&&!Model(book.areas[t.area].pillar??theme.pillar,center,staticRoot,2.55f,0,maxFootprint:1.42f))
                     Box("Pilar",center+Vector3.up*1.4f,new Vector3(1.25f,2.8f,1.25f),floor,staticRoot);
-                if(edge && t.c=="." && rng.NextDouble()<.26)
+
+                // Regra 70-25-5: clusters de borda sem bloquear o centro jogável
+                if(edge && t.c=="." && rng.NextDouble()<.30)
                 {
                     var list=theme.edge_props?.Length>0?theme.edge_props:theme.props;
                     if(list?.Length>0)
                     {
                         var prop=list[rng.Next(list.Length)];
                         var border=Board.Directions.First(d=>!board.Connected(t.Key,t.Key+d));
-                        Vector3 edgePos=center+new Vector3(border.x,0,border.y)*1.68f;
-                        Model(prop.model,edgePos,staticRoot,Mathf.Clamp(prop.scale,.55f,1.85f),rng.Next(360),maxFootprint:1.5f);
+                        Vector3 edgePos=center+new Vector3(border.x,0,border.y)*1.58f;
+                        Model(prop.model,edgePos,staticRoot,Mathf.Clamp(prop.scale,.65f,1.95f),rng.Next(360),maxFootprint:1.55f);
+                        if ((selectedBook == 1 || selectedBook == 5) && rng.NextDouble() < 0.45)
+                        {
+                            string sat = selectedBook == 1 ? "polytope/PT_Caesars_Mushroom_01" : "polytope/PT_Generic_Shrub_01_dead";
+                            Model(sat, edgePos + new Vector3(0.55f, 0f, -0.45f), staticRoot, 0.78f, rng.Next(360), maxFootprint: 1.0f);
+                        }
                     }
                 }
                 BuildFeature(t,center);
-                if(selectedBook==0&&edge&&t.c=="."&&rng.NextDouble()<.055)
+                if(selectedBook==0&&edge&&t.c=="."&&rng.NextDouble()<.075)
                 {
-                    Model("dungeon/torch_lit",center+new Vector3(1.35f,0,1.35f),staticRoot,1.7f,0,maxFootprint:.72f);
-                    Glow(center+new Vector3(1.35f,1.8f,1.35f),Ink("FF9D52"),7,3.4f);
+                    Model("dungeon/torch_lit",center+new Vector3(1.35f,0,1.35f),staticRoot,1.75f,0,maxFootprint:.75f);
+                    Glow(center+new Vector3(1.35f,1.95f,1.35f),Ink("FFA458"),8.5f,3.6f, castShadows: shadowLightsPlaced < 4);
                 }
             }
+
+            // Na Torre do Cartógrafo (Livro 8), colocar decal_torre_astrolabio 1x no centro das salas principais
+            if (selectedBook == 7)
+            {
+                for (int zi = 0; zi < book.areas.Length; zi++)
+                {
+                    string ztype = book.areas[zi].type;
+                    if (book.areas[zi].key == "hub" || ztype == "chefe" || zi <= 2)
+                        PlaceDecal("decal_torre_astrolabio", ZoneCenter(zi) + Vector3.up * 0.024f, 6.2f, zi * 30f,
+                            new Color(1f, 0.94f, 0.78f, 0.82f), staticRoot);
+                }
+            }
+
             foreach(var link in book.joins.Where(l=>l.gate>=0))
             {
                 var a=board.Center(link.a);var b=board.Center(link.b);
                 var p=(a+b)*.5f;var side=Flat(b-a).normalized;
-                Model(theme.arch??"bits/arch",p,staticRoot,3.1f,Vector3.SignedAngle(Vector3.forward,side,Vector3.up),maxFootprint:4.4f);
+                Model(theme.arch??"bits/arch",p,staticRoot,3.2f,Vector3.SignedAngle(Vector3.forward,side,Vector3.up),maxFootprint:4.4f);
                 var gate=Box("Portão",p+Vector3.up*1.35f,new Vector3(side.x!=0 ? .22f:3.7f,2.7f,side.z!=0 ? .22f:3.7f),Ink("483332"),world);
                 gates[link.gate]=gate;gate.SetActive(!GateOpen(link.gate));
             }
@@ -142,6 +298,18 @@ namespace PocketDungeon
             AddLandforms(rng,staticRoot);
             PopulateRoomLandmarks(staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
+        }
+
+        static void TintRenderers(GameObject go, Color tint)
+        {
+            var block = new MaterialPropertyBlock();
+            int baseCol = Shader.PropertyToID("_BaseColor");
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                r.GetPropertyBlock(block);
+                block.SetColor(baseCol, tint);
+                r.SetPropertyBlock(block);
+            }
         }
 
         void PopulateRoomLandmarks(Transform scenery)
@@ -167,12 +335,13 @@ namespace PocketDungeon
                     var prop=set[(index+used.Count)%set.Length];
                     if(Model(prop.model,p,scenery,Mathf.Clamp(prop.scale,1.05f,2.65f),i*45,maxFootprint:2.4f))used.Add(p);
                 }
-                if(used.Count>0 && (index%2==0||zone.key=="hub"))
+                if(used.Count>0 && (index%2==0||zone.key=="hub"||index==1))
                 {
                     Vector3 anchor=used[0]+new Vector3(.85f,0,.55f);
                     string beacon=theme.beacon_item??"dungeon/torch_lit";
-                    Model(beacon,anchor,scenery,1.45f,0,maxFootprint:1.05f);
-                    Glow(anchor+Vector3.up*1.8f,Ink(theme.beacon_color??theme.flame),7.4f,2.7f);
+                    Model(beacon,anchor,scenery,1.5f,0,maxFootprint:1.05f);
+                    Color lightCol = selectedBook == 5 ? Ink("FFB86B") : Ink(theme.beacon_color??theme.flame);
+                    Glow(anchor+Vector3.up*1.9f, lightCol, 9.5f, selectedBook == 5 ? 4.2f : 3.2f, castShadows: shadowLightsPlaced < 4);
                 }
             }
         }
@@ -184,18 +353,29 @@ namespace PocketDungeon
             Vector3 mid=(mapBounds[0]+mapBounds[1])*.5f;
             if(selectedBook!=0)
             {
-                Color tint=Ink(selectedBook switch {1=>"263B2B",2=>"383139",3=>"7E5B39",4=>"577E93",5=>"293331",6=>"692619",_=>"2F254B"});
-                Box("Horizonte",mid+Vector3.down*4.5f,new Vector3(200,.85f,200),tint,parent);
+                Color tint=Ink(selectedBook switch {1=>"1D3328",2=>"282126",3=>"8C6743",4=>"466982",5=>"16222E",6=>"381510",_=>"1E1A38"});
+                var abyss = Box("Horizonte",mid+Vector3.down*4.6f,new Vector3(240,.85f,240),tint,parent);
+                if (selectedBook is 1 or 4 && secondarySurface)
+                    abyss.GetComponent<Renderer>().sharedMaterial = secondarySurface;
+
                 var types=theme.vista_far?.Length>0?theme.vista_far:theme.trees?.Length>0?theme.trees:theme.props;
-                if(types?.Length>0)
-                    for(int i=0;i<64;i++)
+                for(int i=0;i<78;i++)
+                {
+                    var p=new Vector3(Mathf.Lerp(mapBounds[0].x-18,mapBounds[1].x+18,(float)rng.NextDouble()),-3.8f,
+                        Mathf.Lerp(mapBounds[0].z-18,mapBounds[1].z+18,(float)rng.NextDouble()));
+                    if(book.cells.Any(t=>(t.Key-Board.Key(p)).sqrMagnitude<8))continue;
+                    if ((selectedBook == 1 || selectedBook == 5) && rng.NextDouble() < 0.65)
                     {
-                        var p=new Vector3(Mathf.Lerp(mapBounds[0].x-13,mapBounds[1].x+13,(float)rng.NextDouble()),-3.8f,
-                            Mathf.Lerp(mapBounds[0].z-13,mapBounds[1].z+13,(float)rng.NextDouble()));
-                        if(book.cells.Any(t=>(t.Key-Board.Key(p)).sqrMagnitude<9))continue;
-                        var prop=types[rng.Next(types.Length)];
-                        Model(prop.model,p,parent,2.5f+(float)rng.NextDouble()*2,rng.Next(360),maxFootprint:5.8f);
+                        var vegSet = selectedBook == 1 ? SwampVeg : ForestVeg;
+                        string veg = vegSet[rng.Next(vegSet.Length)];
+                        Model(veg, p, parent, 3.6f + (float)rng.NextDouble() * 2.8f, rng.Next(360), maxFootprint: 6.5f);
                     }
+                    else if (types?.Length > 0)
+                    {
+                        var prop=types[rng.Next(types.Length)];
+                        Model(prop.model,p,parent,2.8f+(float)rng.NextDouble()*2.4f,rng.Next(360),maxFootprint:6.0f);
+                    }
+                }
             }
         }
 
@@ -208,7 +388,7 @@ namespace PocketDungeon
                 case "L":AddItem("placa",p,t.area,0,null,Ink("9485B6"));break;
                 case "A":if(book.areas[t.area].type=="jaulas")AddItem("alavanca",p,t.area,0,null,Ink("AF977B"));break;
                 case "G":AddItem("jaula",p,t.area,0,"worlds/bars",Ink("6F6676"));break;
-                case "B":AddItem("fogueira",p,t.area,0,"dungeon/torch_lit",Ink(theme.flame)); Glow(p+Vector3.up*1.3f,Ink(theme.flame),5,2.3f);break;
+                case "B":AddItem("fogueira",p,t.area,0,"dungeon/torch_lit",Ink(theme.flame)); Glow(p+Vector3.up*1.4f,Ink(theme.flame),7f,3.0f, castShadows: shadowLightsPlaced < 4);break;
                 case "W":AddItem("fonte",p,t.area,0,"dungeon/fountain",Ink("6DC5CE"));break;
                 case "O":AddItem("portal",p,t.area,0,theme.arch??"bits/arch",Ink("BA8BE4"));break;
                 case "T":case "t":AddItem("carrinho",p,t.area,t.c=="T"?1:0,null,Ink("886B49"));break;
@@ -244,7 +424,7 @@ namespace PocketDungeon
             foreach(var r in rs)
             {
                 bounds.Encapsulate(r.bounds);
-                if(parent.name=="Geometria modular")r.gameObject.isStatic=true;
+                if(parent.name=="Geometria modular" || parent.name=="Biblioteca 3D")r.gameObject.isStatic=true;
             }
             float denom=fitFootprint?Mathf.Max(bounds.size.x,bounds.size.z):bounds.size.y;
             if(denom>.001f)
@@ -265,7 +445,7 @@ namespace PocketDungeon
             result.transform.SetParent(parent);result.transform.position=p;result.transform.localScale=size;
             Destroy(result.GetComponent<Collider>());
             result.GetComponent<Renderer>().sharedMaterial=MaterialFor(color);
-            if(parent.name=="Geometria modular")result.isStatic=true;
+            if(parent.name=="Geometria modular" || parent.name=="Biblioteca 3D")result.isStatic=true;
             return result;
         }
         Material MaterialFor(Color color)
@@ -275,15 +455,22 @@ namespace PocketDungeon
             {
                 mat=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=color};
                 mat.SetFloat("_Smoothness",.22f);
+                mat.enableInstancing=true;
                 materials[key]=mat;
             }
             return mat;
         }
-        void Glow(Vector3 p,Color color,float range,float intensity)
+        void Glow(Vector3 p,Color color,float range,float intensity,bool castShadows=false)
         {
             var light=new GameObject("Lume",typeof(Light)).GetComponent<Light>();
             light.transform.SetParent(world);light.transform.position=p;
             light.type=LightType.Point;light.color=color;light.range=range;light.intensity=intensity;
+            if (castShadows)
+            {
+                light.shadows = LightShadows.Soft;
+                light.shadowStrength = 0.72f;
+                shadowLightsPlaced++;
+            }
         }
     }
 }

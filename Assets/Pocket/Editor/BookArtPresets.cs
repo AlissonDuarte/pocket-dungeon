@@ -7,7 +7,7 @@ using System.IO;
 namespace PocketDungeon.Art
 {
     /// <summary>
-    /// Presets calibrados dos 8 livros do Pocket Dungeon (espelham exatamente GUIA_MAPAS.md).
+    /// Presets calibrados v2 dos 8 livros do Pocket Dungeon (espelham exatamente GUIA_MAPAS.md).
     /// </summary>
     public static class BookArtPresets
     {
@@ -99,18 +99,19 @@ namespace PocketDungeon.Art
                     p.primaryEmissionIntensity = 0f; p.secondaryEmissionIntensity = 0f;
                     break;
 
-                case 6: // Floresta Assombrada
+                case 6: // Floresta Assombrada (v2: luar legível + brilhos de fungos, sem breu)
                     p.bookId = "floresta";
                     p.displayName = "Livro 6 — Floresta Assombrada";
-                    p.sunColor = Hex("#7BA3D9"); p.sunIntensity = 0.48f; p.sunEuler = new Vector3(48f, 35f, 0f); p.shadowStrength = 0.85f;
-                    p.ambientSky = Hex("#283A59"); p.ambientEquator = Hex("#1B2638"); p.ambientGround = Hex("#0D121C");
-                    p.cameraBackground = Hex("#090D14");
-                    p.fogMode = FogMode.ExponentialSquared; p.fogColor = Hex("#121C2B"); p.fogDensity = 0.024f;
-                    p.bloomThreshold = 0.90f; p.bloomIntensity = 0.48f; p.bloomScatter = 0.68f;
-                    p.vignetteIntensity = 0.38f; p.vignetteSmoothness = 0.55f; p.vignetteColor = Hex("#05080F");
-                    p.postExposure = 0.00f; p.contrast = 14f; p.saturation = 6f;
-                    p.splitToningShadows = Hex("#101E36"); p.splitToningHighlights = Hex("#FFD296");
+                    p.sunColor = Hex("#9BC2F5"); p.sunIntensity = 0.88f; p.sunEuler = new Vector3(46f, 35f, 0f); p.shadowStrength = 0.78f;
+                    p.ambientSky = Hex("#3D547A"); p.ambientEquator = Hex("#2B3B54"); p.ambientGround = Hex("#182230");
+                    p.cameraBackground = Hex("#0E1522");
+                    p.fogMode = FogMode.ExponentialSquared; p.fogColor = Hex("#1A2940"); p.fogDensity = 0.020f;
+                    p.bloomThreshold = 0.88f; p.bloomIntensity = 0.52f; p.bloomScatter = 0.68f;
+                    p.vignetteIntensity = 0.30f; p.vignetteSmoothness = 0.52f; p.vignetteColor = Hex("#080E1A");
+                    p.postExposure = 0.25f; p.contrast = 12f; p.saturation = 8f;
+                    p.splitToningShadows = Hex("#162845"); p.splitToningHighlights = Hex("#FFD8A6");
                     p.primaryTexturePrefix = "L06_floresta_solo_humus"; p.secondaryTexturePrefix = "L06_floresta_pedra_musgo";
+                    p.primaryTiling = 1.75f; p.secondaryTiling = 1.5f;
                     p.primaryEmissionIntensity = 0f; p.secondaryEmissionIntensity = 0f;
                     break;
 
@@ -126,7 +127,7 @@ namespace PocketDungeon.Art
                     p.postExposure = 0.08f; p.contrast = 16f; p.saturation = 10f;
                     p.splitToningShadows = Hex("#2B1418"); p.splitToningHighlights = Hex("#FFAE6B");
                     p.primaryTexturePrefix = "L07_vulcao_basalto_brasas"; p.secondaryTexturePrefix = "L07_vulcao_lava_crosta";
-                    p.primaryEmissionIntensity = 1.60f; p.secondaryEmissionIntensity = 2.10f;
+                    p.primaryEmissionIntensity = 1.45f; p.secondaryEmissionIntensity = 1.35f;
                     break;
 
                 case 8: // Torre do Cartógrafo
@@ -141,7 +142,7 @@ namespace PocketDungeon.Art
                     p.postExposure = 0.06f; p.contrast = 11f; p.saturation = 8f;
                     p.splitToningShadows = Hex("#24234F"); p.splitToningHighlights = Hex("#FFE5B4");
                     p.primaryTexturePrefix = "L08_torre_marmore_astral"; p.secondaryTexturePrefix = "L08_torre_madeira_mogno";
-                    p.primaryEmissionIntensity = 1.25f; p.secondaryEmissionIntensity = 0f;
+                    p.primaryEmissionIntensity = 1.10f; p.secondaryEmissionIntensity = 0f;
                     break;
             }
         }

@@ -46,8 +46,8 @@ MonoBehaviour:
   secondaryTexturePrefix: L07_vulcao_lava_crosta
   primaryTiling: 1
   secondaryTiling: 1
-  primaryEmissionIntensity: 1.6
-  secondaryEmissionIntensity: 2.1
+  primaryEmissionIntensity: 1.45
+  secondaryEmissionIntensity: 1.35
   floorPrefabs: []
   wallPrefabs: []
   edgePropPrefabs: []

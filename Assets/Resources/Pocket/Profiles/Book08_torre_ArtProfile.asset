@@ -46,7 +46,7 @@ MonoBehaviour:
   secondaryTexturePrefix: L08_torre_madeira_mogno
   primaryTiling: 1
   secondaryTiling: 1
-  primaryEmissionIntensity: 1.25
+  primaryEmissionIntensity: 1.1
   secondaryEmissionIntensity: 0
   floorPrefabs: []
   wallPrefabs: []

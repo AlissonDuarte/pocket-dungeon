@@ -18,10 +18,11 @@ namespace PocketDungeon
         RawImage mapImage;
         Texture2D mapTexture;
         int mapVisited=-1;
-        readonly Color parchment=new(.95f,.87f,.72f);
-        readonly Color golden=new(.93f,.73f,.41f);
-        readonly Color plate=new(.10f,.085f,.13f,.96f);
-        readonly Color buttonInk=new(.205f,.164f,.24f,.96f);
+        readonly Dictionary<string,Sprite> uiSprites = new();
+        readonly Color parchment=new(.96f,.89f,.75f);
+        readonly Color golden=new(.94f,.75f,.42f);
+        readonly Color plate=new(1f,1f,1f,.90f);
+        readonly Color buttonInk=new(1f,1f,1f,.95f);
         static readonly string[] Attributes={"Força","Agilidade","Velocidade","Vigor","Foco"};
         static readonly string[] Schools={"Elemental","Arcana","Natural","Luz","Sombra"};
         static readonly string[,] Talents={
@@ -32,6 +33,18 @@ namespace PocketDungeon
             {"Gume Traiçoeiro","Passo Sombrio","Manto & Sede","Chuva de Lâminas"}
         };
         int selectedSchool;
+
+        Sprite UiSprite(string key, float border = 0f)
+        {
+            string cacheKey = key + "_" + border;
+            if (uiSprites.TryGetValue(cacheKey, out var sp) && sp) return sp;
+            var tex = Resources.Load<Texture2D>("Pocket/UI/" + key);
+            if (!tex) return null;
+            sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f,
+                0, SpriteMeshType.FullRect, border > 0f ? new Vector4(border, border, border, border) : Vector4.zero);
+            uiSprites[cacheKey] = sp;
+            return sp;
+        }
 
         void BuildUI()
         {
@@ -52,10 +65,21 @@ namespace PocketDungeon
             result.anchoredPosition=new Vector2(x,-y);result.sizeDelta=new Vector2(w,h);
             return result;
         }
-        Image Fill(Transform parent,float x,float y,float w,float h,Color c,float ax=0,float ay=1)
+        Image Fill(Transform parent,float x,float y,float w,float h,Color c,float ax=0,float ay=1,Sprite sprite=null)
         {
             var image=R("Painel",parent,x,y,w,h,ax,ay).gameObject.AddComponent<Image>();
-            image.color=c;image.raycastTarget=false;return image;
+            image.color=c;
+            if (sprite)
+            {
+                image.sprite = sprite;
+                image.type = sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            }
+            image.raycastTarget=false;return image;
+        }
+        Image SlicedPanel(Transform parent, float x, float y, float w, float h, Color tint, float ax = 0, float ay = 1)
+        {
+            var sp = UiSprite("ui_panel_9slice", 32f);
+            return Fill(parent, x, y, w, h, sp ? tint : new Color(.10f, .085f, .13f, .92f), ax, ay, sp);
         }
         Text Label(string title,Transform parent,float x,float y,float w,float h,int size,Color color,bool bold=false,bool centered=false)
         {
@@ -63,16 +87,40 @@ namespace PocketDungeon
             text.font=font;text.fontSize=size;text.text=title;text.color=color;
             text.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
             text.alignment=centered?TextAnchor.MiddleCenter:TextAnchor.MiddleLeft;
+            var shadow = text.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
+            shadow.effectDistance = new Vector2(1.2f, -1.2f);
             text.raycastTarget=false;return text;
         }
         Button UI(string title,Transform parent,float x,float y,float w,float h,Action use,Color? color=null,int size=20)
         {
-            var image=Fill(parent,x,y,w,h,color??buttonInk);
+            var sp = UiSprite("ui_button_9slice", 26f);
+            Color tint = color ?? (sp ? buttonInk : new Color(.205f, .164f, .24f, .96f));
+            var image=Fill(parent,x,y,w,h,tint,0,1,sp);
             image.raycastTarget=true;
             var button=image.gameObject.AddComponent<Button>();button.targetGraphic=image;
             if(use!=null)button.onClick.AddListener(()=>use());
-            Label(title,image.transform,8,2,w-16,h-4,size,parchment,true,true);
+            Label(title,image.transform,10,2,w-20,h-4,size,parchment,true,true);
             return button;
+        }
+        Button CircleSlot(string iconKey, string badgeText, Transform parent, float x, float y, float diameter, Action use, out Text badge)
+        {
+            var ring = UiSprite("ui_slot_circle");
+            var bg = Fill(parent, x, y, diameter, diameter, ring ? Color.white : new Color(.20f, .16f, .24f, .95f), 0, 1, ring);
+            bg.raycastTarget = true;
+            var btn = bg.gameObject.AddComponent<Button>();
+            btn.targetGraphic = bg;
+            if (use != null) btn.onClick.AddListener(() => use());
+
+            var iconSp = UiSprite(iconKey);
+            if (iconSp)
+            {
+                float pad = diameter * 0.23f;
+                var ic = Fill(bg.transform, pad, pad - 3f, diameter - pad * 2f, diameter - pad * 2f, Color.white, 0, 1, iconSp);
+                ic.preserveAspect = true;
+            }
+            badge = Label(badgeText, bg.transform, -12f, diameter - 24f, diameter + 24f, 22f, 13, parchment, true, true);
+            return btn;
         }
         void ClearUI()
         {
@@ -82,35 +130,37 @@ namespace PocketDungeon
         }
         RectTransform Panel(float w,float h)
         {
-            var shade=Fill(ui,0,0,0,0,new Color(.04f,.03f,.07f,.56f)).rectTransform;
+            var shade=Fill(ui,0,0,0,0,new Color(.04f,.03f,.07f,.18f)).rectTransform;
             shade.anchorMin=Vector2.zero;shade.anchorMax=Vector2.one;shade.offsetMin=shade.offsetMax=Vector2.zero;
-            return Fill(ui,-w/2,-h/2,w,h,plate,.5f,.5f).rectTransform;
+            return SlicedPanel(ui,-w/2,-h/2,w,h,new Color(1f,1f,1f,.88f),.5f,.5f).rectTransform;
         }
 
         void DrawHub()
         {
             ClearUI();
-            var body=Panel(1170,730);
-            Label("A Biblioteca de Bolso",body,34,22,810,64,43,parchment,true);
-            Label($"Ouro  {journal.gold}     Tinta  {journal.ink}     Nível  {journal.level}",body,36,89,720,36,22,golden);
-            Label("Estante",body,36,146,700,36,28,parchment,true);
+            var body=Panel(1080,696);
+            Label("A Biblioteca de Bolso",body,38,22,780,58,41,parchment,true);
+            Label($"Ouro  {journal.gold}     Tinta  {journal.ink}     Nível  {journal.level}",body,40,84,720,34,21,golden);
+            Label("Estante",body,40,132,680,34,26,parchment,true);
+            var btnSp = UiSprite("ui_button_9slice", 26f);
             for(int i=0;i<8;i++)
             {
                 int id=i;
-                float x=36+(i%2)*552,y=194+(i/2)*100;
+                float x=40+(i%2)*508,y=176+(i/2)*96;
                 bool ready=previewUnlocked||i<journal.unlocked;
-                var card=Fill(body,x,y,534,84,ready?buttonInk:new Color(.12f,.11f,.14f,.94f));
-                Fill(card.transform,0,0,6,84,Ink(atlas.themes[i].flame));
-                Label(atlas.books[i].title,card.transform,20,8,494,32,24,ready?parchment:new Color(.55f,.5f,.59f),true);
+                Color cardTint = ready ? Color.white : new Color(.62f, .58f, .68f, .86f);
+                var card=Fill(body,x,y,492,82,btnSp ? cardTint : (ready?new Color(.20f,.16f,.24f,.95f):new Color(.12f,.11f,.14f,.94f)),0,1,btnSp);
+                Fill(card.transform,12,14,6,54,Ink(atlas.themes[i].flame));
+                Label(atlas.books[i].title,card.transform,28,10,446,30,23,ready?parchment:new Color(.72f,.68f,.77f),true);
                 string meta=ready?(journal.best[i]>0?$"Melhor tempo  {System.TimeSpan.FromSeconds(journal.best[i]):mm\\:ss}":"Livro disponível"):"Sele o livro anterior";
-                Label(meta,card.transform,20,43,494,28,17,ready?golden:new Color(.55f,.5f,.59f));
+                Label(meta,card.transform,28,43,446,26,16,ready?golden:new Color(.64f,.60f,.70f));
                 if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>OpenBook(id));}
             }
-            UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,36,618,258,65,()=>{difficulty=(difficulty+1)%3;DrawHub();});
-            UI("Build",body,307,618,180,65,DrawBuild);
-            UI("Forja",body,500,618,180,65,DrawForge);
-            UI("Edições especiais",body,693,618,231,65,DrawExtras);
-            UI("Sair",body,938,618,194,65,()=>Application.Quit());
+            UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,248,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:18);
+            UI("Build",body,300,592,166,62,DrawBuild);
+            UI("Forja",body,478,592,166,62,DrawForge);
+            UI("Edições especiais",body,656,592,216,62,DrawExtras,size:18);
+            UI("Sair",body,884,592,156,62,()=>Application.Quit());
         }
         void DrawForge()
         {
@@ -140,50 +190,51 @@ namespace PocketDungeon
         }
         public void DrawBuild()
         {
-            ClearUI(); var body=Panel(1260,760);
-            Label("Build do Viajante",body,32,20,800,60,40,parchment,true);
-            Label($"{journal.attributesFree} PA    {journal.talentsFree} PT    {journal.ink} Tinta",body,34,90,840,35,23,golden);
-            Label("Atributos físicos",body,34,142,440,42,27,parchment,true);
+            ClearUI(); var body=Panel(1160,726);
+            Label("Build do Viajante",body,36,20,760,56,38,parchment,true);
+            Label($"{journal.attributesFree} PA    {journal.talentsFree} PT    {journal.ink} Tinta",body,38,82,820,34,22,golden);
+            Label("Atributos físicos",body,38,132,390,38,25,parchment,true);
             for(int i=0;i<5;i++)
             {
-                int id=i;float y=195+i*68;
-                Label($"{Attributes[i]}  {journal.attributes[i]}/10",body,34,y,300,51,23,parchment,true);
-                var add=UI("+",body,350,y,72,51,()=>{
+                int id=i;float y=182+i*64;
+                Label($"{Attributes[i]}  {journal.attributes[i]}/10",body,38,y,270,48,22,parchment,true);
+                var add=UI("+",body,324,y,68,48,()=>{
                     if(journal.attributesFree<=0||journal.attributes[id]>=10)return;
                     journal.attributesFree--;journal.attributes[id]++;journal.Write();DrawBuild();
-                },size:29);
+                },size:26);
                 add.interactable=journal.attributesFree>0&&journal.attributes[i]<10;
             }
-            Label($"Vida {journal.MaxHealth:0}    Dano {journal.Damage:0.0}    Crítico {journal.Crit:P0}",body,34,546,550,50,19,golden);
-            Label("Escolas de magia",body,464,137,750,43,27,parchment,true);
+            Label($"Vida {journal.MaxHealth:0}    Dano {journal.Damage:0.0}    Crítico {journal.Crit:P0}",body,38,516,520,42,18,golden);
+            Label("Escolas de magia",body,432,130,688,38,25,parchment,true);
             for(int i=0;i<5;i++)
             {
                 int id=i;
-                UI(Schools[i],body,464+i*153,188,144,45,()=>{selectedSchool=id;DrawBuild();},selectedSchool==i?new Color(.36f,.26f,.34f):null,18);
+                Color? tabCol = selectedSchool==i ? new Color(1.22f, 1.05f, 1.18f, 1f) : new Color(.78f, .74f, .84f, .92f);
+                UI(Schools[i],body,432+i*139,178,132,44,()=>{selectedSchool=id;DrawBuild();},tabCol,17);
             }
             for(int row=0;row<4;row++)
             {
                 int slot=row;
                 int level=journal.nodes[selectedSchool*4+row];
-                float y=252+row*56;
-                Label($"{Talents[selectedSchool,row]}   {level}/{(row==0?2:1)}",body,465,y,518,48,22,parchment);
-                UI(row==3?"2 PT":"1 PT",body,1091,y,122,43,()=>{journal.BuyNode(selectedSchool,slot);DrawBuild();},size:17)
+                float y=240+row*54;
+                Label($"{Talents[selectedSchool,row]}   {level}/{(row==0?2:1)}",body,434,y,500,44,21,parchment);
+                UI(row==3?"2 PT":"1 PT",body,1002,y,118,42,()=>{journal.BuyNode(selectedSchool,slot);DrawBuild();},size:16)
                     .interactable=journal.talentsFree>=(row==3?2:1)&&level<(row==0?2:1)&&journal.School(selectedSchool)>=(row==3?3:row==0?0:1);
             }
             if(journal.purchased<Journal.Prices.Length)
             {
                 int cost=Journal.Prices[journal.purchased];
-                UI($"Comprar PT · {cost} Tinta",body,464,480,750,42,()=>{
+                UI($"Comprar PT · {cost} Tinta",body,432,462,688,42,()=>{
                     if(journal.ink<cost)return;
                     journal.ink-=cost;journal.purchased++;journal.talentsFree++;journal.Write();DrawBuild();
-                },size:18).interactable=journal.ink>=cost;
+                },size:17).interactable=journal.ink>=cost;
             }
-            UI("Arma · "+SlotName(0,journal.weapon),body,34,612,382,50,()=>CycleSlot(0),size:16);
-            UI("Skill · "+SlotName(1,journal.skill),body,434,612,382,50,()=>CycleSlot(1),size:16);
-            UI("Especial · "+SlotName(3,journal.special),body,834,612,382,50,()=>CycleSlot(3),size:16);
-            UI("Voltar",body,34,689,174,42,DrawHub);
-            UI("Lavar página",body,223,689,240,42,()=>{journal.Respec();DrawBuild();},size:18);
-            UI("Selo ativo · "+Seals[journal.synergy],body,480,689,420,42,CycleSeal,size:18);
+            UI("Arma · "+SlotName(0,journal.weapon),body,38,582,350,48,()=>CycleSlot(0),size:15);
+            UI("Skill · "+SlotName(1,journal.skill),body,404,582,350,48,()=>CycleSlot(1),size:15);
+            UI("Especial · "+SlotName(3,journal.special),body,770,582,350,48,()=>CycleSlot(3),size:15);
+            UI("Voltar",body,38,652,168,44,DrawHub,size:18);
+            UI("Lavar página",body,220,652,226,44,()=>{journal.Respec();DrawBuild();},size:17);
+            UI("Selo ativo · "+Seals[journal.synergy],body,460,652,410,44,CycleSeal,size:17);
         }
         static string SlotName(int row,int id)
         {
@@ -209,31 +260,36 @@ namespace PocketDungeon
         void BuildPlayUI()
         {
             ClearUI();
-            var left=Fill(ui,25,24,405,113,plate).rectTransform;
-            status=Label(book.title,left,17,7,375,36,23,parchment,true);
-            Fill(left,17,52,372,17,new Color(.23f,.12f,.15f));
-            life=Fill(left,17,52,372,17,new Color(.77f,.27f,.25f)).rectTransform;
-            Fill(left,17,79,372,11,new Color(.23f,.18f,.15f));
-            chargeBar=Fill(left,17,79,0,11,golden).rectTransform;
-            var top=Fill(ui,-245,22,490,82,plate,.5f).rectTransform;
-            waveText=Label("",top,8,3,474,40,23,parchment,true,true);
-            Fill(top,20,50,450,12,new Color(.25f,.15f,.20f));
-            bossBar=Fill(top,20,50,0,12,new Color(.74f,.31f,.46f)).rectTransform;
+            var barFrame = UiSprite("ui_bar_frame_9slice", 16f);
+            var barFill = UiSprite("ui_bar_fill", 6f);
+
+            var left=SlicedPanel(ui,22,20,412,118,plate).rectTransform;
+            status=Label(book.title,left,20,10,372,34,22,parchment,true);
+            Fill(left,20,50,372,22,Color.white,0,1,barFrame);
+            life=Fill(left,24,54,364,14,new Color(.82f,.28f,.26f),0,1,barFill).rectTransform;
+            Fill(left,20,80,372,16,Color.white,0,1,barFrame);
+            chargeBar=Fill(left,24,83,0,10,golden,0,1,barFill).rectTransform;
+
+            var top=SlicedPanel(ui,-250,18,500,86,plate,.5f).rectTransform;
+            waveText=Label("",top,12,6,476,38,22,parchment,true,true);
+            Fill(top,22,50,456,18,Color.white,0,1,barFrame);
+            bossBar=Fill(top,26,53,0,12,new Color(.78f,.32f,.48f),0,1,barFill).rectTransform;
+
             hint=Label("",ui,-360,112,720,42,21,golden,true,true);hint.rectTransform.anchorMin=hint.rectTransform.anchorMax=new Vector2(.5f,1);
             BuildMinimap();
-            var stick=Fill(ui,30,-186,145,145,new Color(.17f,.14f,.20f,.68f),0,0);
+
+            var stickRing = UiSprite("ui_slot_circle");
+            var stick=Fill(ui,28,-182,150,150,new Color(1f,1f,1f,.62f),0,0,stickRing);
             stick.raycastTarget=true;
             BindPointer(stick.gameObject, e=>Stick(e,stick.rectTransform),e=>touchMove=Vector2.zero,e=>Stick(e,stick.rectTransform));
-            var actions=R("Comandos",ui,-446,-194,420,160,1,0);
-            var attack=UI("Ataque  J",actions,288,63,124,90,null,size:16);
+
+            var actions=R("Comandos",ui,-398,-236,374,214,1,0);
+            var attack=CircleSlot("icon_ataque", "Ataque [J]", actions, 250, 96, 108, null, out _);
             BindPointer(attack.gameObject,e=>touchAttack=true,e=>touchAttack=false);
-            var skill=UI("Skill  K",actions,157,63,117,90,()=>touchSkill=true,size:16);
-            actionSkill=skill.GetComponentInChildren<Text>();
-            var dodge=UI("Esquiva  ␣",actions,226,5,117,49,()=>touchDodge=true,size:15);
-            actionDodge=dodge.GetComponentInChildren<Text>();
-            UI("Especial  I",actions,91,5,123,49,()=>touchSpecial=true,size:15);
-            var use=UI("Interagir  E",actions,5,63,137,57,()=>touchUse=true,size:15);
-            interact=use.GetComponentInChildren<Text>();
+            CircleSlot("icon_skill", "Skill [K]", actions, 142, 114, 92, () => touchSkill = true, out actionSkill);
+            CircleSlot("icon_esquiva", "Esquiva [␣]", actions, 248, 2, 86, () => touchDodge = true, out actionDodge);
+            CircleSlot("icon_especial", "Especial [I]", actions, 146, 12, 86, () => touchSpecial = true, out _);
+            CircleSlot("icon_interagir", "Interagir [E]", actions, 36, 118, 86, () => touchUse = true, out interact);
             DrawPlayStatus();
         }
         void Stick(PointerEventData e,RectTransform stick)
@@ -256,21 +312,21 @@ namespace PocketDungeon
         {
             if(mode!=1||!status)return;
             status.text=$"{book.title}   {Mathf.CeilToInt(Mathf.Max(0,health))}/{Mathf.CeilToInt(MaxNow)}";
-            life.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,372*Mathf.Clamp01(health/MaxNow));
-            chargeBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,372*Mathf.Clamp01(special/100));
+            life.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,364*Mathf.Clamp01(health/MaxNow));
+            chargeBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,364*Mathf.Clamp01(special/100));
             var boss=foes.Find(e=>e.boss&&e.hp>0);
-            bossBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,boss==null?0:450*boss.hp/boss.max);
+            bossBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,boss==null?0:448*boss.hp/boss.max);
             waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
             hint.text=statusClock>0?notice:"";
-            interact.text=NextInteractable() is Interactive next?$"{next.kind}  E":"Interagir  E";
-            actionSkill.text=cooldown>0?$"Skill  {cooldown:0.0}":"Skill  K";
-            actionDodge.text=dodgeDelay>0?$"Esquiva  {dodgeDelay:0.0}":"Esquiva  ␣";
+            interact.text=NextInteractable() is Interactive next?$"{next.kind} [E]":"Interagir [E]";
+            actionSkill.text=cooldown>0?$"Skill {cooldown:0.0}":"Skill [K]";
+            actionDodge.text=dodgeDelay>0?$"Esquiva {dodgeDelay:0.0}":"Esquiva [␣]";
             RefreshMinimap();
         }
         void BuildMinimap()
         {
-            minimap=Fill(ui,-220,26,190,190,plate,1).rectTransform;
-            mapImage=R("Minimapa",minimap,8,8,174,174).gameObject.AddComponent<RawImage>();
+            minimap=SlicedPanel(ui,-216,20,194,194,plate,1).rectTransform;
+            mapImage=R("Minimapa",minimap,12,12,170,170).gameObject.AddComponent<RawImage>();
             mapImage.raycastTarget=false;
             mapTexture=new Texture2D(96,96,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
             mapImage.texture=mapTexture;
@@ -291,7 +347,7 @@ namespace PocketDungeon
                 foreach(var tile in book.cells)
                 {
                     var uv=MapUv(board.Center(tile))*95;
-                    Color32 tint=tile.area<0?Ink("614D63"):visited.Contains(tile.area)?Ink("B9A58D"):Ink("443647");
+                    Color32 tint=tile.area<0?Ink("614D63"):visited.Contains(tile.area)?Ink("C9B396"):Ink("443647");
                     int u=Mathf.RoundToInt(uv.x),v=95-Mathf.RoundToInt(uv.y);
                     for(int y=Mathf.Max(0,v-1);y<=Mathf.Min(95,v+1);y++)
                     for(int x=Mathf.Max(0,u-1);x<=Mathf.Min(95,u+1);x++)pixels[y*96+x]=tint;
@@ -299,7 +355,7 @@ namespace PocketDungeon
                 mapTexture.SetPixels32(pixels);mapTexture.Apply();
             }
             Vector2 point=MapUv(hero.position);
-            mapHero.rectTransform.anchoredPosition=new Vector2(8+point.x*174-3,-(8+point.y*174-3));
+            mapHero.rectTransform.anchoredPosition=new Vector2(12+point.x*170-3,-(12+point.y*170-3));
         }
         void DrawBlessings(int[] choices)
         {

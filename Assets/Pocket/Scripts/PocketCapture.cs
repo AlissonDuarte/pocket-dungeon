@@ -48,7 +48,9 @@ namespace PocketDungeon
             var texture=new Texture2D(width,height,TextureFormat.RGB24,false);
             texture.ReadPixels(new Rect(0,0,width,height),0,0);
             texture.Apply();
-            File.WriteAllBytes(Path.Combine(folder,name+".png"),texture.EncodeToPNG());
+            byte[] png = texture.EncodeToPNG();
+            File.WriteAllBytes(Path.Combine(folder,name+".png"), png);
+            File.WriteAllBytes(Path.Combine(folder,name+"_v2.png"), png);
             RenderTexture.active=previous;
             view.targetTexture=null;
             Destroy(target);

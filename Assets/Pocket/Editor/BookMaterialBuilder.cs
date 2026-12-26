@@ -7,31 +7,31 @@ namespace PocketDungeon.Art
 {
     /// <summary>
     /// Configura importação PBR (NormalMap / Linear Mask) e cria os 16 materiais URP/Lit
-    /// a partir das texturas entregues em Assets/Art/Textures/.
+    /// a partir das texturas v2 entregues em Assets/Art/Textures/.
     /// </summary>
     public static class BookMaterialBuilder
     {
         private const string TexturesFolder = "Assets/Art/Textures";
         private const string MaterialsFolder = "Assets/Resources/Pocket/Surfaces";
 
-        private static readonly (string prefix, float smoothness, float normalScale, float emissionIntensity)[] MaterialSpecs =
+        private static readonly (string prefix, float smoothness, float normalScale, float emissionIntensity, float tiling)[] MaterialSpecs =
         {
-            ("L01_cripta_piso_laje",      0.38f, 1.00f, 0.00f),
-            ("L01_cripta_acido_fosso",    0.85f, 0.85f, 1.15f),
-            ("L02_pantano_turfa_musgo",   0.45f, 1.00f, 0.00f),
-            ("L02_pantano_lama_tabuas",   0.68f, 1.10f, 0.00f),
-            ("L03_minas_rocha_cascalho",  0.42f, 1.15f, 0.00f),
-            ("L03_minas_parede_veio",     0.55f, 1.20f, 1.35f),
-            ("L04_areias_arenito_templo", 0.34f, 1.05f, 0.00f),
-            ("L04_areias_duna_ondulada",  0.30f, 0.80f, 0.00f),
-            ("L05_gelo_neve_compacta",    0.52f, 0.75f, 0.00f),
-            ("L05_gelo_lago_rachado",     0.92f, 1.00f, 0.00f),
-            ("L06_floresta_solo_humus",   0.40f, 1.10f, 0.00f),
-            ("L06_floresta_pedra_musgo",  0.38f, 1.10f, 0.00f),
-            ("L07_vulcao_basalto_brasas", 0.45f, 1.20f, 1.65f),
-            ("L07_vulcao_lava_crosta",    0.60f, 0.90f, 2.10f),
-            ("L08_torre_marmore_astral",  0.76f, 0.90f, 1.25f),
-            ("L08_torre_madeira_mogno",   0.64f, 0.85f, 0.00f),
+            ("L01_cripta_piso_laje",      0.38f, 1.00f, 0.00f, 1.35f),
+            ("L01_cripta_acido_fosso",    0.85f, 0.85f, 1.15f, 1.50f),
+            ("L02_pantano_turfa_musgo",   0.42f, 0.95f, 0.00f, 1.85f),
+            ("L02_pantano_lama_tabuas",   0.68f, 1.05f, 0.00f, 1.40f),
+            ("L03_minas_rocha_cascalho",  0.42f, 1.10f, 0.00f, 1.80f),
+            ("L03_minas_parede_veio",     0.55f, 1.15f, 1.35f, 1.50f),
+            ("L04_areias_arenito_templo", 0.34f, 0.85f, 0.00f, 1.25f),
+            ("L04_areias_duna_ondulada",  0.30f, 0.80f, 0.00f, 1.60f),
+            ("L05_gelo_neve_compacta",    0.50f, 0.70f, 0.00f, 1.75f),
+            ("L05_gelo_lago_rachado",     0.90f, 0.85f, 0.00f, 1.35f),
+            ("L06_floresta_solo_humus",   0.38f, 1.00f, 0.00f, 1.85f),
+            ("L06_floresta_pedra_musgo",  0.38f, 1.05f, 0.00f, 1.45f),
+            ("L07_vulcao_basalto_brasas", 0.44f, 1.15f, 1.35f, 1.65f),
+            ("L07_vulcao_lava_crosta",    0.58f, 0.90f, 1.25f, 1.50f),
+            ("L08_torre_marmore_astral",  0.74f, 0.85f, 1.05f, 1.20f),
+            ("L08_torre_madeira_mogno",   0.64f, 0.85f, 0.00f, 1.30f),
         };
 
         [MenuItem("PocketDungeon/Art/Build All 16 URP Materials")]
@@ -83,9 +83,9 @@ namespace PocketDungeon.Art
                     mat.shader = urpLit;
                 }
 
-                bool lavaCrust = spec.prefix == "L07_vulcao_lava_crosta";
                 mat.SetTexture("_BaseMap", albedo);
-                mat.SetColor("_BaseColor", lavaCrust ? new Color(1f, 0.62f, 0.24f) : Color.white);
+                mat.SetTextureScale("_BaseMap", new Vector2(spec.tiling, spec.tiling));
+                mat.SetColor("_BaseColor", Color.white);
 
                 if (normal != null)
                 {
@@ -96,7 +96,6 @@ namespace PocketDungeon.Art
 
                 if (mask != null)
                 {
-                    // Mask: R=Metallic, G=AO, B=Height, A=Smoothness (compatível com URP Lit MetallicGlossMap + OcclusionMap)
                     mat.SetTexture("_MetallicGlossMap", mask);
                     mat.EnableKeyword("_METALLICSPECGLOSSMAP");
                     mat.SetFloat("_Smoothness", spec.smoothness);
@@ -107,10 +106,15 @@ namespace PocketDungeon.Art
                 if (emis != null && spec.emissionIntensity > 0f)
                 {
                     mat.SetTexture("_EmissionMap", emis);
-                    Color emisTint = lavaCrust ? new Color(1f, 0.38f, 0.08f) * 0.85f : Color.white * spec.emissionIntensity;
-                    mat.SetColor("_EmissionColor", emisTint);
+                    mat.SetColor("_EmissionColor", Color.white * spec.emissionIntensity);
                     mat.EnableKeyword("_EMISSION");
                     mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                }
+                else
+                {
+                    mat.SetTexture("_EmissionMap", null);
+                    mat.SetColor("_EmissionColor", Color.black);
+                    mat.DisableKeyword("_EMISSION");
                 }
 
                 mat.enableInstancing = true;
