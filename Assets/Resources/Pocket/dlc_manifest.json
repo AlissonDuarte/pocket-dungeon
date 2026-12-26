@@ -1,0 +1,7 @@
+﻿{
+  "schemaVersion": 1,
+  "packages": [
+    {"dlcId":"dlc.skin.capas_biblioteca","storeProductId":"com.pocketdungeon.dlc.skin.capas_biblioteca","displayName":"Guarda-roupa · Capas da Biblioteca","shortDesc":"Variações cosméticas para o Viajante.","type":"skin","minAppVersion":"1.0.0","requiredDlcIds":[],"entries":[{"kind":"skin","assetId":"capas","address":"Pocket/Skin/Capas"}]},
+    {"dlcId":"dlc.book.catacumbas_relogio","storeProductId":"com.pocketdungeon.dlc.book.catacumbas_relogio","displayName":"Catacumbas do Relógio","shortDesc":"Uma edição independente reservada ao Cronomante.","type":"book","minAppVersion":"1.0.0","requiredDlcIds":[],"entries":[{"kind":"book","assetId":"catacumbas_relogio","address":"Pocket/Book/CatacumbasRelogio"}]}
+  ]
+}

@@ -1,0 +1,26 @@
+﻿# Pocket Dungeon Unity
+
+RPG de ação em tela deitada. Abra **Build/Pocket Dungeon.exe**. Cada livro usa a malha de salas e ligações exportada de `books.gd` e `atlas.gd`, com geometria modular KayKit, perfis de luz URP e materiais do Art Director.
+
+| Ação | Teclado | Controle |
+|---|---|---|
+| Andar | WASD ou setas | Analógico esquerdo |
+| Ataque, skill, esquiva, especial | J, K, Espaço, I | X, B, A, Y |
+| Interagir | E | RB |
+| Pausar | Esc | — |
+
+Os mesmos quatro comandos de combate aparecem no touch. Na Biblioteca, escolha o livro, a dificuldade, a build ou a forja. Para inspecionar os oito livros sem liberar progresso, use `"Pocket Dungeon.exe" --tudo`.
+
+O jogo grava `journal.json` na pasta de dados do **Pocket Dungeon Unity**. A posse simulada de pacotes usa `entitlements.json` separado. A seção Edições Especiais demonstra o catálogo e a distinção entre posse e desbloqueio. A simulação de compra só existe em build de desenvolvimento com `--loja-mock`. O catálogo não inclui dungeons adicionais jogáveis, integração comercial ou venda real.
+
+## Desenvolver e verificar
+
+- Unity 6000.7.1f1, URP 17.7. Abra o projeto pelo Unity Hub ou rode em lote `-batchmode -nographics -quit -executeMethod PocketDungeon.Editor.PocketBuild.Windows`.
+- `Tools/export_atlas.py` lê o projeto Godot e produz os dados do atlas Unity. `Tools/convert_assets.py` converte os modelos locais via Blender em lote. Passe o caminho da origem a cada ferramenta.
+- `--verify` verifica o fluxo de relíquias, pedestais, fases de chefe e portal em memória. `--capture <pasta>` gera as dez imagens em 1600×900. Rode ambos em lote com DX11.
+
+## Limites atuais
+
+As salas, ligações e tabelas vieram do Godot. A implementação Unity simplifica animações, movimentação dos inimigos, sequências de alguns chefes, armadilhas, enigma de placas e travessias. Efeitos e valores de certas técnicas, bênçãos e bônus de conjuntos ainda precisam de ajuste de paridade. O cenário usa a direção de arte entregue, com os kits locais e materiais URP; os pacotes opcionais da Asset Store não são dependências.
+
+Não foi feita uma campanha humana do início ao fim, teste em celular físico, nem teste de loja real.

@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c47b24db22e3cd84582ce5350efac735, type: 3}
+  m_Name: Book06_floresta_ArtProfile
+  m_EditorClassIdentifier: Assembly-CSharp::PocketDungeon.Art.BookArtProfile
+  bookIndex: 6
+  bookId: floresta
+  displayName: "Livro 6 \u2014 Floresta Assombrada"
+  tileSize: 4
+  sunColor: {r: 0.48235294, g: 0.6392157, b: 0.8509804, a: 1}
+  sunIntensity: 0.48
+  sunEuler: {x: 48, y: 35, z: 0}
+  shadowStrength: 0.85
+  ambientSky: {r: 0.15686275, g: 0.22745098, b: 0.34901962, a: 1}
+  ambientEquator: {r: 0.105882354, g: 0.14901961, b: 0.21960784, a: 1}
+  ambientGround: {r: 0.050980393, g: 0.07058824, b: 0.10980392, a: 1}
+  cameraBackground: {r: 0.03529412, g: 0.050980393, b: 0.078431375, a: 1}
+  fogEnabled: 1
+  fogMode: 3
+  fogColor: {r: 0.07058824, g: 0.10980392, b: 0.16862746, a: 1}
+  fogStart: 24
+  fogEnd: 68
+  fogDensity: 0.024
+  bloomThreshold: 0.9
+  bloomIntensity: 0.48
+  bloomScatter: 0.68
+  vignetteIntensity: 0.38
+  vignetteSmoothness: 0.55
+  vignetteColor: {r: 0.019607844, g: 0.03137255, b: 0.05882353, a: 1}
+  postExposure: 0
+  contrast: 14
+  saturation: 6
+  splitToningShadows: {r: 0.0627451, g: 0.11764706, b: 0.21176471, a: 1}
+  splitToningHighlights: {r: 1, g: 0.8235294, b: 0.5882353, a: 1}
+  splitToningBalance: 0
+  primaryTexturePrefix: L06_floresta_solo_humus
+  secondaryTexturePrefix: L06_floresta_pedra_musgo
+  primaryTiling: 1
+  secondaryTiling: 1
+  primaryEmissionIntensity: 0
+  secondaryEmissionIntensity: 0
+  floorPrefabs: []
+  wallPrefabs: []
+  edgePropPrefabs: []
+  vistaPrefabs: []

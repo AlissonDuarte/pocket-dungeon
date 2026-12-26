@@ -1,0 +1,79 @@
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+
+namespace PocketDungeon
+{
+    public sealed partial class PocketGame
+    {
+        IEnumerator VerifyPlayer()
+        {
+            captureMode=true;
+            journal=new Journal();
+            int count=atlas.books.Length;
+            for(int i=0;i<count;i++)
+            {
+                string fault=VerifyBook(i);
+                if(fault!=null)
+                {
+                    Debug.LogError("POCKET SMOKE FAIL "+fault);
+                    Application.Quit(1);
+                    yield break;
+                }
+                yield return null;
+            }
+            Debug.Log("POCKET SMOKE OK "+count);
+            Application.Quit();
+        }
+
+        string VerifyBook(int index)
+        {
+            OpenBook(index);
+            if(hero==null||board==null||!board.Tiles.ContainsKey(Board.Key(hero.position)))return book.theme+": spawn inválido";
+            for(int q=0;q<book.quests.Length;q++)
+            {
+                var definition=book.quests[q];
+                if(GateOpen(definition.opens))return book.theme+": portão sem requisitos";
+            }
+            for(int q=0;q<book.quests.Length;q++)
+            {
+                var definition=book.quests[q];
+                Complete(definition.source);
+                var relic=items.Find(x=>x.kind=="relíquia"&&x.id==q);
+                var altar=items.Find(x=>x.kind=="pedestal"&&x.id==q);
+                if(relic==null||altar==null)return book.theme+": relíquia ou pedestal ausente";
+                hero.position=relic.position;
+                var selected=NextInteractable();
+                if(selected!=relic)
+                    return book.theme+": relíquia interceptada por "+(selected?.kind??"nenhum objeto");
+                UseNearest();
+                hero.position=altar.position;
+                selected=NextInteractable();
+                if(selected!=altar)
+                    return book.theme+": pedestal interceptado por "+(selected?.kind??"nenhum objeto");
+                UseNearest();
+            }
+            if(book.quests.Any(q=>!GateOpen(q.opens)))return book.theme+": portão ficou fechado";
+            int bossZone=Array.FindIndex(book.areas,z=>z.type=="chefe");
+            hero.position=ZoneCenter(bossZone);currentArea=bossZone;
+            UpdateProgress(.05f);
+            var boss=foes.Find(f=>f.boss);
+            if(boss==null||boss.data.id!=book.boss)return book.theme+": chefe não entrou";
+            Damage(boss,boss.hp*.40f);
+            UpdateFoes(.05f);
+            if(boss.phase!=2)return book.theme+": fase do chefe não avançou";
+            for(int generation=0;generation<3&&foes.Any(f=>f.hp>0);generation++)
+                foreach(var foe in foes.ToArray())Damage(foe,foe.hp+1);
+            foes.RemoveAll(f=>f.hp<=0);
+            UpdateProgress(.05f);
+            if(!cleared.Contains(bossZone))return book.theme+": vitória do chefe não registrada";
+            var portal=items.Find(item=>item.kind=="portal");
+            if(portal==null)return book.theme+": portal ausente";
+            hero.position=portal.position;UseNearest();
+            if(!won)return book.theme+": portal não selou o livro";
+            Debug.Log("POCKET SMOKE BOOK "+book.theme);
+            return null;
+        }
+    }
+}
