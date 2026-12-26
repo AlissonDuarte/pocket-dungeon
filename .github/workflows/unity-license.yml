@@ -13,7 +13,7 @@ jobs:
 
       - name: Gerar arquivo .alf para a versao da Unity do projeto
         id: getManualLicenseFile
-        uses: game-ci/unity-request-activation-file@v4
+        uses: game-ci/unity-request-activation-file@v2
 
       - name: Disponibilizar .alf para download
         uses: actions/upload-artifact@v4
