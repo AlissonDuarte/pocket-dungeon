@@ -35,7 +35,8 @@ namespace PocketDungeon
         Vector3 forward = Vector3.forward, dash, cameraVelocity;
         Vector2 touchMove;
         bool attackHeld, touchAttack, touchSkill, touchDodge, touchSpecial, touchUse, landed, won;
-        bool captureMode, previewUnlocked;
+        const bool AllBooksOpen = true;
+        bool captureMode, previewUnlocked = AllBooksOpen;
         int action;
         string notice = "";
 
@@ -59,7 +60,8 @@ namespace PocketDungeon
             if(fidelity>=0&&fidelity+1<arguments.Length){StartCoroutine(CaptureFidelity(arguments[fidelity+1]));return;}
             int capture=Array.IndexOf(arguments,"--capture");
             if(capture>=0&&capture+1<arguments.Length){StartCoroutine(CaptureSet(arguments[capture+1]));return;}
-            previewUnlocked=Array.Exists(arguments,a=>a=="--tudo");
+            // Provisório, a pedido do dono: todos os livros liberados. Volte para Array.Exists(arguments,a=>a=="--tudo") para reativar a progressão.
+            previewUnlocked=AllBooksOpen||Array.Exists(arguments,a=>a=="--tudo");
             OpenHub();
         }
 
