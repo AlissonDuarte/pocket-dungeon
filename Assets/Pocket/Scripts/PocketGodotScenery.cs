@@ -121,13 +121,25 @@ namespace PocketDungeon
         void CryptWall(Tile t, Vector3 center, Vector3 outward, float reach, Transform parent, System.Random rng, bool north, bool low)
         {
             string key = rng.Next(4) == 3 ? "dungeon/wall_cracked" : "dungeon/wall";
+            // The rng draws stay in the same order as v14, so the torches and banners keep their places.
+            bool torch = north && rng.NextDouble() < .45;
+            bool banner = north && !torch && rng.NextDouble() < .6;
+            // v15: broken walls, gated windows and shelves picked by a position hash.
+            int variety = Hash(t.Key.x * 4 + Mathf.RoundToInt(outward.x), t.Key.y * 4 + Mathf.RoundToInt(outward.z));
+            if (low) { if (variety % 5 == 1) key = "dungeon/wall_broken"; }
+            else if (!north)
+                key = (variety % 9) switch { 1 => "dungeon/wall_broken", 4 => "dungeon/wall_archedwindow_gated", 7 => "dungeon/wall_shelves", _ => key };
+            else if (torch) { if (variety % 3 == 1) key = "dungeon/wall_cracked"; }
+            else if (variety % 4 == 1) { key = "dungeon/wall_archedwindow_gated"; banner = false; }
+            else if (variety % 4 == 3 && !banner) key = "dungeon/wall_broken";
+            else if (variety % 4 == 2) key = "dungeon/wall_cracked";
             var holder = Holder("Muralha", parent, center + outward * reach, Quaternion.LookRotation(-outward),
                 new Vector3(1, low ? .4f : 1, 1));
             NativeChild(key, holder);
             if (!north) return;
             // Godot _wall_decor_cripta: torch (45%) or banner (60% of the rest) on the far wall.
             var face = center + outward * (reach - .5f);
-            if (rng.NextDouble() < .45)
+            if (torch)
             {
                 var spot = face + Vector3.up * 2.2f;
                 NativeModel("dungeon/torch_mounted", spot, parent, 1, 180);
@@ -135,9 +147,10 @@ namespace PocketDungeon
                 var glow = flame.GetComponent<Renderer>();
                 glow.sharedMaterial = FlameMaterial();
                 glow.shadowCastingMode = ShadowCastingMode.Off;
+                torchFlameSpots.Add(spot + new Vector3(0, .75f, -.42f));
                 Torchlight(spot + new Vector3(0, .95f, -.9f), 2.6f, 7.5f);
             }
-            else if (rng.NextDouble() < .6)
+            else if (banner)
                 NativeModel("dungeon/banner_patternA_blue", face + outward * .15f, parent, 1, 180);
         }
 

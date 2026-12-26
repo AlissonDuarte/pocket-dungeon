@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using UnityEngine;
 
@@ -99,7 +99,7 @@ namespace PocketDungeon
         {
             journal = new Journal();
             OpenBook(1);
-            bool Water(Tile t) => t.c == "m" && !t.bridge && !constructionColliders.ContainsKey(t.Key);
+            bool Water(Tile t) => IsSwampWater(t) && !constructionColliders.ContainsKey(t.Key);
             var pool = book.cells.Where(Water).OrderByDescending(t =>
                 book.cells.Count(o => Water(o) && Mathf.Abs(o.x - t.x) <= 2 && Mathf.Abs(o.z - t.z) <= 2 && Mathf.Abs(board.Center(o).y - board.Center(t).y) < 1)).FirstOrDefault();
             check(pool != null, "Pântano tem água");

@@ -29,9 +29,10 @@ namespace PocketDungeon
         static readonly (string name, StructurePiece[] pieces)[][] StructureKits = {
             new[] { ("Nicho funerário", new[] { Piece("dungeon/wall_half",0,0,.64f,1.35f,2.5f), Piece("bits/coffin_decorated",0,0,-.33f,.55f,1.55f), Piece("dungeon/candle_triple",.78f,0,-.49f,.45f,.55f) }) },
             new[] {
-                ("Palafita", new[] { Piece("hex/building_home_A_green",0,.52f,.22f,2.74f,2.53f), Piece("dungeon/floor_wood_large",0,.24f,.13f,.25f,2.75f), Piece("dungeon/floor_wood_large",0,.03f,-1.26f,.16f,1.68f), Piece("bits/Wood_Plank_A",0,.01f,-2.10f,.13f,1.24f), Piece("bits/Wood_Log_A",-.77f,.02f,.38f,.55f,.47f), Piece("bits/Wood_Log_A",.77f,.02f,.38f,.55f,.47f) }),
-                ("Trapiche", new[] { Piece("hex/building_watermill_green",.16f,.18f,.27f,2.72f,2.66f), Piece("dungeon/floor_wood_large_dark",0,.04f,-.34f,.17f,2.63f), Piece("bits/lantern_standing",-.98f,.22f,-.72f,.72f,.61f) }),
-                ("Abrigo dos juncos", new[] { Piece("hex/building_tower_A_blue",0,.08f,.08f,2.9f,2.55f), Piece("bits/Wood_Planks_Stack_Medium",.4f,0,-.88f,.43f,1.48f), Piece("bits/post_lantern",-.94f,0,-.72f,1.53f,.61f) }) },
+                // v15: swamp kits are stilt decks, tents and camp props instead of medieval hex miniatures.
+                ("Palafita", new[] { Piece("bits/post",-1.12f,0,1.02f,.78f,.3f), Piece("bits/post",1.12f,0,1.02f,.78f,.3f), Piece("bits/post",-1.12f,0,-.82f,.78f,.3f), Piece("bits/post",1.12f,0,-.82f,.78f,.3f), Piece("dungeon/floor_wood_large",0,.5f,.1f,.2f,2.6f), Piece("worlds/tent",0,.66f,.32f,1.75f,2.05f), Piece("swamp/cauldron",.82f,.66f,-.7f,.5f,.55f), Piece("bits/Wood_Plank_A",0,.12f,-1.55f,.13f,1.2f) }),
+                ("Trapiche", new[] { Piece("bits/post",-1.05f,0,.95f,.7f,.3f), Piece("bits/post",1.05f,0,.95f,.7f,.3f), Piece("dungeon/floor_wood_large_dark",0,.32f,.15f,.18f,2.55f), Piece("bits/Wood_Log_A",-.55f,.5f,.62f,.5f,.6f,90), Piece("swamp/flask",.62f,.5f,.55f,.38f,.3f), Piece("bits/post_lantern",-.98f,.1f,-.72f,1.5f,.55f) }),
+                ("Abrigo dos juncos", new[] { Piece("worlds/campfire",0,0,-.1f,.62f,1.05f), Piece("swamp/swamp_stump",-.95f,0,.45f,.62f,.8f), Piece("worlds/signpost",.95f,0,.55f,1.35f,.75f), Piece("swamp/swamp_reeds",-.7f,0,-.85f,1.1f,.9f), Piece("bits/Wood_Planks_Stack_Medium",.6f,0,-.88f,.43f,1.1f) }) },
             new[] {
                 ("Andaime e trilho", new[] { Piece("hex/building_scaffolding",0,0,.34f,3.15f,2.60f), Piece("hex/wheelbarrow",.39f,.04f,-.67f,.68f,1.12f,25) }),
                 ("Casa dos mineiros", new[] { Piece("hex/building_mine_red",0,0,.15f,2.75f,2.78f), Piece("bits/Stone_Chunks_Large",.84f,0,-.85f,.54f,.91f), Piece("bits/lantern_standing",-.82f,0,-.91f,.6f,.56f) }),

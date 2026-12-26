@@ -194,6 +194,8 @@ namespace PocketDungeon
 
             var swampMudTiles = new List<Vector3>();
             var continuousTiles = new List<Tile>();
+            ComputeSwampDecks();
+            torchFlameSpots.Clear();
             foreach(var t in book.cells)
             {
                 var center=board.Center(t);
@@ -250,7 +252,8 @@ namespace PocketDungeon
                     if(selectedBook==0&&!useSecondary)
                     {
                         int pick=Mathf.Abs(t.Key.x*73856093^t.Key.y*19349663)>>3;
-                        NativeModel(pick%3==2?"dungeon/floor_tile_large_rocks":"dungeon/floor_tile_large",
+                        if(t.c=="."&&!edgeTile&&CryptFloorVariant(t,center,staticRoot,pick)){}
+                        else NativeModel(pick%3==2?"dungeon/floor_tile_large_rocks":"dungeon/floor_tile_large",
                             center+Vector3.down*.045f,staticRoot,1,(pick/3%4)*90);
                     }
                     if (selectedBook == 1 && !useSecondary && primarySurface)
@@ -462,6 +465,8 @@ namespace PocketDungeon
             AddGeographyGuide();
             BuildRoomStructures(staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
+            BuildSwampScenery(staticRoot);
+            BuildCryptScenery(staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
 
             // Partículas ambientes procedurais URP v3 (1 chamada por livro)
@@ -585,22 +590,7 @@ namespace PocketDungeon
 
         void SpawnSwampPuddle(Vector3 center, System.Random rng, Transform parent, float scale = 1f)
         {
-            if (!materials.TryGetValue(PondMaterialKey, out var water))
-            {
-                var template = Resources.Load<Material>("Water_mat_01");
-                water = new Material(template);
-                // Propriedades expostas no Shader Graph do Simple Water Shader.
-                water.SetColor("Color_36218622185947c6a5ae36366d8e21d8", new Color(.27f, .52f, .55f, .93f));
-                water.SetColor("Color_93e06cd551a5449091bcde90b46765a0", new Color(.27f, .43f, .40f, .40f));
-                water.SetFloat("Vector1_6f56a0970372485390c6587863c2374e", 0f);
-                water.SetFloat("Vector1_6c82dffdd68049bcb019d3a9c64c92a0", 15f);
-                water.SetFloat("Vector1_7273530c27a34c9f8ee5723b84f96baa", 0f);
-                water.SetVector("Vector2_4351ac2be1d74054986ec5378db9d578", new Vector4(3, 3, 0, 0));
-                water.SetFloat("Vector1_55003dfa023448c3bffa42f3ca4a99a4", .016f);
-                water.SetFloat("Vector1_dada42ebfac44076897b6de67441ba32", .58f);
-                water.renderQueue = (int)RenderQueue.Transparent - 10;
-                materials[PondMaterialKey] = water;
-            }
+            var water = PondWater();
 
             float radiusX = 1.05f + (float)rng.NextDouble() * 1.30f;
             float radiusZ = .70f + (float)rng.NextDouble() * .95f;

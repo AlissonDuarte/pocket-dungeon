@@ -66,7 +66,7 @@ namespace PocketDungeon
             for (int a = 0; a < book.areas.Length; a++) cleared.Add(a);
             foreach (var old in foes) if (old.body) Destroy(old.body.gameObject);
             foes.Clear();
-            bool Water(Tile t) => t.c == "m" && !t.bridge && !constructionColliders.ContainsKey(t.Key);
+            bool Water(Tile t) => IsSwampWater(t) && !constructionColliders.ContainsKey(t.Key);
             var pool = book.cells.Where(Water).OrderByDescending(t =>
                 book.cells.Count(o => Water(o) && Mathf.Abs(o.x - t.x) <= 2 && Mathf.Abs(o.z - t.z) <= 2 && Mathf.Abs(board.Center(o).y - board.Center(t).y) < 1)).First();
             var dryTile = book.cells.Where(t => (t.c != "m" || t.bridge) && t.c != "o" && string.IsNullOrEmpty(t.up) && !constructionColliders.ContainsKey(t.Key))

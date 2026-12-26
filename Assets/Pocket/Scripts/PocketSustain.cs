@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -202,7 +202,7 @@ namespace PocketDungeon
         bool HeroInSwampWater()
         {
             if (selectedBook != 1 || !hero || health <= 0 || won) return false;
-            return board.Tiles.TryGetValue(Board.Key(hero.position), out var tile) && tile.c == "m" && !tile.bridge;
+            return board.Tiles.TryGetValue(Board.Key(hero.position), out var tile) && IsSwampWater(tile);
         }
 
         int WaterAlive => foes.Count(f => f.summoned && f.hp > 0);
@@ -302,7 +302,7 @@ namespace PocketDungeon
                 float angle = Random.value * Mathf.PI * 2f, radius = Random.Range(min, max);
                 var q = near + new Vector3(Mathf.Cos(angle) * radius, 0, Mathf.Sin(angle) * radius);
                 var key = Board.Key(q);
-                if (!board.Tiles.TryGetValue(key, out var tile) || tile.c != "m" || tile.bridge) continue;
+                if (!board.Tiles.TryGetValue(key, out var tile) || !IsSwampWater(tile)) continue;
                 if (constructionColliders.ContainsKey(key)) continue;
                 q.y = board.Height(q.x, q.z);
                 if (Mathf.Abs(q.y - near.y) > 1.5f) continue;

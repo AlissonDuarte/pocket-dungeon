@@ -28,13 +28,25 @@ namespace PocketDungeon
 
             var squire = Quest("1.2", "O Escudeiro Medroso", "Quebre o cadeado e leve o escudeiro à sala segura.", MissionRank.Optional, 2);
             Vector3 cell = Spot(4);
-            var boy = Put(squire, "escudeiro", "models/guardian", cell, 1.35f, Talkative);
+            var boy = PutNpc(squire, "escudeiro", "npc_escudeiro", "adventurers/Rogue", cell, .6f, 1.3f); // v15: KayKit squire, Hi3D swap point
             var bars = new GameObject("Cela").transform; bars.SetParent(world);
-            for (int i = 0; i < 8; i++)
+            // v15: an open-top iron cell (the Godot cage has a solid roof that hides the squire from the camera).
+            Color iron = Ink("6F6B78");
+            for (int i = 0; i < 14; i++)
             {
-                float a = i * Mathf.PI / 4;
-                Primitive(PrimitiveType.Cylinder, "Barra", cell + new Vector3(Mathf.Cos(a) * .8f, .85f, Mathf.Sin(a) * .8f), new Vector3(.09f, .85f, .09f), Ink("6D6A78"), bars);
+                float a = i * Mathf.PI * 2 / 14;
+                Primitive(PrimitiveType.Cylinder, "Barra", cell + new Vector3(Mathf.Cos(a) * .95f, 1.05f, Mathf.Sin(a) * .95f), new Vector3(.07f, 1.05f, .07f), iron, bars);
             }
+            for (int i = 0; i < 14; i++)
+            {
+                float a = (i + .5f) * Mathf.PI * 2 / 14; var at = new Vector3(Mathf.Cos(a) * .95f, 0, Mathf.Sin(a) * .95f);
+                foreach (float h in new[] { .12f, 2.08f })
+                {
+                    var ring = Primitive(PrimitiveType.Cube, "Aro", cell + at + Vector3.up * h, new Vector3(.45f, .09f, .1f), Ink("4D4A55"), bars);
+                    ring.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(at.x, at.z) * Mathf.Rad2Deg, 0);
+                }
+            }
+            Primitive(PrimitiveType.Cylinder, "Base da cela", cell + Vector3.up * .03f, new Vector3(2.1f, .03f, 2.1f), Ink("3E3A40"), bars);
             bool free = false;
             var road = PathBetween(cell, SpotNear(ZoneCenter(8), 8, 5));
             var walk = Lead(boy, road, 3.2f, 8, () => Talk("Escudeiro", "Cheguei inteiro! Leve um presente para o Rei Esqueleto.",
@@ -47,15 +59,22 @@ namespace PocketDungeon
                 free = true; Retire(padlock); bars.gameObject.SetActive(false); boy.use = null; boy.prompt = "";
                 walk.active = true; Sfx("door"); Advance(squire, line);
             }
-            padlock = Put(squire, "cadeado", null, cell + new Vector3(0, 0, -.95f), 1);
-            Primitive(PrimitiveType.Cube, "Cadeado", padlock.position + Vector3.up * .8f, new Vector3(.3f, .3f, .16f), Ink("E2B04C"), padlock.model.transform);
+            padlock = Put(squire, "cadeado", null, cell + new Vector3(0, 0, -1.05f), 1);
+            {
+                var lockRoot = padlock.model.transform; Vector3 lp = padlock.position + Vector3.up * .95f;
+                Tint(Primitive(PrimitiveType.Cube, "Cadeado", lp, new Vector3(.36f, .32f, .16f), Ink("E2B04C"), lockRoot), Ink("E2B04C"), true);
+                Primitive(PrimitiveType.Cube, "Fechadura", lp + new Vector3(0, -.02f, -.085f), new Vector3(.07f, .12f, .02f), Ink("2A2018"), lockRoot);
+                var shackle = Primitive(PrimitiveType.Cylinder, "Argola", lp + Vector3.up * .22f, new Vector3(.26f, .025f, .26f), Ink("B9B4AA"), lockRoot);
+                shackle.transform.rotation = Quaternion.Euler(90, 0, 0);
+                Primitive(PrimitiveType.Cylinder, "Corrente", lp + Vector3.up * .5f, new Vector3(.05f, .3f, .05f), Ink("6D6A78"), lockRoot);
+            }
             int blows = 0;
             padlock.hit = () => { if (++blows >= 2) Release("Livre! Fique perto dele até a sala segura."); else { Discover(squire, "O cadeado cedeu um pouco."); Sfx("block"); } };
             boy.use = () => { if (cleared.Contains(3)) Release("A chave do Carcereiro serviu. Leve-o à sala segura."); else Discover(squire, "Me tira daqui! Bata no cadeado ou traga a chave do Carcereiro."); };
 
             var memory = Quest("1.3", "A Lembrança do Aprendiz", "Ache o amuleto no caixão com velas e devolva ao fantasma.", MissionRank.Optional, 2);
             bool amulet = false;
-            var ghost = Put(memory, "fantasma", "worlds/ghost", Spot(1), 1.6f, Talkative);
+            var ghost = Put(memory, "fantasma", Swap("npc_aprendiz", "worlds/ghost"), Spot(1), 1.6f, Talkative);
             ghost.use = () =>
             {
                 if (!amulet) { Discover(memory, "Meu amuleto ficou no caixão marcado por velas..."); return; }
@@ -130,6 +149,7 @@ namespace PocketDungeon
                 casket.use = null; Discover(golden, "Emboscada! Sobreviva."); Ambush(golden, shrine, "rato", "rato", "rato", "morcego", "morcego"); Sfx("door");
             }, footprint: 2.6f);
             Tint(Slab(casket, Ink("F2C14E"), 2.7f), Ink("F2C14E"), true);
+            TintRenderers(casket.model, Ink("F2C14E")); GoldenCoffinFx(casket.model.transform, shrine);
             golden.tick = _ => { if (Beaten(golden)) { AwardItem(true); CompleteMission(golden); } };
 
             var candle = Quest("1.7", "Guia do Escaravelho-Vela", "Siga a luz pequena e quebre a rachadura.", MissionRank.Secret, 1, 0, 25);
@@ -174,15 +194,23 @@ namespace PocketDungeon
             {
                 int index = i;
                 seal[i] = KeyItem(seals, names[i], null, Spot(isles[i]), 1, names[i] + " recuperado.", () => { held[index] = true; Advance(seals, names[index] + ": leve ao pedestal central."); });
-                Tint(Primitive(PrimitiveType.Cylinder, names[i], seal[i].position + Vector3.up * .7f, new Vector3(.75f, .09f, .75f), shades[i], seal[i].model.transform), shades[i], true);
-                seal[i].model.transform.GetChild(0).rotation = Quaternion.Euler(65, 0, 0);
-                altar[i] = Put(seals, "pedestal " + i, "swamp/swamp_stump", Spot(1), .9f, "Encaixar selo");
+                var sealModel = Model("worlds/seal", seal[i].position + Vector3.up * .25f, seal[i].model.transform, .8f, 20 + i * 140);
+                if (sealModel) { TintRenderers(sealModel, Color.Lerp(shades[i], Color.white, .25f)); Tint(Primitive(PrimitiveType.Cylinder, names[i] + " brilho", seal[i].position + Vector3.up * .05f, new Vector3(1.1f, .02f, 1.1f), shades[i], seal[i].model.transform), shades[i], true); }
+                else
+                {
+                    Tint(Primitive(PrimitiveType.Cylinder, names[i], seal[i].position + Vector3.up * .7f, new Vector3(.75f, .09f, .75f), shades[i], seal[i].model.transform), shades[i], true);
+                    seal[i].model.transform.GetChild(0).rotation = Quaternion.Euler(65, 0, 0);
+                }
+                altar[i] = Put(seals, "pedestal " + i, "worlds/pedestal", Spot(1), 1.0f, "Encaixar selo");
                 Slab(altar[i], shades[i], 1.8f);
                 altar[i].use = () =>
                 {
                     if (!held[index]) { Say($"Falta o {names[index]}.", 3); return; }
                     Retire(altar[index], false); Advance(seals);
-                    Tint(Primitive(PrimitiveType.Cylinder, "Selo aceso", altar[index].position + Vector3.up * 1.05f, new Vector3(.7f, .07f, .7f), shades[index], world), shades[index], true);
+                    var lit = Model("worlds/seal", altar[index].position + Vector3.up * 1.0f, world, .75f, 0);
+                    if (lit) TintRenderers(lit, Color.Lerp(shades[index], Color.white, .35f));
+                    else Tint(Primitive(PrimitiveType.Cylinder, "Selo aceso", altar[index].position + Vector3.up * 1.05f, new Vector3(.7f, .07f, .7f), shades[index], world), shades[index], true);
+                    Glow(altar[index].position + Vector3.up * 1.6f, shades[index], 4.5f, 1.4f);
                 };
             }
             seals.target = () =>
@@ -192,7 +220,7 @@ namespace PocketDungeon
             };
 
             var cure = Quest("2.2", "O Antídoto do Herborista", "Colha 3 ervas do lodo e volte ao herborista.", MissionRank.Optional, 4, 0, 18);
-            var herbalist = Put(cure, "herborista", "swamp/witch_swamp", Spot(1), 1.6f, Talkative);
+            var herbalist = PutNpc(cure, "herborista", "npc_herborista", "adventurers/Mage", Spot(1), .62f, 1.5f); // v15: KayKit herbalist, Hi3D swap point
             herbalist.use = () =>
             {
                 if (cure.step < 3) { Discover(cure, "Traga 3 ervas da ilha oeste. Faço um frasco contra o ácido."); return; }
