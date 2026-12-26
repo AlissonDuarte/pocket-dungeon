@@ -309,7 +309,11 @@ namespace PocketDungeon
             {
                 foe.model=spawnedModel.transform;
                 foe.rigged=SetupCharacterAnim(spawnedModel);
-                if(foe.rigged){foe.emerge=.5f;PlayChar(foe.model,"Spawn_Ground",2.2f,true);}
+                if(foe.rigged)
+                {
+                    if(ClipLength(foe.model,"Spawn_Ground")>0){foe.emerge=.5f;PlayChar(foe.model,"Spawn_Ground",2.2f,true);}
+                    else PlayChar(foe.model,"Idle_A",1f,true);
+                }
             }
             float hp=data.hp*book.hp*HealthScale*(elite?3.2f:1);
             foe.hp=foe.max=hp;

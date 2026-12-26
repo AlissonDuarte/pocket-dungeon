@@ -46,6 +46,7 @@ namespace PocketDungeon
         static WrapMode ClipWrapMode(string key)
         {
             if (key.StartsWith("Idle", StringComparison.OrdinalIgnoreCase) ||
+                key.StartsWith("Walk", StringComparison.OrdinalIgnoreCase) ||
                 key.StartsWith("Walking", StringComparison.OrdinalIgnoreCase) ||
                 key.StartsWith("Running", StringComparison.OrdinalIgnoreCase) ||
                 key.StartsWith("Block", StringComparison.OrdinalIgnoreCase) ||
@@ -54,6 +55,48 @@ namespace PocketDungeon
             if (key.StartsWith("Death", StringComparison.OrdinalIgnoreCase))
                 return WrapMode.ClampForever;
             return WrapMode.ClampForever;
+        }
+
+        // v19: 7 custom-rigged creatures with embedded organic FBX clips (must NOT receive Rig_Medium clips).
+        static readonly HashSet<string> CustomRigHi3D = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "bruxa_lodo", "sapo_rei", "sapo", "mutuca", "lodao", "lodo", "npc_aprendiz"
+        };
+        static readonly Dictionary<string, Dictionary<string, AnimationClip>> customAnimClips = new(StringComparer.OrdinalIgnoreCase);
+
+        static string FindCustomHi3DId(GameObject root)
+        {
+            if (!root) return null;
+            string n = root.name.Replace("(Clone)", "").Trim();
+            if (CustomRigHi3D.Contains(n)) return n;
+            foreach (Transform ch in root.transform)
+            {
+                string cn = ch.name.Replace("(Clone)", "").Trim();
+                if (CustomRigHi3D.Contains(cn)) return cn;
+            }
+            return null;
+        }
+
+        static Dictionary<string, AnimationClip> LoadCustomClips(string id)
+        {
+            if (customAnimClips.TryGetValue(id, out var map)) return map;
+            map = new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
+            var clips = Resources.LoadAll<AnimationClip>("Pocket/Models/hi3d/" + id);
+            if (clips != null)
+            {
+                foreach (var clip in clips)
+                {
+                    if (!clip || clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase)) continue;
+                    string key = NormalizeClipName(clip.name);
+                    if (!map.ContainsKey(key))
+                    {
+                        clip.legacy = true;
+                        clip.wrapMode = ClipWrapMode(key);
+                        map[key] = clip;
+                    }
+                }
+            }
+            return customAnimClips[id] = map;
         }
 
         // One entry per animated character, so gameplay never searches the hierarchy each frame.
@@ -68,12 +111,20 @@ namespace PocketDungeon
         static Animation SetupCharacterAnim(GameObject root, bool alwaysAnimate = false)
         {
             if (!root) return null;
-            // v17: npc_aprendiz (floating ghost) and bruxa_lodo (adapted asymmetric shoulders) keep their
-            // exact sculpted silhouette with procedural float/sway instead of Rig_Medium clip deformation.
-            if (root.name is "npc_aprendiz" or "bruxa_lodo") return null;
-            var anim = root.GetComponentInChildren<Animation>();
             bool hasSkinned = root.GetComponentInChildren<SkinnedMeshRenderer>() != null;
             if (!hasSkinned) return null;
+            var anim = root.GetComponentInChildren<Animation>();
+            string customId = FindCustomHi3DId(root);
+            if (customId != null)
+            {
+                if (!anim) anim = root.AddComponent<Animation>();
+                anim.playAutomatically = false;
+                anim.cullingType = alwaysAnimate ? AnimationCullingType.AlwaysAnimate : AnimationCullingType.BasedOnRenderers;
+                var customMap = LoadCustomClips(customId);
+                foreach (var kv in customMap)
+                    if (anim.GetClip(kv.Key) == null) anim.AddClip(kv.Value, kv.Key);
+                return anim;
+            }
             EnsureAnimLibrary();
             if (!anim) anim = root.AddComponent<Animation>();
             anim.playAutomatically = false;
@@ -89,6 +140,16 @@ namespace PocketDungeon
             if (anim.GetClip(name) != null) return name;
             foreach (AnimationState st in anim)
                 if (st.name.StartsWith(name, StringComparison.OrdinalIgnoreCase)) return st.name;
+            // Fallback from Rig_Medium names to custom embedded clip names (Idle, Walk, Attack, Death)
+            string fallback = name switch
+            {
+                "Idle_A" => "Idle",
+                "Walking_A" or "Running_A" => "Walk",
+                "Attack_A" or "Attack_B" or "Attack_C" or "Use_Item" or "Throw" => "Attack",
+                "Death_A" => "Death",
+                _ => null
+            };
+            if (fallback != null && anim.GetClip(fallback) != null) return fallback;
             return null;
         }
 
@@ -329,7 +390,8 @@ namespace PocketDungeon
                 if (!prop.model || prop.tag is "gigante" or "estátua") continue;
                 var skin = prop.model.GetComponentInChildren<SkinnedMeshRenderer>();
                 if (!skin || !SetupCharacterAnim(prop.model)) continue;
-                prop.model.transform.localScale *= 1.32f; // residents stand next to a 2.3 m traveller
+                if (FindCustomHi3DId(prop.model) == null)
+                    prop.model.transform.localScale *= 1.32f; // residents stand next to a 2.3 m traveller
                 PlayChar(prop.model.transform, "Idle_A", .92f + (Mathf.Abs(prop.tag.GetHashCode()) % 9) * .02f);
             }
         }
