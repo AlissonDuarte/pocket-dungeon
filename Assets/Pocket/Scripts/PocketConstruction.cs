@@ -61,7 +61,7 @@ namespace PocketDungeon
         void BuildRoomStructures(Transform parent)
         {
             var kits = StructureKits[selectedBook];
-            var doors = book.joins.SelectMany(link => new[] { (inside: link.a.Key, outside: link.b.Key), (inside: link.b.Key, outside: link.a.Key) });
+            var doors = StructureDoorLinks().SelectMany(link => new[] { (inside: link.a.Key, outside: link.b.Key), (inside: link.b.Key, outside: link.a.Key) });
             for (int area = 0; area < book.areas.Length; area++)
             {
                 int index = area;
@@ -91,6 +91,7 @@ namespace PocketDungeon
                         Vector3 position = option.point + inward * 1.27f;
                         if (!Fits(position)) position = option.point;
                         if (!Fits(position)) continue;
+                        if (HasMacroTerrain && !KeepsMacroRoutesOpen(option.tile.Key, position)) continue;
 
                         var kit = kits[(placed.Count + (index <= 1 ? 0 : index)) % kits.Length];
                         CreateStructure(parent, position, option.tile.Key, kit);
@@ -146,6 +147,18 @@ namespace PocketDungeon
             return routes;
         }
 
+        bool KeepsMacroRoutesOpen(Vector2Int key, Vector3 point)
+        {
+            var bounds = new Bounds(point + Vector3.up * 1.19f, new Vector3(2.7f, 2.38f, 2.54f));
+            constructionColliders[key] = bounds;
+            var spawn = book.areas[0].anchor.Key;
+            var reachable = MacroWalkable(spawn, null);
+            bool open = book.areas.All(zone => reachable.Contains(zone.anchor.Key)) &&
+                items.All(item => reachable.Contains(Board.Key(item.position)));
+            constructionColliders.Remove(key);
+            return open;
+        }
+
         void CreateStructure(Transform parent, Vector3 point, Vector2Int key, (string name, StructurePiece[] pieces) kit)
         {
             var root = new GameObject(kit.name);
@@ -178,7 +191,9 @@ namespace PocketDungeon
             for (int x = Mathf.Min(start.x, end.x) - 1; x <= Mathf.Max(start.x, end.x) + 1; x++)
                 for (int z = Mathf.Min(start.y, end.y) - 1; z <= Mathf.Max(start.y, end.y) + 1; z++)
                 {
-                    if (!constructionColliders.TryGetValue(new Vector2Int(x, z), out var bounds)) continue;
+                    var key = new Vector2Int(x, z);
+                    if (!constructionColliders.TryGetValue(key, out var bounds) &&
+                        !terrainObstacles.TryGetValue(key, out bounds)) continue;
                     bounds.Expand(new Vector3(radius * 2f, 0, radius * 2f));
                     if (bounds.Contains(ray.origin))
                     {
@@ -223,7 +238,7 @@ namespace PocketDungeon
                     var a = Board.Key(p);
                     var b = Board.Key(position);
                     if (!board.Tiles.TryGetValue(b, out var tile) || tile.c == "o" ||
-                        (a != b && !board.Connected(a, b, GateOpen)) || ConstructionBlocks(p, position, .31f)) continue;
+                        (a != b && !CanCross(a, b)) || ConstructionBlocks(p, position, .31f)) continue;
                     previous.Add(next, cell);
                     queue.Enqueue(next);
                 }

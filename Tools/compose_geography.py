@@ -1,22 +1,28 @@
-"""Compose the Unity books with independent geographies. Reuses the exported quest indices."""
+"""Deterministic site plans for books 2–8. The exported Cripta is untouched."""
 from collections import deque
-from heapq import heappop, heappush
-from math import hypot, sin
+from math import cos, hypot, sin
 
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 UP = dict(zip(DIRECTIONS, "eswn"))
+RISERS = {name: direction for direction, name in UP.items()}
 MARKERS = frozenset("PCBKRAXGLOWTt")
 
-# Coordinates are authored independently of the shared progression tree.
-# Room order is the export order, defined by the original quests and encounters.
-PLANS = {
-    "pantano": [(-12,9),(0,0),(12,6),(22,10),(-12,-5),(-23,-12),(9,-12),(17,-20),(-1,13),(0,-16),(-7,-28),(-16,-31)],
-    "minas": [(0,10),(0,0),(-11,4),(12,0),(23,5),(34,8),(43,4),(14,-11),(16,-22),(28,-28),(39,-27)],
-    "areias": [(0,13),(0,0),(-13,0),(0,-15),(14,-15),(0,-28),(0,-40),(-15,-40),(0,-53),(0,-66),(0,-77)],
-    "gelo": [(0,15),(0,0),(-15,3),(11,-10),(27,-5),(40,-8),(46,-19),(12,-24),(2,-35),(-12,-43),(-27,-44)],
-    "floresta": [(-13,4),(0,0),(-7,-12),(-15,-23),(12,1),(23,10),(13,-13),(20,-23),(-3,13),(8,14),(21,22),(32,18)],
-    "vulcao": [(0,11),(0,0),(-13,-1),(12,-1),(23,3),(14,-13),(2,-21),(-13,-24),(4,-34),(17,-42),(29,-43)],
-    "torre": [(0,13),(0,0),(-13,0),(-23,-5),(0,-13),(-7,-23),(13,0),(24,-8),(20,12),(8,12),(12,25),(35,24)],
+# In quest-index order. These points identify encounters, not separate rooms.
+SITES = {
+    "pantano": [(-18, 6), (-10, 2), (-6, 12), (3, 13), (1, 4), (11, 10),
+                (-7, -7), (1, -12), (-15, -7), (9, -4), (17, 0), (18, -7)],
+    "minas": [(-23, 0), (-14, 0), (-17, 11), (-4, 0), (4, 0), (15, 10),
+              (22, 5), (-4, -13), (6, -12), (15, -12), (23, -11)],
+    "areias": [(0, 23), (0, 14), (-10, 15), (0, 5), (10, 14), (9, 3),
+               (0, -6), (-13, -8), (10, -11), (2, -18), (12, -20)],
+    "gelo": [(-22, 4), (-16, 0), (-15, 10), (-5, 0), (5, 0), (11, 10),
+             (17, 9), (-6, -10), (4, -12), (14, -9), (21, -4)],
+    "floresta": [(-19, -8), (-11, -4), (-11, 8), (-16, 14), (-1, -9), (6, -13),
+                 (0, 1), (7, 10), (-4, 13), (10, -2), (16, 5), (18, 10)],
+    "vulcao": [(-16, 16), (-10, 13), (-1, 18), (6, 11), (15, 14), (6, 1),
+               (14, -3), (2, -3), (-10, -3), (-10, -15), (4, -16)],
+    "torre": [(0, 22), (12, 20), (21, 11), (17, -14), (7, -22), (-7, -22),
+              (-20, -12), (-23, 0), (-13, 19), (0, 13), (-10, 5), (0, 0)],
 }
 
 
@@ -24,214 +30,224 @@ def add(a, b):
     return a[0] + b[0], a[1] + b[1]
 
 
-def grid_point(point):
-    return dict(x=point[0], z=point[1])
+def point(p):
+    return dict(x=p[0], z=p[1])
 
 
-def point_data(point):
-    return point["x"], point["z"]
+def noise(x, z):
+    return sin(x * .46 + z * .19) + .7 * cos(z * .64 - x * .27) + .35 * sin(z * 1.7 + x * 1.3)
 
 
-def room_shape(theme, key, index):
-    major = key in ("hub", "sala1", "sala2", "fosso", "chefe")
-    rx, rz = (5, 4) if major else (3, 3)
-    if theme == "gelo" and major:
-        rx, rz = 6, 5
+def river(x):
+    return (7 + 2.3 * sin(x * .115), -8 + 2.6 * sin(x * .109 + .8))
+
+
+def terrain(theme, x, z):
+    r = hypot(x, z)
+    n = noise(x, z)
+    if theme == "pantano":
+        if hypot(x / 24, z / 16) > 1 + n * .06:
+            return
+        deck = (abs(z - round(3 * sin(x * .15) + 2)) == 0 and -19 <= x <= 17
+                or abs(x - round(-7 + 2 * sin(z * .31))) == 0 and -12 <= z <= 12
+                or abs(z - round(-6 + 2 * sin(x * .21))) == 0 and -13 <= x <= 15)
+        return ("m", 0, "", deck)
     if theme == "minas":
-        rx, rz = ((7, 2) if key == "fosso" else (4, 3)) if major else (3, 2)
+        # Main rail and galleries form a mesh. The northernmost and southernmost spurs end in rock.
+        if abs(x) > 26 or abs(z) > 17:
+            return
+        lateral = abs(z) <= 1 or abs(z - 10) <= 1 and -21 <= x <= 23 or abs(z + 12) <= 1 and -12 <= x <= 25
+        shafts = any(abs(x - branch) <= 1 and bottom <= z <= top for branch, bottom, top in
+                     [(-20, -5, 14), (-11, -12, 10), (-3, -16, 10), (5, -12, 14), (14, -15, 10), (22, -12, 13)])
+        near_chamber = any(abs(x-a) + abs(z-b) * 1.1 < 3.5 + n * .25 for a,b in SITES[theme])
+        if not (lateral or shafts or near_chamber):
+            return
+        level, rise = (0, "") if z < -8 else (0, "s") if z == -8 else (1, "s") if z == -7 else (2, "") if z < 6 else (2, "s") if z == 6 else (3, "")
+        return ("r" if z == 0 else ".", level, rise, False)
     if theme == "areias":
-        rx, rz = (5, 4) if major else (3, 2)
-    if theme == "torre" and major:
-        rx, rz = 4, 4
-    result = {}
-    for x in range(-rx, rx + 1):
-        for z in range(-rz, rz + 1):
-            ring = (x / rx) ** 2 + (z / rz) ** 2
-            if theme == "minas":
-                inside = abs(z) <= 1 or abs(x) <= rx - 2 and abs(z) <= rz or (abs(x) <= 1 and abs(z) == rz)
-            elif theme == "areias" and key not in ("fosso", "sala2"):
-                inside = abs(x) < rx or abs(z) < rz
-            elif theme == "vulcao":
-                inside = abs(x) + abs(z) <= rx + rz - 2
-            elif theme in ("pantano", "floresta"):
-                inside = ring <= 1.20 + .23 * sin(x * 1.45 + z * .76 + index)
-            else:
-                inside = ring <= 1.16
-            if not inside:
-                continue
-            c = "."
-            bridge = False
-            if major and theme == "pantano" and abs(z - round(sin(x * .7) * 2)) <= 1 and x != 0:
-                c = "m"
-                bridge = x in (-3, 2) and abs(z - round(sin(x * .7) * 2)) == 0
-            elif major and theme == "gelo" and ring < .67 and (x or z):
-                c = "i"
-            elif major and theme == "areias" and key in ("fosso", "sala2") and abs(x) >= 2 and ring < .82:
-                c = "q"
-            elif major and theme == "vulcao" and z in (-2, 2) and abs(x) > 1:
-                c = "a" if z > 0 else "b"
-            elif theme == "minas" and key == "fosso" and z == 0:
-                c = "r"
-            result[x, z] = (c, bridge)
-    return result
+        if z >= 0:
+            if z > 26:
+                return
+            width = 13 if 0 <= z <= 18 else 5 if 19 <= z <= 20 else 8
+            if abs(x) > width:
+                return
+            pillars = abs(x) in (4, 9) and z in (4, 8, 12, 16) or abs(x) == 5 and z in (22, 25)
+            return ("o" if pillars else ".", 0, "", False)
+        if hypot((x-1) / 21, (z+9) / 15) > 1 + n * .045:
+            return
+        return ("q" if (sin(x*.37 + z*.4) + cos(z*.73 - x*.28) > .56) else ".", 0, "", False)
+    if theme == "gelo":
+        if hypot((x+1) / 27, z / 15.8) > 1 + n * .042:
+            return
+        lake = hypot(x / 21, (z + 1) / 9) < 1 + n * .055
+        return ("i" if lake else ".", 0, "", False)
+    if theme == "floresta":
+        if hypot((x+1) / 25, (z-1) / 18) > 1 + n * .067:
+            return
+        trail = min(abs(z - 7*sin(x*.17)), abs(x - 8*sin(z*.22+1))) < 1.6
+        clearing = any(hypot(x-a, z-b) < 3.8 for a,b in SITES[theme])
+        grove = not trail and not clearing and (n > .28 or (x*19+z*11)%13 < 3)
+        return ("o" if grove else ".", 0, "", False)
+    if theme == "vulcao":
+        if abs(x) > 21 + 2*n or not -21 - n < z < 21 + n:
+            return
+        dist1, dist2 = (abs(z-h) for h in river(x))
+        if min(dist1, dist2) < 1.95:
+            bridge_x = (6, -16) if dist1 < dist2 else (-10, 12)
+            return (".", 0, "", True) if x in bridge_x else None
+        hot = min(dist1, dist2) < 3.1 and n > -.5
+        return (("a" if dist1 < dist2 else "b") if hot else ".", 0, "", False)
+    if theme == "torre":
+        # The outer gallery leads east up onto the middle ring. Turn west across it
+        # to ascend the second flight into the central observatory.
+        if 12 <= x <= 18 and abs(z) <= 1:
+            return (".", 0 if x >= 17 else 1 if x == 16 else 2, "w" if x in (16,17) else "", False)
+        if -9 <= x <= -5 and abs(z) <= 1:
+            return (".", 2 if x <= -8 else 3 if x == -7 else 4, "e" if x in (-8,-7) else "", False)
+        if 18 <= r <= 25 + .8*n:
+            return (".", 0, "", False)
+        if 9 <= r <= 15 + .45*n:
+            return (".", 2, "", False)
+        if r <= 6.4:
+            return ("o" if (x in (-3,3) and abs(z) < 3 and z != 0) else ".", 4, "", False)
 
 
-def find_passage(cells, source, dest, centers, theme, rise):
-    start_center, target_center = centers[source], centers[dest]
-    candidates = []
-    for p, tile in tuple(cells.items()):
-        if tile["area"] != source or tile["c"] != ".":
-            continue
+def traversable(a, b, d):
+    def edge(tile, direction):
+        rise = RISERS.get(tile["up"])
+        return tile["low"] + (0 if rise is None or rise == (-direction[0], -direction[1])
+                              else 1 if rise == direction else .5)
+    return abs(edge(a, d) - edge(b, (-d[0], -d[1]))) <= .51
+
+
+def inside_routes(cells, roots):
+    owners = {p:i for i,p in enumerate(roots)}
+    queue = deque(roots)
+    while queue:
+        p = queue.popleft()
         for d in DIRECTIONS:
-            n = add(p, d)
-            if n not in cells:
-                candidates.append((p, n, d))
+            q = add(p,d)
+            if q in cells and q not in owners and cells[q]["c"] != "o" and traversable(cells[p], cells[q], d):
+                owners[q] = owners[p]
+                queue.append(q)
+    return owners
 
-    frontier, cost, previous = [], {}, {}
-    for p, n, d in candidates:
-        key = (n, d)
-        score = 4 + .16 * hypot(p[0] - target_center[0], p[1] - target_center[1])
-        cost[key], previous[key] = score, p
-        heappush(frontier, (score + .58 * hypot(n[0] - target_center[0], n[1] - target_center[1]), score, key))
-    margin = 10
-    xmin, xmax = min(p[0] for p in centers) - margin, max(p[0] for p in centers) + margin
-    zmin, zmax = min(p[1] for p in centers) - margin, max(p[1] for p in centers) + margin
-    while frontier:
-        _, score, state = heappop(frontier)
-        if score != cost[state]:
-            continue
-        p, heading = state
+
+def accessible(cells, start, closed, locks):
+    found = {start}
+    queue = deque(found)
+    while queue:
+        p = queue.popleft()
         for d in DIRECTIONS:
-            n = add(p, d)
-            tile = cells.get(n)
-            if tile and tile["area"] == dest and tile["c"] == ".":
-                path = [n]
-                node = state
-                while node in previous:
-                    path.append(node[0])
-                    node = previous[node]
-                path.append(node)
-                path.reverse()
-                straights = [i for i in range(1, len(path)-1)
-                             if (path[i][0]-path[i-1][0], path[i][1]-path[i-1][1]) ==
-                                (path[i+1][0]-path[i][0], path[i+1][1]-path[i][1])]
-                if len(straights) >= abs(rise):
-                    return path, straights
-            if tile or not xmin <= n[0] <= xmax or not zmin <= n[1] <= zmax:
-                continue
-            turn = (0.68 if theme in ("minas", "areias", "torre") else .04) if d != heading else 0
-            # Orthogonal galleries favor straight runs; marsh and forest prefer winding banks.
-            drift = (.34 * (1 + sin(n[0] * .61 + n[1] * 1.12))
-                     if theme in ("pantano", "floresta") else 0)
-            next_score = score + 1 + turn + drift
-            key = (n, d)
-            if next_score >= cost.get(key, float("inf")):
-                continue
-            cost[key], previous[key] = next_score, state
-            heappush(frontier, (next_score + .58 * hypot(n[0] - target_center[0], n[1] - target_center[1]), next_score, key))
-    raise ValueError(f"{theme}: no passage {source} -> {dest}")
+            q = add(p,d)
+            if (q in cells and q not in found and cells[q]["c"] != "o" and traversable(cells[p], cells[q], d)
+                    and not (locks[cells[p]["area"]] ^ locks[cells[q]["area"]]) & closed):
+                found.add(q)
+                queue.append(q)
+    return found
 
 
 def regenerate(book):
     theme = book["theme"]
-    if theme not in PLANS:
+    if theme not in SITES:
         return
-    centers = PLANS[theme]
-    old = book["cells"]
+    sites = SITES[theme]
     cells = {}
-    levels = []
-    for index, (area, center) in enumerate(zip(book["areas"], centers, strict=True)):
-        parent = area["parent"]
-        delta = (1 if theme == "torre" else
-                 (-1 if index in (3, 4, 5, 7) else 1 if index in (8, 9) else 0) if theme == "minas" else
-                 1 if theme == "vulcao" and index in (3, 6, 9) else 0)
-        level = levels[parent] + delta if parent >= 0 else 0
-        levels.append(level)
-        shape = room_shape(theme, area["key"], index)
-        if theme == "pantano":
-            for (x, z), (char, deck) in tuple(shape.items()):
-                if deck:
-                    for dz in (-1, 1):
-                        if (x, z + dz) in shape and shape[x, z + dz][0] == "m":
-                            shape[x, z + dz] = ("m", True)
-        markers = [t["c"] for t in old if t["area"] == index and t["c"] in MARKERS]
-        if theme == "minas" and area["key"] == "fosso":
-            markers = [c for c in markers if c not in "Tt"]
-            shape[-6, 0] = ("T", False)
-            shape[6, 0] = ("t", False)
-        slots = sorted((p for p, value in shape.items() if value == (".", False) and p != (0, 0)),
-                       key=lambda p: (hypot(*p) < 1.8, abs(hypot(*p) - 2.55), p[1], p[0]))
-        occupied = set()
+    for x in range(-29, 30):
+        for z in range(-29, 30):
+            tile = terrain(theme,x,z)
+            if tile:
+                c, low, up, bridge = tile
+                cells[x,z] = dict(c=c, low=low, up=up, bridge=bridge)
+    if theme == "torre":
+        sites = list(sites)
+        sites[10] = (-10,5)
+    for p in sites:
+        if p not in cells or cells[p]["up"]:
+            raise ValueError(f"{theme}: missing level site {p}")
+        cells[p]["c"] = "."
+    # Keep drops and interactions in reachable ground, even at islands and lake sites.
+    owners = inside_routes(cells, sites)
+    for p in tuple(cells):
+        if p not in owners and cells[p]["c"] != "o":
+            del cells[p]
+    for p, tile in cells.items():
+        tile["area"] = owners[p] if p in owners else min(range(len(sites)), key=lambda i: hypot(p[0]-sites[i][0],p[1]-sites[i][1]))
+    for i, (zone, p) in enumerate(zip(book["areas"], sites, strict=True)):
+        zone["entry"] = point(p)
+        zone["anchor"] = point(p)
+        spots = sorted((q for q,t in cells.items() if t["area"] == i and q != p and t["c"] != "o"
+                        and not t["up"] and not t["bridge"] and t["low"] == cells[p]["low"]),
+                       key=lambda q:(abs(hypot(q[0]-p[0],q[1]-p[1])-2.55),q))
+        markers = [t["c"] for t in book["cells"] if t["area"] == i and t["c"] in MARKERS
+                   and not (theme == "minas" and t["c"] in "Tt")]
         for c in markers:
-            if c in "PXR":
-                p = (0, 0)
-                if p in occupied:
-                    p = slots.pop(0)
-            else:
-                p = slots.pop(0)
-            shape[p] = (c, False)
-            occupied.add(p)
-        if theme == "minas" and area["key"] == "bau":
-            tip = (4, 0)
-            shape[tip] = ("r", False)
-        for p, (c, bridge) in shape.items():
-            k = add(center, p)
-            if k in cells:
-                raise ValueError(f"{theme}: overlap at {k}")
-            cells[k] = dict(c=c, low=level, up="", area=index, bridge=bridge)
-        area["entry"] = grid_point(center)
+            q = p if c in "PXR" and cells[p]["c"] == "." else spots.pop(0)
+            cells[q]["c"] = c
+        if theme == "pantano":
+            for q in spots:
+                dx, dz = q[0]-p[0], q[1]-p[1]
+                if hypot(dx,dz) < 2.5 + noise(*q)*.22 and not cells[q]["bridge"]:
+                    cells[q]["c"] = "."
+        if theme == "minas" and zone["key"] == "fosso":
+            for token, q in zip("Tt", ((1,0),(8,0))):
+                if cells[q]["c"] not in MARKERS:
+                    cells[q]["c"] = token
+                    cells[q]["area"] = i
+                else:
+                    raise ValueError(f"{theme}: rail terminal occupied at {q}")
+    links = []
+    representatives = {}
+    locked = {q["opens"] for q in book["quests"]}
+    locked |= {i for i,z in enumerate(book["areas"]) if z["type"] == "tesouro"}
+    locks = []
+    for i, z in enumerate(book["areas"]):
+        inherited = locks[z["parent"]] if z["parent"] >= 0 else set()
+        locks.append(inherited | ({i} if i in locked else set()))
 
-    joins = []
-    for index, area in enumerate(book["areas"]):
-        parent = area["parent"]
-        if parent < 0:
-            continue
-        rise = levels[index] - levels[parent]
-        path, straight = find_passage(cells, parent, index, centers, theme, rise)
-        stairs = set(sorted(straight, key=lambda i: abs(i - (len(path) - 1) / 2))[:abs(rise)])
-        level = levels[parent]
-        for i, p in enumerate(path[1:-1], 1):
-            step = i in stairs
-            up = ""
-            if step:
-                other = path[i+1] if rise > 0 else path[i-1]
-                up = UP[(other[0]-p[0], other[1]-p[1])]
-                if rise < 0:
-                    level -= 1
-            bridge = theme in ("pantano", "vulcao") and not step
-            cells[p] = dict(c=".", low=level, up=up, area=-1, bridge=bridge)
-            if step and rise > 0:
-                level += 1
-        book["areas"][index]["entry"] = grid_point(path[-1])
-        for i, (p, n) in enumerate(zip(path, path[1:])):
-            joins.append(dict(a=grid_point(p), b=grid_point(n), gate=index if i == 0 else -1))
-
-    book["cells"] = [{**grid_point(p), **tile} for p, tile in sorted(cells.items())]
-    book["joins"] = joins
-    validate(book)
-
-
-def validate(book):
-    cells = {point_data(t): t for t in book["cells"]}
-    links = {frozenset((point_data(j["a"]), point_data(j["b"]))) for j in book["joins"]}
-    start = next(p for p, t in cells.items() if t["c"] == "P")
-    visited = {start}
-    queue = deque([start])
-    while queue:
-        p = queue.popleft()
-        for d in DIRECTIONS:
-            n = add(p, d)
-            if n not in cells or n in visited:
+    for p, tile in cells.items():
+        for d in DIRECTIONS[:2]:
+            q = add(p,d)
+            if q not in cells or not traversable(tile,cells[q],d):
                 continue
-            a, b = cells[p], cells[n]
-            if frozenset((p, n)) in links or a["area"] == b["area"] >= 0 and a["low"] == b["low"]:
-                queue.append(n)
-                visited.add(n)
-    if visited != cells.keys():
-        raise ValueError(f"{book['theme']}: unreachable tiles {cells.keys() - visited}")
-    for i, area in enumerate(book["areas"]):
-        if cells[point_data(area["entry"])]["area"] != i:
-            raise ValueError(f"{book['theme']}: invalid entrance {i}")
+            a,b = tile["area"],cells[q]["area"]
+            if a == b or "o" in (tile["c"],cells[q]["c"]):
+                continue
+            required = locks[a] ^ locks[b]
+            link = dict(a=point(p), b=point(q), gate=-1)
+            if required:
+                link["locks"] = sorted(required)
+            links.append(link)
+            for gate in required:
+                if gate not in (a,b):
+                    continue
+                distance = hypot(p[0]-sites[gate][0],p[1]-sites[gate][1])
+                if gate not in representatives or distance < representatives[gate][0]:
+                    representatives[gate] = distance, link
+    represented = set()
+    for gate, (_,link) in representatives.items():
+        if link["gate"] == -1:
+            link["gate"] = gate
+            represented.add(gate)
+    if represented != locked:
+        raise ValueError(f"{theme}: no visual gate {locked - represented}")
+
+    spawn = next(p for p,t in cells.items() if t["c"] == "P")
+    passable = {p for p,t in cells.items() if t["c"] != "o"}
+    if accessible(cells, spawn, set(), locks) != passable:
+        raise ValueError(f"{theme}: disconnected geography")
+    remaining = set(locked)
+    for quest in book["quests"]:
+        reached = accessible(cells, spawn, remaining, locks)
+        if sites[quest["opens"]] in reached or any(sites[quest[key]] not in reached for key in ("source","pedestal")):
+            # Several relics can open the same gate. They must all be reachable until the last delivery.
+            if quest["opens"] in remaining:
+                raise ValueError(f"{theme}: quest route broken {quest}, reached {[i for i,p in enumerate(sites) if p in reached]}")
+        if quest == [q for q in book["quests"] if q["opens"] == quest["opens"]][-1]:
+            remaining.discard(quest["opens"])
+    book["cells"] = [{**point(p), **t} for p,t in sorted(cells.items())]
+    book["joins"] = links
+    book["macro"] = True
 
 
 if __name__ == "__main__":

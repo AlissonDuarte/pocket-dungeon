@@ -99,6 +99,7 @@ namespace PocketDungeon
                 bool visible=!GateOpen(pair.Key);
                 if(pair.Value.activeSelf!=visible)pair.Value.SetActive(visible);
             }
+            UpdateMacroWards();
             Vector3 objective=Objective();
             var vector=Flat(objective-hero.position);
             goalArrow.gameObject.SetActive(vector.sqrMagnitude>2);
@@ -120,6 +121,17 @@ namespace PocketDungeon
             if(available.Length==0)return hero.position;
             var options=available.Where(t=>Distance(board.Center(t),hero.position)>3.5f).ToArray();
             if(options.Length==0)options=available;
+            if (HasMacroTerrain)
+            {
+                // A territory can span a whole basin. Keep its wave close to the
+                // player so a continuation never waits on a distant enemy.
+                options = options.OrderBy(tile =>
+                    {
+                        Vector3 position = board.Center(tile);
+                        return Distance(position,hero.position) + Mathf.Abs(position.y-hero.position.y)*5;
+                    })
+                    .Take(10).ToArray();
+            }
             return board.Center(options[UnityEngine.Random.Range(0,options.Length)]);
         }
         void Complete(int area)

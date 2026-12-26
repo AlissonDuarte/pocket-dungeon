@@ -31,11 +31,13 @@ namespace PocketDungeon
         {
             OpenBook(index);
             if(hero==null||board==null||!board.Tiles.ContainsKey(Board.Key(hero.position)))return book.theme+": spawn inválido";
+            Vector2Int spawn = Board.Key(hero.position);
             for(int q=0;q<book.quests.Length;q++)
             {
                 var definition=book.quests[q];
                 if(GateOpen(definition.opens))return book.theme+": portão sem requisitos";
             }
+
             for(int q=0;q<book.quests.Length;q++)
             {
                 var definition=book.quests[q];
@@ -43,6 +45,13 @@ namespace PocketDungeon
                 var relic=items.Find(x=>x.kind=="relíquia"&&x.id==q);
                 var altar=items.Find(x=>x.kind=="pedestal"&&x.id==q);
                 if(relic==null||altar==null)return book.theme+": relíquia ou pedestal ausente";
+                if (HasMacroTerrain)
+                {
+                    var reached = MacroWalkable(spawn, GateOpen);
+                    if (!reached.Contains(Board.Key(relic.position)) || !reached.Contains(Board.Key(altar.position)) ||
+                        GateOpen(definition.opens) || reached.Contains(book.areas[definition.opens].anchor.Key))
+                        return book.theme + ": rota da relíquia " + q + " inacessível ou selo contornável";
+                }
                 hero.position=relic.position;
                 var selected=NextInteractable();
                 if(selected!=relic)
@@ -56,6 +65,8 @@ namespace PocketDungeon
             }
             if(book.quests.Any(q=>!GateOpen(q.opens)))return book.theme+": portão ficou fechado";
             int bossZone=Array.FindIndex(book.areas,z=>z.type=="chefe");
+            if (HasMacroTerrain && !MacroWalkable(spawn, GateOpen).Contains(book.areas[bossZone].anchor.Key))
+                return book.theme + ": chefe inalcançável depois dos selos";
             hero.position=ZoneCenter(bossZone);currentArea=bossZone;
             UpdateProgress(.05f);
             var boss=foes.Find(f=>f.boss);
@@ -70,6 +81,8 @@ namespace PocketDungeon
             if(!cleared.Contains(bossZone))return book.theme+": vitória do chefe não registrada";
             var portal=items.Find(item=>item.kind=="portal");
             if(portal==null)return book.theme+": portal ausente";
+            if (HasMacroTerrain && !MacroWalkable(spawn, GateOpen).Contains(Board.Key(portal.position)))
+                return book.theme + ": portal inalcançável depois do chefe";
             hero.position=portal.position;UseNearest();
             if(!won)return book.theme+": portal não selou o livro";
             Debug.Log("POCKET SMOKE BOOK "+book.theme);

@@ -155,6 +155,12 @@ namespace PocketDungeon
             {
                 var center=board.Center(t);
                 bool incline=!string.IsNullOrEmpty(t.up);
+                if (HasMacroTerrain)
+                {
+                    AddMacroTile(t, center, staticRoot, continuousTiles, rng);
+                    BuildFeature(t, center);
+                    continue;
+                }
                 Color floor=Ink(t.c switch {"x"=>"4A633B","m"=>"584433","i"=>"6C9CB4","q"=>"B98A4D","a"=>"B04224","b"=>"893322",_=>theme.cliff});
                 bool edgeTile = Board.Directions.Any(d => !board.Connected(t.Key, t.Key + d));
 
@@ -395,7 +401,8 @@ namespace PocketDungeon
             foreach(var jump in book.jumps)
                 AddItem("salto",ZoneCenter(jump.source)+new Vector3(1.45f,0,-1.45f),jump.source,jump.destination,null,Ink("9E7FE3"));
 
-            AddLandforms(rng,staticRoot);
+            if (HasMacroTerrain) BuildMacroTerrain(rng, staticRoot);
+            else AddLandforms(rng,staticRoot);
             BuildContinuousFloor(continuousTiles, staticRoot);
             if (swampMudTiles.Count > 0) BuildSwampMud(swampMudTiles, staticRoot);
             AddGeographyGuide();
@@ -631,6 +638,9 @@ namespace PocketDungeon
                     .OrderByDescending(t => Board.Directions.Count(d => !board.Connected(t.Key, t.Key + d))) // prioriza cantos!
                     .ThenBy(_ => rng.Next())
                     .ToArray();
+                if (edgeCells.Length == 0 && HasMacroTerrain)
+                    edgeCells = roomCells.Where(t => Distance(board.Center(t), center) > 4f)
+                        .OrderBy(t => Distance(board.Center(t), center)).Take(6).ToArray();
                 if (edgeCells.Length == 0) continue;
 
                 // Poças rasas + toras/raízes no Pântano (Livro 2)
@@ -673,7 +683,7 @@ namespace PocketDungeon
                     for (int g = 0; g < groups; g++)
                     {
                         Vector3 gPos = board.Center(edgeCells[(g * Mathf.Max(1, edgeCells.Length / groups)) % edgeCells.Length]);
-                        var border = Board.Directions.First(d => !board.Connected(edgeCells[(g * Mathf.Max(1, edgeCells.Length / groups)) % edgeCells.Length].Key,
+                        var border = Board.Directions.FirstOrDefault(d => !board.Connected(edgeCells[(g * Mathf.Max(1, edgeCells.Length / groups)) % edgeCells.Length].Key,
                             edgeCells[(g * Mathf.Max(1, edgeCells.Length / groups)) % edgeCells.Length].Key + d));
                         SpawnEmissiveMushroomCluster(gPos + new Vector3(border.x, 0f, border.y) * 1.15f, rng, scenery);
                     }
@@ -691,7 +701,7 @@ namespace PocketDungeon
                         continue;
 
                     var blockedDirs = Board.Directions.Where(d => !board.Connected(cell.Key, cell.Key + d)).ToArray();
-                    Vector2Int wallDir = blockedDirs[0];
+                    Vector2Int wallDir = blockedDirs.Length > 0 ? blockedDirs[0] : Vector2Int.zero;
                     Vector3 anchorBase = cellCenter + new Vector3(wallDir.x, 0f, wallDir.y) * 1.38f;
                     if (blockedDirs.Length >= 2)
                         anchorBase += new Vector3(blockedDirs[1].x, 0f, blockedDirs[1].y) * 0.95f;
@@ -812,6 +822,7 @@ namespace PocketDungeon
 
         Vector3 ZoneCenter(int i)
         {
+            if (HasMacroTerrain) return board.Center(book.areas[i].anchor);
             var cells=book.cells.Where(t=>t.area==i&&t.c!="o").ToArray();
             var preferred=cells.FirstOrDefault(t=>t.c=="X");
             if(preferred!=null)return board.Center(preferred);

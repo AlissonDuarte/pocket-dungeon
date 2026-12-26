@@ -1,6 +1,6 @@
 # Pocket Dungeon Unity
 
-RPG de ação em tela deitada. Abra **Build/Pocket Dungeon.exe**. A Cripta usa o mapa exportado do Godot. Os outros sete livros usam as geografias autorais de `Tools/compose_geography.py`, com as mesmas quests e encontros do atlas.
+RPG de ação em tela deitada. Abra **Build/Pocket Dungeon.exe**. A Cripta usa o mapa exportado do Godot. Os outros sete livros usam as geografias autorais de `Tools/compose_geography.py`, com as mesmas quests e encontros do atlas. A progress?o usa regi?es de encontro sobre a geografia cont?nua. Os selos s?o validados em toda a fronteira protegida, inclusive pelas rotas secund?rias.
 
 | Ação | Teclado | Controle |
 |---|---|---|

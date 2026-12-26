@@ -80,6 +80,7 @@ namespace PocketDungeon
             if (continuousFloorMesh) Destroy(continuousFloorMesh);
             if (continuousFloorMaterial) Destroy(continuousFloorMaterial);
             ClearSwampReflection();
+            ClearMacroTerrain();
             constructionColliders.Clear();
             loot.Clear();
             world=new GameObject("Cenário").transform;
@@ -230,9 +231,18 @@ namespace PocketDungeon
             var current=Board.Key(position);
             var next=Board.Key(candidate);
             if(!allowPit && (!board.Tiles.TryGetValue(next,out var tile) || tile.c=="o" ||
-                (current!=next && !board.Connected(current,next,GateOpen))))return position;
+                (current!=next && !CanCross(current,next))))return position;
             candidate.y=board.Height(candidate.x,candidate.z);
             return ConstructionBlocks(position,candidate) ? position : candidate;
+        }
+
+        bool CanCross(Vector2Int from, Vector2Int to)
+        {
+            if (!board.Connected(from, to, GateOpen)) return false;
+            // Regions have broad boundaries in the open books. Only the active
+            // encounter is fenced during combat, so other routes remain usable.
+            return !HasMacroTerrain || fighting < 0 || board.Tiles[from].area != fighting ||
+                board.Tiles[to].area == fighting;
         }
 
         bool GateOpen(int index)

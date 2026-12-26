@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace PocketDungeon
@@ -14,7 +15,7 @@ namespace PocketDungeon
             for (int i = 0; i < atlas.books.Length; i++)
             {
                 FrameBook(i);
-                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_jogo_v8", versionedPair: false);
+                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_jogo_v9", versionedPair: false);
                 var position = view.transform.position;
                 var rotation = view.transform.rotation;
                 var fog = RenderSettings.fog;
@@ -28,7 +29,7 @@ namespace PocketDungeon
                 var focus = (min + max) * .5f;
                 view.orthographicSize = Mathf.Max((max.x - min.x) * .29f, (max.z - min.z) * .5f) + 14f;
                 view.transform.SetPositionAndRotation(focus + new Vector3(0, 420, -25), Quaternion.Euler(86.6f, 0, 0));
-                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_mapa_v8", versionedPair: false);
+                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_mapa_v9", versionedPair: false);
                 view.orthographic = false;
                 view.farClipPlane = far;
                 view.transform.SetPositionAndRotation(position, rotation);
@@ -51,11 +52,17 @@ namespace PocketDungeon
         void FrameBook(int i)
         {
             OpenBook(i);
-            string key = i switch { 1 => "hub", 2 => "fosso", 5 => "hub", 7 => "hub", _ => "sala1" };
+            string key = i switch { 1 => "hub", 2 => "fosso", 4 => "enigma", 5 => "hub", 6 => "mini", 7 => "hub", _ => "sala1" };
             int zone=System.Array.FindIndex(book.areas,x=>x.key==key);
             currentArea=Mathf.Max(0,zone);
             visited.Add(currentArea);
             Vector3 center = ZoneCenter(currentArea);
+            if (i == 7 && HasMacroTerrain)
+            {
+                var stair = book.cells.First(t => t.up == "w" && t.z == 0);
+                center = board.Center(stair);
+                currentArea = stair.area;
+            }
             hero.position = center;
             if (ambientParticles) ambientParticles.MoveTo(center, 2.8f);
             CameraFollow(true);

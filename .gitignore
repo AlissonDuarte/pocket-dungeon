@@ -7,3 +7,4 @@
 *.csproj
 *.sln
 /Tools/*.log
+__pycache__/

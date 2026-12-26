@@ -271,12 +271,16 @@ namespace PocketDungeon.Editor
                     foreach(var direction in Board.Directions)
                     {
                         var next=at+direction;
-                        if(board.Connected(at,next)&&reached.Add(next))queue.Enqueue(next);
+                        if(board.Connected(at,next) && (!book.macro || board.Tiles[next].c != "o") &&
+                           reached.Add(next))queue.Enqueue(next);
                     }
                 }
                 foreach(var area in System.Linq.Enumerable.Skip(book.areas,1))
                     if(!reached.Contains(area.entry.Key))throw new Exception(book.theme+": "+area.name+" desconectada");
-                Debug.Log($"POCKET ATLAS OK {book.theme}: {reached.Count}/{board.Tiles.Count}");
+                int passable = book.macro ? System.Linq.Enumerable.Count(book.cells, tile => tile.c != "o") : board.Tiles.Count;
+                if (book.macro && reached.Count != passable)
+                    throw new Exception(book.theme + ": ?rea transit?vel desconectada");
+                Debug.Log($"POCKET ATLAS OK {book.theme}: {reached.Count}/{passable}");
             }
         }
     }

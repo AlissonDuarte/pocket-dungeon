@@ -9,13 +9,13 @@ namespace PocketDungeon
     [Serializable] public class GearNames { public string[] arma, armadura, amuleto; }
     [Serializable] public class Point { public int x, z; public Vector2Int Key => new(x, z); }
     [Serializable] public class Tile : Point { public string c, up; public int low, area; public bool bridge; }
-    [Serializable] public class Link { public Point a, b; public int gate; }
+    [Serializable] public class Link { public Point a, b; public int gate; public int[] locks; }
     [Serializable] public class Wave { public string[] kinds; }
     [Serializable] public class Zone
     {
         public string key, name, type, pillar;
         public Wave[] waves;
-        public Point entry;
+        public Point entry, anchor;
         public int parent, plates;
         public bool optional, spikes, rocks, race, dark, darts, cold;
         public float hold;
@@ -26,6 +26,7 @@ namespace PocketDungeon
     {
         public string theme, boss, title;
         public float hp, dmg;
+        public bool macro;
         public Tile[] cells;
         public Link[] joins;
         public Zone[] areas;
@@ -83,7 +84,17 @@ namespace PocketDungeon
         public bool Connected(Vector2Int a, Vector2Int b, Func<int,bool> allowed = null)
         {
             if (!Tiles.TryGetValue(a,out var x) || !Tiles.TryGetValue(b,out var y)) return false;
-            if (links.TryGetValue((a,b),out var link)) return link.gate < 0 || allowed == null || allowed(link.gate);
+            if (links.TryGetValue((a,b),out var link))
+            {
+                if (allowed == null) return true;
+                if (link.locks != null && link.locks.Length > 0)
+                {
+                    foreach (int gate in link.locks)
+                        if (!allowed(gate)) return false;
+                    return true;
+                }
+                return link.gate < 0 || allowed(link.gate);
+            }
             if (x.area != y.area || x.area < 0) return false;
             var d = b-a;
             float edgeX = x.low + Edge(Rise(x),d), edgeY = y.low + Edge(Rise(y),-d);

@@ -69,8 +69,9 @@ Shader "PocketDungeon/ContinuousFloor"
             {
                 float2 ground = input.world.xz;
                 float noise = GroundNoise(ground * .31) * .72 + GroundNoise(ground * 1.25) * .28;
-                float patch = _BlendMode == 2 ? smoothstep(.30, .72, input.ground.x + (noise - .5) * .58)
-                          : _BlendMode == 1 ? smoothstep(.48, .78, noise) * .73 : 0;
+                float patch = _BlendMode >= 2 && _BlendMode <= 4 ? smoothstep(.30, .72, input.ground.x + (noise - .5) * .58)
+                          : _BlendMode == 1 ? smoothstep(.48, .78, noise) * .42 : 0;
+                if (_BlendMode == 4) patch = max(patch, input.ground.y * .84);
                 float2 uv = ground * .14;
                 float2 primary = TRANSFORM_TEX(uv, _BaseMap);
                 float2 secondary = TRANSFORM_TEX(uv, _SecondaryMap);
@@ -78,10 +79,13 @@ Shader "PocketDungeon/ContinuousFloor"
                 half3 colB = SAMPLE_TEXTURE2D(_SecondaryMap, sampler_SecondaryMap, secondary).rgb;
                 half3 nA = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, primary));
                 half3 nB = UnpackNormal(SAMPLE_TEXTURE2D(_SecondaryNormal, sampler_SecondaryNormal, secondary));
-                half3 n = lerp(nA, nB, patch);
+                if (_BlendMode == 3) colB = colA * half3(.51,.72,.64);
+                half3 n = lerp(nA, _BlendMode == 3 ? nA * half3(.22,.22,1) : nB, patch);
                 SurfaceData surface = (SurfaceData)0;
                 surface.albedo = lerp(colA, colB, patch) * lerp(.78, 1.10, noise);
-                surface.smoothness = _BlendMode == 2 ? lerp(.27, .65, patch) : .27;
+                if (_BlendMode == 1) surface.albedo *= 1.28;
+                if (_BlendMode == 5) surface.albedo *= lerp(.8, 1.65, saturate(input.world.y / 8));
+                surface.smoothness = _BlendMode == 3 ? lerp(.29, .87, patch) : _BlendMode == 2 ? lerp(.27, .65, patch) : .27;
                 surface.occlusion = 1;
                 surface.alpha = 1;
                 InputData lighting = (InputData)0;

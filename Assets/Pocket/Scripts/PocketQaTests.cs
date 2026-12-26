@@ -493,7 +493,7 @@ namespace PocketDungeon
                 double rawMinFps = 1000.0 / sorted[0];
 
                 sb.AppendLine($"L{i + 1:00} | {book.theme,-9} | {avgFps,7:0.0} | {low1PctFps,16:0.0} | {rawMinFps,11:0.0} | {frames}");
-                Check(avgFps >= 30.0, $"Livro {i + 1} ({book.title}): média {avgFps:0.0} FPS, mín (1% low) {low1PctFps:0.0} FPS, mín bruto {rawMinFps:0.0} FPS ({frames} quadros em 20s)");
+                Check(avgFps >= 30.0 && (i != 2 || low1PctFps >= 45.0), $"Livro {i + 1} ({book.title}): média {avgFps:0.0} FPS, mín (1% low) {low1PctFps:0.0} FPS, mín bruto {rawMinFps:0.0} FPS ({frames} quadros em 20s)");
             }
 
             if (offscreenBatch)
@@ -511,11 +511,20 @@ namespace PocketDungeon
             foreach (var pair in constructionColliders)
                 roomCounts[board.Tiles[pair.Key].area]++;
             int least = roomCounts.Min(), most = roomCounts.Max();
-            check(constructionColliders.Count > 0 && least >= 1 &&
+            check(constructionColliders.Count > 0 && (HasMacroTerrain || least >= 1) &&
                 constructionColliders.All(pair => board.Tiles[pair.Key].c == "." &&
                     ConstructionBlocks(pair.Value.center + new Vector3(-2f, -.8f, 0),
                         pair.Value.center + new Vector3(2f, -.8f, 0))),
                 $"{book.theme}: {constructionColliders.Count} bloqueios reais, {least} a {most} estruturas por sala");
+
+            if (HasMacroTerrain)
+            {
+                var reachable = MacroWalkable(Board.Key(hero.position), null);
+                bool allDoorways = book.areas.All(zone => reachable.Contains(zone.anchor.Key)) &&
+                    items.All(item => reachable.Contains(Board.Key(item.position)));
+                check(allDoorways, $"{book.theme}: rotas reais entre spawn, encontros e interações ({reachable.Count} células)");
+                return;
+            }
 
             bool connected = true;
             foreach (var room in playable.GroupBy(cell => cell.area))
@@ -528,6 +537,28 @@ namespace PocketDungeon
                     bounds.Contains(point + Vector3.up * .28f)));
             }
             check(connected, $"{book.theme}: as constru??es preservam as rotas entre as portas");
+        }
+
+        HashSet<Vector2Int> MacroWalkable(Vector2Int start, Func<int, bool> allowed)
+        {
+            var reachable = new HashSet<Vector2Int> { start };
+            var frontier = new Queue<Vector2Int>();
+            frontier.Enqueue(start);
+            while (frontier.Count > 0)
+            {
+                Vector2Int key = frontier.Dequeue();
+                Vector3 center = board.Center(board.Tiles[key]);
+                foreach (var delta in Board.Directions)
+                {
+                    Vector2Int next = key + delta;
+                    if (reachable.Contains(next) || !board.Tiles.TryGetValue(next, out var tile) ||
+                        tile.c == "o" || !board.Connected(key, next, allowed) ||
+                        ConstructionBlocks(center, board.Center(tile))) continue;
+                    reachable.Add(next);
+                    frontier.Enqueue(next);
+                }
+            }
+            return reachable;
         }
 
         void RenderBenchmarkStep(float dt, Vector3 roomCenter, float elapsed, bool offscreenBatch, RenderTexture rt, Texture2D syncTex)
