@@ -98,7 +98,7 @@ namespace PocketDungeon
             ClearSwampReflection();
             ClearMacroTerrain();
             constructionColliders.Clear();
-            loot.Clear(); ResetPresentation();
+            loot.Clear(); ResetSustain(true); ResetPresentation();
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
             carried.Clear(); delivered.Clear(); blessings.Clear(); goalArrow=null;
@@ -256,6 +256,8 @@ namespace PocketDungeon
             UpdateFoes(dt);AnimateFoes(dt);TurnResidents(dt);
             UpdateHazards(dt);
             UpdateLoot(dt);
+            UpdateSwampWater(dt);
+            UpdateSustain(dt);
             UpdateMissions(dt);
             CameraFollow(false);
             DrawPlayStatus();

@@ -23,8 +23,8 @@ namespace PocketDungeon
             Directory.CreateDirectory(tmpDir);
 
             string norm = (scenarioArg ?? "all").Trim().ToLowerInvariant();
-            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "missions", "perf" };
-            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save" };
+            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "missions", "perf" };
+            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water" };
             string[] toRun = norm == "all" ? allScenarios
                 : norm == "fast" ? fastScenarios
                 : new[] { norm };
@@ -76,8 +76,10 @@ namespace PocketDungeon
                             case "wardrobe_equip": TestWardrobeEquip(Check); break;
                             case "crystals_split_save": TestCrystalsSplitSave(Check); break;
                             case "missions": TestMissions(Check); break;
+                            case "sustain": TestSustain(Check); break;
+                            case "swamp_water": TestSwampWater(Check); break;
                             default:
-                                Check(false, $"Cenário desconhecido: '{sc}'. Opções: build_points, respec, forge, dlc_mock, save_load, death_return, loot_pickup, wardrobe_equip, crystals_split_save, missions, perf, fast, all.");
+                                Check(false, $"Cenário desconhecido: '{sc}'. Opções: build_points, respec, forge, dlc_mock, save_load, death_return, loot_pickup, wardrobe_equip, crystals_split_save, sustain, swamp_water, missions, perf, fast, all.");
                                 break;
                         }
                     }

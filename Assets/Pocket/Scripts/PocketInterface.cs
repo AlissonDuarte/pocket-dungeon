@@ -252,6 +252,7 @@ namespace PocketDungeon
             life=Fill(lifeRoom,5,5,LifeWidth,30,Ink("E5484D"),0,1,Pill).rectTransform;
             var shine=Fill(life,9,4,LifeWidth-18,8,new Color(1,1,1,.20f),0,1,Pill).rectTransform;
             shine.anchorMin=new Vector2(0,1);shine.anchorMax=Vector2.one;shine.offsetMin=new Vector2(9,-12);shine.offsetMax=new Vector2(-9,-4);
+            BuildSustainUI(lifeRoom);
             lifeText=Label("",lifeRoom,0,0,430,39,21,Color.white,true,true);
             var chargeRoom=Fill(ui,90,67,300,17,DeepInk,0,1,Pill).rectTransform;
             chargeBar=Fill(chargeRoom,3,3,ChargeWidth,11,Ink("F2B632"),0,1,Pill).rectTransform;
@@ -295,8 +296,9 @@ namespace PocketDungeon
         {
             if(mode!=1||!lifeText)return;
             float left=Mathf.Clamp01(health/MaxNow);
-            lifeText.text=$"{Mathf.CeilToInt(Mathf.Max(0,health))} / {Mathf.CeilToInt(MaxNow)}";
+            lifeText.text=$"{Mathf.CeilToInt(Mathf.Max(0,health))} / {Mathf.CeilToInt(MaxNow)}"+(orbShield>.5f?$"  +{Mathf.CeilToInt(orbShield)}":"");
             Stretch(life,LifeWidth*left);
+            DrawSustainUI();
             Stretch(chargeBar,ChargeWidth*Mathf.Clamp01(special/100));
             coinText.text=journal.gold.ToString();gemText.text=journal.earnedCrystals.ToString();
             var boss=foes.Find(e=>e.boss&&e.hp>0);

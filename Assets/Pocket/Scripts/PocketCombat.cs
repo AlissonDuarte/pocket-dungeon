@@ -20,6 +20,9 @@ namespace PocketDungeon
             public Vector3 jumpFrom,jumpTo;
             public float jumpTime,jumpDuration,jumpArc;
             public bool boss, elite;
+            // Swamp water: called by the water, gives no loot, backs off when the hero leaves it
+            public bool summoned, fleeing;
+            public float retreat, hurtAt = -99f;
             // Presentation only
             public Transform model;
             public bool rigged;
@@ -275,6 +278,7 @@ namespace PocketDungeon
             if(lanternGuard)amount*=.7f;
             NoteMissionDamage();
             float absorbed=Mathf.Min(barrier,amount);barrier-=absorbed;
+            absorbed+=AbsorbOrbShield(amount-absorbed);
             health-=amount-absorbed;invincible=.35f;
             FlashModel(costume,new Color(2.4f,.55f,.45f),.2f);
             PopNumber(hero.position+Vector3.up*2.5f,amount-absorbed,Ink("FF6B5E"),.17f);
@@ -305,6 +309,7 @@ namespace PocketDungeon
         void Damage(Opponent foe,float amount,bool tick=false,bool crit=false)
         {
             if(foe.hp<=0)return;
+            foe.hurtAt=time;
             amount*=MissionDamage(foe);
             foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+journal.attributes[4]*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
             if(!tick&&foe.model)
@@ -317,8 +322,13 @@ namespace PocketDungeon
             if(foe.hp>0)return;
             Fell(foe);
             Vector3 p=foe.body.position;
-            DropEnemyLoot(foe, p);
-            journal.GainExperience(foe.boss?180:Mathf.Max(5,foe.data.gold*3));
+            if(!foe.summoned)
+            {
+                // Creatures called by the swamp water give nothing, so the water can't be farmed.
+                DropEnemyLoot(foe, p);
+                journal.GainExperience(foe.boss?180:Mathf.Max(5,foe.data.gold*3));
+                SustainDrop(foe, p);
+            }
             if(blessings.Contains("sede"))health=Mathf.Min(MaxNow,health+(doubledBlessing=="sede"?6:3));
             MissionKill(foe,p);
             if(journal.SetBook==0)health=Mathf.Min(MaxNow,health+1.5f);
@@ -352,6 +362,7 @@ namespace PocketDungeon
                 var p=e.body.position;
                 Vector3 delta=Flat(hero.position-p);
                 float range=delta.magnitude;
+                if(e.windup<=0&&FleeFromHero(e,dt))continue;
                 if(e.windup>0)
                 {
                     e.windup-=dt;

@@ -78,7 +78,7 @@ namespace PocketDungeon
                 else if(zone.waves?.Length>0){fighting=currentArea;wave=0;NextWave();}
                 else if(zone.type!="bau")Complete(currentArea);
             }
-            if(fighting>=0&&!foes.Any(x=>x.hp>0))
+            if(fighting>=0&&!foes.Any(x=>x.hp>0&&!x.summoned))
             {
                 var active=book.areas[fighting];
                 if(active.type=="chefe"||wave>=active.waves.Length)
