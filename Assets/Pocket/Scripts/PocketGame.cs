@@ -216,6 +216,7 @@ namespace PocketDungeon
             AttachMissionCosmetics(hero, false);
             var trinkets=hero.Find("Enfeites");
             if(trinkets)trinkets.localScale=Vector3.one*1.32f;
+            HeroLantern(hero);
             goalArrow=Primitive(PrimitiveType.Cylinder,"Objetivo",hero.position,Vector3.one*.18f,Ink("EFBD52"),world).transform;
             var arrow=new GameObject("Seta dourada",typeof(TextMesh)).GetComponent<TextMesh>();
             arrow.transform.SetParent(goalArrow,false); arrow.transform.localRotation=Quaternion.Euler(90,0,0);

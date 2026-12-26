@@ -27,7 +27,14 @@ namespace PocketDungeon
             continuousFloorMaterial.SetTextureScale("_BaseMap", primarySurface.GetTextureScale("_BaseMap"));
             continuousFloorMaterial.SetTextureScale("_SecondaryMap", secondarySurface.GetTextureScale("_BaseMap"));
             continuousFloorMaterial.SetFloat("_BlendMode", selectedBook switch { 1 => 3, 4 => 2, 3 => 4, 5 => 1, 7 => 5, _ => 0 });
+            // Pieces of 24 m so every torch reaches the floor under it (Forward: 8 lights per renderer).
+            foreach (var group in System.Linq.Enumerable.GroupBy(tiles, t =>
+                         new Vector2Int(Mathf.FloorToInt(t.x * Board.Cell / LightChunk), Mathf.FloorToInt(t.z * Board.Cell / LightChunk))))
+                BuildFloorPiece(System.Linq.Enumerable.ToList(group), parent);
+        }
 
+        void BuildFloorPiece(List<Tile> tiles, Transform parent)
+        {
             int steps = selectedBook is 1 or 3 or 4 ? 4 : 1;
             int count = (steps + 1) * (steps + 1);
             var vertices = new Vector3[tiles.Count * count];
@@ -59,15 +66,16 @@ namespace PocketDungeon
                     }
             }
 
-            continuousFloorMesh = new Mesh {
+            var piece = new Mesh {
                 name = "Piso contínuo",
                 indexFormat = vertices.Length > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16,
                 vertices = vertices, uv = blend, triangles = triangles
             };
-            continuousFloorMesh.RecalculateNormals();
+            piece.RecalculateNormals();
+            macroMeshes.Add(piece);
             var floor = new GameObject("Piso contínuo", typeof(MeshFilter), typeof(MeshRenderer));
             floor.transform.SetParent(parent, false);
-            floor.GetComponent<MeshFilter>().sharedMesh = continuousFloorMesh;
+            floor.GetComponent<MeshFilter>().sharedMesh = piece;
             floor.GetComponent<MeshRenderer>().sharedMaterial = continuousFloorMaterial;
         }
 

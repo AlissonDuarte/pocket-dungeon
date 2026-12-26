@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -70,25 +70,26 @@ namespace PocketDungeon
             WarmGrade(sun,volume);
         }
 
-        // Godot's look: Filmic-like curve, glow 0.5 over 1.1, warm amber light and a dark sky.
-        // Each book keeps its own colour; the cold ones (Ice, Forest) only lose the digital blue cast.
+        // Dark amber look asked by the owner: a low orange sun and a dim fill, so the torches lead.
+        // Ice and Forest stay cold outside; their torches bring the warmth. Unlit warnings keep full strength
+        // because the darkening comes from the lights, not from the exposure.
         void WarmGrade(Light sun,Volume volume)
         {
             var (sunHex,sunPower,fillHex,fillPower,filterHex,exposure,skyHex)=selectedBook switch
             {
-                0=>("FFDDB0",1f,"7A6E86",.9f,"FFF2E4",-.1f,"0C0910"),
-                1=>("F2E2AA",.85f,"57604A",1f,"FFF0D6",-.15f,"10201C"),
-                2=>("FFC07A",.9f,"5E4A3E",1f,"FFE2BE",-.2f,"120C0A"),
-                3=>("FFD69C",1.05f,"A08466",.95f,"FFEACE",-.1f,"6E4A2C"),
-                4=>("FFEAD2",.85f,"7C8AA6",.95f,"FFF4E8",-.1f,"22364C"),
-                5=>("BCC4EC",.5f,"4C5070",1f,"F6EEE6",-.15f,"0A0C1A"),
-                6=>("FFB474",.9f,"6E4440",1f,"FFDCC2",-.15f,"1E0C0E"),
-                _=>("FFDCCB",.9f,"6C5A88",1f,"FFEADC",-.15f,"181030"),
+                0=>("FFAA66",.3f,"54403E",.6f,"FFE0BE",-.1f,"07050A"),
+                1=>("EDB06A",.38f,"463E2C",.78f,"FFE0B8",.05f,"0C0C08"),
+                2=>("FFA862",.38f,"4C3629",.85f,"FFDAB2",.05f,"0A0705"),
+                3=>("FF9A52",.28f,"4A3022",.46f,"FFC890",-.72f,"1A0E0A"),
+                4=>("A9B8E2",.3f,"34405A",.62f,"FFEEDC",-.3f,"0A1422"),
+                5=>("E0A070",.3f,"3C3428",.82f,"FFE2C2",.05f,"0A0806"),
+                6=>("FF9C54",.45f,"50302C",.82f,"FFD2B2",.05f,"120606"),
+                _=>("FFC48C",.42f,"4A3C4C",.82f,"FFE0C0",.05f,"0E0810"),
             };
             sun.color=Ink(sunHex);sun.intensity=sunPower;
             RenderSettings.ambientMode=AmbientMode.Flat;
             RenderSettings.ambientLight=Ink(fillHex)*fillPower;
-            if(RenderSettings.fog)RenderSettings.fogColor=Color.Lerp(RenderSettings.fogColor,Ink(skyHex),.6f);
+            if(RenderSettings.fog)RenderSettings.fogColor=Color.Lerp(RenderSettings.fogColor,Ink(skyHex),.85f);
             PocketDungeon.Art.BookArtApplier.ApplySkybox(Ink(skyHex)*1.25f,Ink(skyHex),Ink(skyHex)*.6f,view);
             var profile=volume.profile;
             if(!profile.TryGet<Tonemapping>(out var tone))tone=profile.Add<Tonemapping>(true);
@@ -454,7 +455,7 @@ namespace PocketDungeon
             foreach(var jump in book.jumps)
                 AddItem("salto",ZoneCenter(jump.source)+new Vector3(1.45f,0,-1.45f),jump.source,jump.destination,null,Ink("9E7FE3"));
 
-            if (HasMacroTerrain) { BuildMacroTerrain(rng, staticRoot); MacroTorchPosts(staticRoot); }
+            if (HasMacroTerrain) { BuildMacroTerrain(rng, staticRoot); MacroTorchPosts(staticRoot); MacroBorders(staticRoot); }
             else AddLandforms(rng,staticRoot);
             BuildContinuousFloor(continuousTiles, staticRoot);
             if (swampMudTiles.Count > 0) BuildSwampMud(swampMudTiles, staticRoot);

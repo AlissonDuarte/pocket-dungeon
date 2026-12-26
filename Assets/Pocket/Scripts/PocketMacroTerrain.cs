@@ -96,14 +96,8 @@ namespace PocketDungeon
             }
             if (Board.Rise(tile) != Vector2Int.zero)
             {
-                if (selectedBook != 7) return;
-                Vector2Int rise = Board.Rise(tile);
-                for (int step = 0; step < 4; step++)
-                {
-                    float offset = (step - 1.5f) * .25f;
-                    Box("Escadaria do anel", center + new Vector3(rise.x * offset * 4, offset * 2 - .14f, rise.y * offset * 4),
-                        rise.x == 0 ? new Vector3(4.02f,.54f,1.02f) : new Vector3(1.02f,.54f,4.02f), Ink("535875"),root);
-                }
+                // v13: the Godot stairs of the Crypt, in the Mine galleries and the Tower spiral.
+                if (selectedBook is 2 or 7) MacroStairs(tile, center, root);
                 return;
             }
             if (selectedBook != 2 && !(selectedBook == 6 && tile.c is "a" or "b"))
@@ -322,21 +316,46 @@ namespace PocketDungeon
             PublishMacro(banks, "Cortes e paredões do terreno", selectedBook == 2 ? secondarySurface : primarySurface, root);
         }
 
+        // Large surfaces are cut into 24 m pieces: in Forward each renderer takes only its
+        // 8 nearest lights, so one book-wide mesh would ignore almost every torch.
+        const float LightChunk = 24f;
         GameObject PublishMacro(MacroMesh batch, string name, Material material, Transform root)
         {
             if (batch.vertices.Count == 0 || !material) return null;
-            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
-            mesh.SetVertices(batch.vertices);
-            mesh.SetUVs(0,batch.uv);
-            mesh.SetTriangles(batch.triangles,0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateTangents();
-            macroMeshes.Add(mesh);
-            var go = new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));
-            go.transform.SetParent(root,false);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterial = material;
-            return go;
+            var holder = new GameObject(name);
+            holder.transform.SetParent(root,false);
+            var pieces = new Dictionary<Vector2Int, List<int>>();
+            for (int face = 0; face < batch.vertices.Count / 4; face++)
+            {
+                Vector3 mid = (batch.vertices[face*4] + batch.vertices[face*4+2]) * .5f;
+                var key = new Vector2Int(Mathf.FloorToInt(mid.x / LightChunk), Mathf.FloorToInt(mid.z / LightChunk));
+                if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = new List<int>();
+                list.Add(face);
+            }
+            foreach (var piece in pieces)
+            {
+                var vertices = new List<Vector3>(piece.Value.Count * 4);
+                var uv = new List<Vector2>(piece.Value.Count * 4);
+                var triangles = new List<int>(piece.Value.Count * 6);
+                foreach (int face in piece.Value)
+                {
+                    int first = vertices.Count;
+                    for (int j = 0; j < 4; j++) { vertices.Add(batch.vertices[face*4+j]); uv.Add(batch.uv[face*4+j]); }
+                    for (int j = 0; j < 6; j++) triangles.Add(batch.triangles[face*6+j] - face*4 + first);
+                }
+                var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
+                mesh.SetVertices(vertices);
+                mesh.SetUVs(0,uv);
+                mesh.SetTriangles(triangles,0);
+                mesh.RecalculateNormals();
+                mesh.RecalculateTangents();
+                macroMeshes.Add(mesh);
+                var go = new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));
+                go.transform.SetParent(holder.transform,false);
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                go.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
+            return holder;
         }
 
         sealed class MacroMesh

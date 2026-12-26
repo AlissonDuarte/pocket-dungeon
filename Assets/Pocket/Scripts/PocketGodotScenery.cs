@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -146,7 +146,7 @@ namespace PocketDungeon
         {
             if (flameMaterial) return flameMaterial;
             flameMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            var hot = Color.Lerp(Ink(theme?.flame ?? "FFA24D"), new Color(1, .85f, .3f), .35f);
+            var hot = Color.Lerp(TorchColor(), new Color(1, .85f, .3f), .35f);
             flameMaterial.color = hot * 1.25f;
             flameMaterial.SetColor("_BaseColor", hot * 1.25f);
             flameMaterial.enableInstancing = true;
@@ -185,12 +185,32 @@ namespace PocketDungeon
             light.transform.SetParent(world);
             light.transform.position = p;
             light.type = LightType.Point;
-            light.color = Ink(theme?.flame ?? "FFA24D");
-            light.range = range;
-            light.intensity = intensity;
+            light.color = TorchColor();
+            light.range = range * TorchReach;
+            light.intensity = intensity * TorchBoost;
             light.shadows = LightShadows.None;
             light.renderMode = LightRenderMode.ForcePixel;
             PocketDungeon.Art.TorchFlicker.Add(light);
+        }
+
+        // v13: the owner asked for yellow-orange light in every book, so the biome flame only tints it.
+        Color TorchColor() => Color.Lerp(Ink(theme?.flame ?? "FFA24D"), Ink("FFA24D"), .85f);
+
+        // v13: the scene is dark, so torches are the light that stands out.
+        const float TorchBoost = 1.9f, TorchReach = 1.25f;
+
+        // A small warm lantern on the traveller keeps the hero, nearby enemies and warnings readable in the dark.
+        void HeroLantern(Transform body)
+        {
+            var light = new GameObject("Lanterna do viajante", typeof(Light)).GetComponent<Light>();
+            light.transform.SetParent(body, false);
+            light.transform.localPosition = new Vector3(0, 3.4f, -1.2f);
+            light.type = LightType.Point;
+            light.color = Ink("FFC58A");
+            light.range = 8.5f;
+            light.intensity = 1.1f;
+            light.shadows = LightShadows.None;
+            light.renderMode = LightRenderMode.ForcePixel;
         }
 
         // Keeps the hero a body's width away from Crypt walls, rails and barriers.

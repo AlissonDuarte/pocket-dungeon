@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -88,6 +88,14 @@ namespace PocketDungeon
                 OpenBook(b); touchMove = Vector2.zero; yield return Film(6);
                 EnterZone(0); touchMove = new Vector2(.8f, .3f); yield return Film(12);
                 Still(folder, $"livro{b + 1}_{book.theme}"); touchMove = Vector2.zero;
+                // v13: the biome's tall border (far side) and, where the book climbs, its Godot stairs.
+                var anchor = ZoneCenter(Mathf.Min(1, book.areas.Length - 1));
+                var rim = book.cells.Where(t => !t.bridge && string.IsNullOrEmpty(t.up) && t.c != "o" &&
+                        !board.Tiles.ContainsKey(t.Key + Vector2Int.up) && board.Tiles.ContainsKey(t.Key + Vector2Int.down))
+                    .OrderBy(t => Distance(board.Center(t), anchor)).FirstOrDefault();
+                if (rim != null) yield return BookShot(folder, $"livro{b + 1}_borda", board.Center(rim) + Vector3.back * Board.Cell * 1.1f);
+                var climb = book.cells.Where(t => !string.IsNullOrEmpty(t.up)).OrderBy(t => Distance(board.Center(t), anchor)).FirstOrDefault();
+                if (climb != null) yield return BookShot(folder, $"livro{b + 1}_escada", board.Center(climb) + Vector3.back * Board.Cell * .85f);
             }
             // Every creature, turned to the camera.
             OpenBook(0); EnterZone(1); yield return Film(2);
@@ -141,6 +149,17 @@ namespace PocketDungeon
             view.targetTexture = null;
             Debug.Log("POCKET FIDELITY OK");
             Application.Quit();
+        }
+
+        IEnumerator BookShot(string folder, string name, Vector3 at)
+        {
+            at.y = board.Height(at.x, at.z);
+            if (at.y < -50) yield break;
+            foreach (var old in foes) Destroy(old.body.gameObject);
+            foes.Clear();
+            hero.position = at; forward = Vector3.forward; touchMove = Vector2.zero;
+            CameraFollow(true); health = MaxNow; yield return Film(16);
+            view.fieldOfView *= 1.6f; Still(folder, name); view.fieldOfView /= 1.6f; // wider, so the border reads
         }
 
         void EnterZone(int area)
