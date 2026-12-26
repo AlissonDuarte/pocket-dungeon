@@ -452,6 +452,7 @@ namespace PocketDungeon
             if (offscreenBatch)
             {
                 Canvas.ForceUpdateCanvases();
+                RefreshSwampReflection();
                 view.Render();
                 var prev = RenderTexture.active;
                 RenderTexture.active = rt;

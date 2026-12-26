@@ -76,6 +76,8 @@ namespace PocketDungeon
         void ClearWorld()
         {
             if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
+            if(swampMudMesh){Destroy(swampMudMesh);swampMudMesh=null;}
+            ClearSwampReflection();
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
             carried.Clear(); delivered.Clear(); blessings.Clear(); goalArrow=null;

@@ -149,6 +149,7 @@ namespace PocketDungeon
                 _ => new Color(1f, 1f, 1f, 0.40f)
             };
 
+            var swampMudTiles = new List<Vector3>();
             foreach(var t in book.cells)
             {
                 var center=board.Center(t);
@@ -186,8 +187,11 @@ namespace PocketDungeon
                     var surface = useSecondary ? secondarySurface : primarySurface;
                     var slabRenderer = slab.GetComponent<Renderer>();
                     if(surface)slabRenderer.sharedMaterial=surface;
-                    PocketDungeon.Art.BookTileVariation.ApplyToTile(slabRenderer, t.Key, selectedBook + 1,
-                        allowRandom90Rotation: organicFloor && !useSecondary, colorVariance: 0.075f);
+                    if (selectedBook == 1 && !useSecondary && primarySurface)
+                        swampMudTiles.Add(center);
+                    else
+                        PocketDungeon.Art.BookTileVariation.ApplyToTile(slabRenderer, t.Key, selectedBook + 1,
+                            allowRandom90Rotation: organicFloor && !useSecondary, colorVariance: 0.075f);
 
                     // Vulcão: passarelas floor_tile_grate + meio-fio escuro de basalto ao redor das poças de lava
                     if (selectedBook == 6)
@@ -373,20 +377,9 @@ namespace PocketDungeon
                 AddItem("salto",ZoneCenter(jump.source)+new Vector3(1.45f,0,-1.45f),jump.source,jump.destination,null,Ink("9E7FE3"));
 
             AddLandforms(rng,staticRoot);
+            if (swampMudTiles.Count > 0) BuildSwampMud(swampMudTiles, staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
-            if (selectedBook == 1 && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
-            {
-                var reflection = new GameObject("Reflexos da clareira", typeof(ReflectionProbe)).GetComponent<ReflectionProbe>();
-                reflection.transform.SetParent(world);
-                reflection.transform.position = ZoneCenter(0) + Vector3.up * 1.4f;
-                reflection.mode = ReflectionProbeMode.Realtime;
-                reflection.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-                reflection.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-                reflection.resolution = 64;
-                reflection.size = new Vector3(56f, 16f, 56f);
-                reflection.shadowDistance = 14f;
-            }
 
             // Partículas ambientes procedurais URP v3 (1 chamada por livro)
             var vfxGo = new GameObject("ParticulasAmbiente");
@@ -469,32 +462,71 @@ namespace PocketDungeon
             Glow(basePos + Vector3.up * 0.9f, glowCol, 7.5f, 3.2f, castShadows: false);
         }
 
+        Mesh swampMudMesh;
+
+        void BuildSwampMud(List<Vector3> tiles, Transform parent)
+        {
+            const float halfWidth = 2.021f;
+            const float uvScale = .14f;
+            var vertices = new Vector3[tiles.Count * 4];
+            var uvs = new Vector2[vertices.Length];
+            var triangles = new int[tiles.Count * 6];
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                Vector3 center = tiles[i] - Vector3.up * .047f;
+                int index = i * 4;
+                vertices[index] = center + new Vector3(-halfWidth, 0, -halfWidth);
+                vertices[index + 1] = center + new Vector3(-halfWidth, 0, halfWidth);
+                vertices[index + 2] = center + new Vector3(halfWidth, 0, halfWidth);
+                vertices[index + 3] = center + new Vector3(halfWidth, 0, -halfWidth);
+                for (int j = index; j < index + 4; j++)
+                    uvs[j] = new Vector2(vertices[j].x, vertices[j].z) * uvScale;
+                int triangle = i * 6;
+                triangles[triangle] = index;
+                triangles[triangle + 1] = index + 1;
+                triangles[triangle + 2] = index + 2;
+                triangles[triangle + 3] = index;
+                triangles[triangle + 4] = index + 2;
+                triangles[triangle + 5] = index + 3;
+            }
+            swampMudMesh = new Mesh { name = "Lama cont?nua", vertices = vertices, uv = uvs, triangles = triangles };
+            swampMudMesh.RecalculateNormals();
+            swampMudMesh.RecalculateTangents();
+            var mud = new GameObject("Lama cont?nua", typeof(MeshFilter), typeof(MeshRenderer));
+            mud.transform.SetParent(parent, false);
+            mud.GetComponent<MeshFilter>().sharedMesh = swampMudMesh;
+            mud.GetComponent<MeshRenderer>().sharedMaterial = primarySurface;
+        }
+
         readonly Mesh[] puddleMeshes = new Mesh[6];
 
-        void SpawnSwampPuddle(Vector3 center, System.Random rng, Transform parent)
+        void SpawnSwampPuddle(Vector3 center, System.Random rng, Transform parent, float scale = 1f)
         {
-            const string materialKey = "swamp_puddle_water";
-            if (!materials.TryGetValue(materialKey, out var water))
+            if (!materials.TryGetValue(PondMaterialKey, out var water))
             {
                 var template = Resources.Load<Material>("Water_mat_01");
                 water = new Material(template);
                 // Propriedades expostas no Shader Graph do Simple Water Shader.
-                water.SetColor("Color_36218622185947c6a5ae36366d8e21d8", new Color(.31f, .45f, .38f, .86f));
-                water.SetColor("Color_93e06cd551a5449091bcde90b46765a0", new Color(.37f, .44f, .32f, 0f));
+                water.SetColor("Color_36218622185947c6a5ae36366d8e21d8", new Color(.27f, .52f, .55f, .93f));
+                water.SetColor("Color_93e06cd551a5449091bcde90b46765a0", new Color(.27f, .43f, .40f, .40f));
                 water.SetFloat("Vector1_6f56a0970372485390c6587863c2374e", 0f);
-                water.SetFloat("Vector1_6c82dffdd68049bcb019d3a9c64c92a0", 8f);
+                water.SetFloat("Vector1_6c82dffdd68049bcb019d3a9c64c92a0", 15f);
                 water.SetFloat("Vector1_7273530c27a34c9f8ee5723b84f96baa", 0f);
                 water.SetVector("Vector2_4351ac2be1d74054986ec5378db9d578", new Vector4(3, 3, 0, 0));
-                materials[materialKey] = water;
+                water.SetFloat("Vector1_55003dfa023448c3bffa42f3ca4a99a4", .016f);
+                water.SetFloat("Vector1_dada42ebfac44076897b6de67441ba32", .58f);
+                water.renderQueue = (int)RenderQueue.Transparent - 10;
+                materials[PondMaterialKey] = water;
             }
 
             float radiusX = 1.05f + (float)rng.NextDouble() * 1.30f;
             float radiusZ = .70f + (float)rng.NextDouble() * .95f;
             int variant = rng.Next(puddleMeshes.Length);
             var puddle = new GameObject("Po?a rasa", typeof(MeshFilter), typeof(MeshRenderer));
+            puddle.layer = PondLayer;
             puddle.transform.SetParent(parent);
             puddle.transform.SetPositionAndRotation(center, Quaternion.Euler(0, rng.Next(360), 0));
-            puddle.transform.localScale = new Vector3(radiusX, 1, radiusZ);
+            puddle.transform.localScale = new Vector3(radiusX * scale, 1, radiusZ * scale);
             var mesh = puddleMeshes[variant];
             if (!mesh) puddleMeshes[variant] = mesh = CreatePuddleMesh(variant);
             puddle.GetComponent<MeshFilter>().sharedMesh = mesh;
@@ -518,7 +550,7 @@ namespace PocketDungeon
             var vertices = new Vector3[1 + sides * 2];
             var uv = new Vector2[vertices.Length];
             var triangles = new int[sides * 9];
-            vertices[0] = Vector3.up * .025f;
+            vertices[0] = Vector3.up * .072f;
             uv[0] = Vector2.one * .5f;
             for (int i = 0; i < sides; i++)
             {
@@ -526,8 +558,8 @@ namespace PocketDungeon
                 float radius = 1f + .19f * Mathf.Sin(angle * 3 + variant) + .12f * Mathf.Cos(angle * 5 - variant * .8f);
                 var point = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
                 int inner = i + 1, outer = inner + sides;
-                vertices[inner] = new Vector3(point.x * .68f, .025f, point.y * .68f);
-                vertices[outer] = new Vector3(point.x, -.015f, point.y);
+                vertices[inner] = new Vector3(point.x * .77f, .072f, point.y * .77f);
+                vertices[outer] = new Vector3(point.x, .026f, point.y);
                 uv[inner] = Vector2.one * .5f + point * .38f;
                 uv[outer] = Vector2.one * .5f + point * .5f;
                 int next = (i + 1) % sides + 1;
@@ -582,12 +614,22 @@ namespace PocketDungeon
                 // Poças rasas + toras/raízes no Pântano (Livro 2)
                 if (selectedBook == 1)
                 {
-                    int puddles = Mathf.Min(3, Mathf.Max(2, roomCells.Length / 14));
-                    for (int p = 0; p < puddles && p < edgeCells.Length; p++)
+                    if (zone.key == "hub")
                     {
-                        Vector3 pPos = Vector3.Lerp(board.Center(edgeCells[p]), center, 0.32f);
-                        if (!items.Any(x => Distance(x.position, pPos) < 2.4f))
-                            SpawnSwampPuddle(pPos, rng, scenery);
+                        SpawnSwampPuddle(center + new Vector3(-6.2f, 0, 3.3f), rng, scenery, 1.30f);
+                        SpawnSwampPuddle(center + new Vector3(6.0f, 0, 3.9f), rng, scenery, 1.54f);
+                        SpawnSwampPuddle(center + new Vector3(-5.4f, 0, -3.7f), rng, scenery, 1.40f);
+                        SpawnSwampPuddle(center + new Vector3(5.4f, 0, -3.4f), rng, scenery, 1.32f);
+                    }
+                    else
+                    {
+                        int puddles = Mathf.Min(3, Mathf.Max(2, roomCells.Length / 14));
+                        for (int p = 0; p < puddles && p < edgeCells.Length; p++)
+                        {
+                            Vector3 pPos = Vector3.Lerp(board.Center(edgeCells[p]), center, 0.32f);
+                            if (!items.Any(x => Distance(x.position, pPos) < 2.4f))
+                                SpawnSwampPuddle(pPos, rng, scenery);
+                        }
                     }
                     for (int lg = 0; lg < 2 && lg < edgeCells.Length; lg++)
                     {

@@ -29,7 +29,7 @@ namespace PocketDungeon
             captureMode = true;
             Directory.CreateDirectory(folder);
             FrameBook(1);
-            yield return CaptureFrame(folder, "02_pantano_v4", versionedPair: false);
+            yield return CaptureFrame(folder, "02_pantano_v5", versionedPair: false);
             Application.Quit();
         }
 
@@ -58,6 +58,7 @@ namespace PocketDungeon
             canvas.planeDistance=1;
             yield return null;
             Canvas.ForceUpdateCanvases();
+            RefreshSwampReflection(force: true);
             view.Render();
             var previous=RenderTexture.active;
             RenderTexture.active=target;
