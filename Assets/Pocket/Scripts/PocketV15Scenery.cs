@@ -179,7 +179,16 @@ namespace PocketDungeon
         Trigger PutNpc(Mission owner, string tag, string id, string fallback, Vector3 p, float nativeScale, float hi3dHeight)
         {
             string key = Swap(id, null);
-            if (key != null) return Put(owner, tag, key, p, hi3dHeight, Talkative);
+            if (key != null)
+            {
+                if (IsRiggedHi3D(key))
+                {
+                    var riggedProp = Put(owner, tag, null, p, 1, Talkative);
+                    NativeModel(key, p, riggedProp.model.transform, hi3dHeight / 1.85f, 0);
+                    return riggedProp;
+                }
+                return Put(owner, tag, key, p, hi3dHeight, Talkative);
+            }
             var prop = Put(owner, tag, null, p, 1, Talkative);
             if (!NativeModel(fallback, p, prop.model.transform, nativeScale, 0))
                 Primitive(PrimitiveType.Cube, tag, p + Vector3.up * .5f, Vector3.one * .7f, Ink("B99058"), prop.model.transform);

@@ -68,6 +68,9 @@ namespace PocketDungeon
         static Animation SetupCharacterAnim(GameObject root, bool alwaysAnimate = false)
         {
             if (!root) return null;
+            // v17: npc_aprendiz (floating ghost) and bruxa_lodo (adapted asymmetric shoulders) keep their
+            // exact sculpted silhouette with procedural float/sway instead of Rig_Medium clip deformation.
+            if (root.name is "npc_aprendiz" or "bruxa_lodo") return null;
             var anim = root.GetComponentInChildren<Animation>();
             bool hasSkinned = root.GetComponentInChildren<SkinnedMeshRenderer>() != null;
             if (!hasSkinned) return null;

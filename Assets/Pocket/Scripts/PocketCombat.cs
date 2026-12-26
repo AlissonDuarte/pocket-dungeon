@@ -298,8 +298,8 @@ namespace PocketDungeon
             if(data==null)return;
             var body=new GameObject(data.title??kind).transform;body.SetParent(world);body.position=p;
             float scale=(data.scale>0?data.scale:1)*(elite?1.35f:1);
-            string hi3d = Swap(data.id, null); // v15: Hi3D swap point by technical id
-            var spawnedModel = hi3d != null ? Model(hi3d,p,body,1.7f*scale,0,maxFootprint:3.2f*scale) : NativeModel(data.model,p,body,scale,0);
+            string hi3d = ResolveHi3DEnemyId(data, elite, boss); // v17: Hi3D swap (mutuca in Swamp, bruxa_lodo for elite witch, etc.)
+            var spawnedModel = hi3d != null ? SpawnHi3DEnemy(hi3d, data, elite, boss, p, body) : NativeModel(data.model,p,body,scale,0);
             var foe=new Opponent{body=body,data=data,boss=boss,elite=elite,rest=.65f,phase=1,lastPos=p,clock=foes.Count*.7f};
             if(!spawnedModel)
                 Primitive(PrimitiveType.Sphere,"Corpo",p+Vector3.up*scale,new Vector3(scale,scale*1.7f,scale),Ink(data.color??"AA7368"),body);

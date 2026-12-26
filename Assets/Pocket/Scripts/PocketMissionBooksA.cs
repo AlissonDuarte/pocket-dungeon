@@ -74,7 +74,7 @@ namespace PocketDungeon
 
             var memory = Quest("1.3", "A Lembrança do Aprendiz", "Ache o amuleto no caixão com velas e devolva ao fantasma.", MissionRank.Optional, 2);
             bool amulet = false;
-            var ghost = Put(memory, "fantasma", Swap("npc_aprendiz", "worlds/ghost"), Spot(1), 1.6f, Talkative);
+            var ghost = PutNpc(memory, "fantasma", "npc_aprendiz", "worlds/ghost", Spot(1), 1f, 1.85f);
             ghost.use = () =>
             {
                 if (!amulet) { Discover(memory, "Meu amuleto ficou no caixão marcado por velas..."); return; }
@@ -312,7 +312,7 @@ namespace PocketDungeon
             stump.use = () =>
             {
                 if (!mudFish) { Discover(trio, "O toco cheira a peixe-lama. Falta trazer um."); return; }
-                if (!cache.live) { mudFish = false; stump.use = null; CompleteMission(trio); UnlockCosmetic("sapo_cavalheiro"); Model("swamp/frog", stump.position + Vector3.up * .85f, world, .8f, 180); Sfx("croak"); }
+                if (!cache.live) { mudFish = false; stump.use = null; CompleteMission(trio); UnlockCosmetic("sapo_cavalheiro"); Model(Swap("pet_sapo_cartola", "swamp/frog"), stump.position + Vector3.up * .85f, world, 1.15f, 180); Sfx("croak"); }
                 else Say("Um baú ainda está fechado por perto.", 3);
             };
         }

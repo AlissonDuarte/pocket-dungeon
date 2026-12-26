@@ -98,6 +98,7 @@ namespace PocketDungeon
             ClearSwampReflection();
             ClearMacroTerrain();
             ClearBridgeSpans();
+            ClearAmbientFauna();
             ResetV16Vfx();
             constructionColliders.Clear();
             loot.Clear(); ResetSustain(true); ResetPresentation();
@@ -261,6 +262,7 @@ namespace PocketDungeon
             UpdateSwampWater(dt);
             UpdateSustain(dt);
             UpdateV16Vfx(dt);
+            UpdateV17AmbientFauna(dt);
             UpdateMissions(dt);
             CameraFollow(false);
             DrawPlayStatus();

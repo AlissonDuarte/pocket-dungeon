@@ -32,6 +32,56 @@ namespace PocketDungeon
 
         void ApplyModelSurfaces(string key,Renderer[] renderers)
         {
+            if (key.StartsWith("hi3d/", StringComparison.OrdinalIgnoreCase))
+            {
+                string id = key.Substring(5);
+                bool spectral = id == "npc_aprendiz";
+                bool gelatinous = id is "lodo" or "lodao";
+                if (!modelMaterials.TryGetValue(key, out var mat))
+                {
+                    mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Hi3D_" + id };
+                    var tex = Resources.Load<Texture2D>("Pocket/Palettes/hi3d_" + id);
+                    if (tex) mat.SetTexture("_BaseMap", tex);
+                    if (spectral)
+                    {
+                        mat.SetFloat("_Surface", 1f);
+                        mat.SetFloat("_Blend", 0f);
+                        mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                        mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        mat.SetFloat("_ZWrite", 0f);
+                        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                        mat.SetColor("_BaseColor", new Color(0.76f, 0.94f, 1f, 0.72f));
+                        mat.SetFloat("_Smoothness", 0.35f);
+                        mat.EnableKeyword("_EMISSION");
+                        mat.SetColor("_EmissionColor", new Color(0.28f, 0.68f, 0.96f) * 0.95f);
+                    }
+                    else if (gelatinous)
+                    {
+                        mat.SetColor("_BaseColor", new Color(0.94f, 1.06f, 0.92f, 1f));
+                        mat.SetFloat("_Smoothness", 0.86f);
+                        mat.SetFloat("_Metallic", 0.08f);
+                        mat.EnableKeyword("_EMISSION");
+                        mat.SetColor("_EmissionColor", new Color(0.14f, 0.42f, 0.14f) * 0.6f);
+                    }
+                    else
+                    {
+                        mat.SetColor("_BaseColor", Color.white);
+                        mat.SetFloat("_Smoothness", 0.26f);
+                    }
+                    mat.enableInstancing = true;
+                    modelMaterials[key] = mat;
+                }
+                foreach (var renderer in renderers)
+                {
+                    if (renderer is SkinnedMeshRenderer skinned) skinned.updateWhenOffscreen = true;
+                    var slots = renderer.sharedMaterials;
+                    for (int i = 0; i < slots.Length; i++) slots[i] = mat;
+                    renderer.sharedMaterials = slots;
+                }
+                return;
+            }
+
             if (key.StartsWith("polytope/", StringComparison.OrdinalIgnoreCase))
             {
                 foreach (var renderer in renderers)

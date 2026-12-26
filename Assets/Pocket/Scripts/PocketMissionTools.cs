@@ -494,10 +494,29 @@ namespace PocketDungeon
         }
         readonly Dictionary<Trigger, Action> secretOpeners = new();
 
-        // Small animals have no model in the project, so simple shapes keep the toy look.
+        // Small animals use Hi3D fauna when available, falling back to simple toy shapes.
         GameObject Animal(Trigger prop, string kind, float scale = 1)
         {
             var root = prop.model.transform; Vector3 o = prop.position;
+            string hi3dFauna = kind switch
+            {
+                "besouro" => Swap("fauna_escaravelho", null),
+                "libelula" => Swap("fauna_libelula", null),
+                "peixe" => Swap("fauna_peixe_lama", null),
+                _ => null
+            };
+            if (hi3dFauna != null)
+            {
+                float h = kind == "besouro" ? 0.68f : kind == "libelula" ? 0.62f : 0.68f;
+                Vector3 at = kind == "libelula" ? o + Vector3.up * 1.15f : o;
+                var m = Model(hi3dFauna, at, root, h * scale, 0f, maxFootprint: 1.1f * scale);
+                if (kind == "besouro" && m)
+                {
+                    var flame = Primitive(PrimitiveType.Sphere, "Lume", o + Vector3.up * (0.68f * scale), Vector3.one * (0.12f * scale), Ink("FFC25A"), root);
+                    flame.GetComponent<Renderer>().sharedMaterial = FlameMaterial();
+                }
+                return m ?? prop.model;
+            }
             GameObject Part(PrimitiveType type, float x, float y, float z, float w, float h, float d, string color, bool glow = false)
             {
                 var part = Primitive(type, kind, o + new Vector3(x, y, z) * scale, new Vector3(w, h, d) * scale, Ink(color), root);

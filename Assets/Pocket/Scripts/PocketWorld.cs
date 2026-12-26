@@ -470,6 +470,7 @@ namespace PocketDungeon
             BuildCryptScenery(staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
             BuildTorchVfx();
+            BuildV17AmbientFauna();
 
             // Partículas ambientes procedurais URP v3 (1 chamada por livro)
             var vfxGo = new GameObject("ParticulasAmbiente");
