@@ -69,12 +69,24 @@ namespace PocketDungeon
         {
             if (atlas != null) return;
             atlas=JsonUtility.FromJson<AtlasData>(Resources.Load<TextAsset>("Pocket/Atlas").text);
+            foreach(var b in atlas.books)MirrorToGodotView(b);
             journal=Journal.Read();
             sounds=gameObject.AddComponent<AudioSource>();
             view=new GameObject("Câmera",typeof(Camera),typeof(AudioListener)).GetComponent<Camera>();
             view.fieldOfView=49;
             view.farClipPlane=200;
             BuildUI();
+        }
+
+        // Godot looks at the map from +Z (north is the far side); this camera looks from -Z.
+        // Turning the rows around once here makes north the far side too, so stairs climb away
+        // from the camera and every room sits where it does in Godot. The map itself is unchanged.
+        static void MirrorToGodotView(Book b)
+        {
+            static void Flip(Point p){if(p!=null)p.z=-p.z;}
+            foreach(var t in b.cells){Flip(t);t.up=t.up=="n"?"s":t.up=="s"?"n":t.up;}
+            foreach(var l in b.joins){Flip(l.a);Flip(l.b);}
+            foreach(var a in b.areas){Flip(a.entry);Flip(a.anchor);}
         }
 
         void ClearWorld()
@@ -255,6 +267,7 @@ namespace PocketDungeon
             var next=Board.Key(candidate);
             if(!allowPit && (!board.Tiles.TryGetValue(next,out var tile) || tile.c=="o" ||
                 (current!=next && !CanCross(current,next))))return position;
+            if(!allowPit)candidate=KeepOffCryptWalls(candidate);
             candidate.y=board.Height(candidate.x,candidate.z);
             return ConstructionBlocks(position,candidate) ? position : candidate;
         }

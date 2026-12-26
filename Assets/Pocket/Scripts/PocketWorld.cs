@@ -67,6 +67,38 @@ namespace PocketDungeon
             secondarySurface=Resources.Load<Material>("Pocket/Surfaces/M_"+artProfile.secondaryTexturePrefix);
             fogDistance=artProfile.fogDensity;
             if(selectedBook==0)primarySurface=null; // The Crypt wears the original stone tiles instead of cobble.
+            WarmGrade(sun,volume);
+        }
+
+        // Godot's look: Filmic-like curve, glow 0.5 over 1.1, warm amber light and a dark sky.
+        // Each book keeps its own colour; the cold ones (Ice, Forest) only lose the digital blue cast.
+        void WarmGrade(Light sun,Volume volume)
+        {
+            var (sunHex,sunPower,fillHex,fillPower,filterHex,exposure,skyHex)=selectedBook switch
+            {
+                0=>("FFDDB0",1f,"7A6E86",.9f,"FFF2E4",-.1f,"0C0910"),
+                1=>("F2E2AA",.85f,"57604A",1f,"FFF0D6",-.15f,"10201C"),
+                2=>("FFC07A",.9f,"5E4A3E",1f,"FFE2BE",-.2f,"120C0A"),
+                3=>("FFD69C",1.05f,"A08466",.95f,"FFEACE",-.1f,"6E4A2C"),
+                4=>("FFEAD2",.85f,"7C8AA6",.95f,"FFF4E8",-.1f,"22364C"),
+                5=>("BCC4EC",.5f,"4C5070",1f,"F6EEE6",-.15f,"0A0C1A"),
+                6=>("FFB474",.9f,"6E4440",1f,"FFDCC2",-.15f,"1E0C0E"),
+                _=>("FFDCCB",.9f,"6C5A88",1f,"FFEADC",-.15f,"181030"),
+            };
+            sun.color=Ink(sunHex);sun.intensity=sunPower;
+            RenderSettings.ambientMode=AmbientMode.Flat;
+            RenderSettings.ambientLight=Ink(fillHex)*fillPower;
+            if(RenderSettings.fog)RenderSettings.fogColor=Color.Lerp(RenderSettings.fogColor,Ink(skyHex),.6f);
+            PocketDungeon.Art.BookArtApplier.ApplySkybox(Ink(skyHex)*1.25f,Ink(skyHex),Ink(skyHex)*.6f,view);
+            var profile=volume.profile;
+            if(!profile.TryGet<Tonemapping>(out var tone))tone=profile.Add<Tonemapping>(true);
+            tone.mode.Override(TonemappingMode.ACES);
+            if(!profile.TryGet<Bloom>(out var bloom))bloom=profile.Add<Bloom>(true);
+            bloom.threshold.Override(1.1f);bloom.intensity.Override(.5f);
+            if(!profile.TryGet<ColorAdjustments>(out var grade))grade=profile.Add<ColorAdjustments>(true);
+            grade.colorFilter.Override(Ink(filterHex));
+            grade.postExposure.Override(exposure+.35f); // ACES is darker than Godot's Filmic at the same light
+            if(profile.TryGet<Vignette>(out var vig))vig.intensity.Override(Mathf.Max(vig.intensity.value,.3f));
         }
 
         GameObject PlaceDecal(string decalName, Vector3 pos, float size, float yaw, Color tint, Transform parent)
@@ -146,6 +178,8 @@ namespace PocketDungeon
             Lighting(theme);
             var staticRoot=new GameObject("Geometria modular").transform;staticRoot.SetParent(world);
             var rng=new System.Random(778+selectedBook*211);
+            var cryptRng=new System.Random(4242);
+            torchSpots.Clear();
             bool organicFloor = selectedBook is 1 or 2 or 4 or 5 or 6;
             string floorDecal = selectedBook is 1 or 5 ? "decal_pantano_lama" : "decal_rachadura_pedra";
             Color decalTint = selectedBook switch
@@ -172,7 +206,8 @@ namespace PocketDungeon
                 Color floor=Ink(t.c switch {"x"=>"4A633B","m"=>"584433","i"=>"6C9CB4","q"=>"B98A4D","a"=>"B04224","b"=>"893322",_=>theme.cliff});
                 bool edgeTile = Board.Directions.Any(d => !board.Connected(t.Key, t.Key + d));
 
-                if(incline)
+                if(incline && selectedBook==0)CryptStairs(t,center,staticRoot);
+                else if(incline)
                 {
                     Vector2Int rise=Board.Rise(t);
                     for (int st = 0; st < 4; st++)
@@ -292,6 +327,7 @@ namespace PocketDungeon
                             new Vector3(d.x != 0 ? 1.15f : 4.25f, 1.45f, d.y != 0 ? 1.15f : 4.25f), floor * 0.70f, staticRoot);
                         if (primarySurface) terrace.GetComponent<Renderer>().sharedMaterial = primarySurface;
                     }
+                    if (selectedBook == 0) { CryptEdge(t, center, d, staticRoot, cryptRng); continue; }
 
                     if(!openBiome && (!hasNeighborTile || selectedBook==0))
                     {
@@ -366,15 +402,16 @@ namespace PocketDungeon
                     for (int cross = -1; cross <= 1; cross++)
                         Box("Dormente", center + new Vector3(cross * 1.29f,.032f,0), new Vector3(.22f,.07f,1.68f), Ink("66492F"), staticRoot);
                 }
-                if(t.c=="o"&&!Model(book.areas[t.area].pillar??theme.pillar,center,staticRoot,2.55f,0,maxFootprint:1.42f))
+                if(selectedBook==0&&t.area<0)CryptLinkPost(t,center,staticRoot,cryptRng);
+                if(t.c=="o"&&selectedBook==0)
+                {
+                    // Godot: the pillar at its own size, shield and swords toward the camera.
+                    if(!NativeModel(book.areas[t.area].pillar??theme.pillar,center,staticRoot,1,180))NativeModel("dungeon/pillar_decorated",center,staticRoot,1,180);
+                }
+                else if(t.c=="o"&&!Model(book.areas[t.area].pillar??theme.pillar,center,staticRoot,2.55f,0,maxFootprint:1.42f))
                     Model("dungeon/pillar_decorated",center,staticRoot,2.55f,0,maxFootprint:1.42f);
 
                 BuildFeature(t,center);
-                if(selectedBook==0&&edgeTile&&t.c=="."&&rng.NextDouble()<.085)
-                {
-                    Model("dungeon/torch_lit",center+new Vector3(1.35f,0,1.35f),staticRoot,1.75f,0,maxFootprint:.75f);
-                    Glow(center+new Vector3(1.35f,1.95f,1.35f),Ink("FFA458"),9.5f,3.8f, castShadows: shadowLightsPlaced < 4);
-                }
             }
 
             // Torre do Cartógrafo: decal_torre_astrolabio 1x no centro das salas importantes + nuvens abaixo das bordas
@@ -417,7 +454,7 @@ namespace PocketDungeon
             foreach(var jump in book.jumps)
                 AddItem("salto",ZoneCenter(jump.source)+new Vector3(1.45f,0,-1.45f),jump.source,jump.destination,null,Ink("9E7FE3"));
 
-            if (HasMacroTerrain) BuildMacroTerrain(rng, staticRoot);
+            if (HasMacroTerrain) { BuildMacroTerrain(rng, staticRoot); MacroTorchPosts(staticRoot); }
             else AddLandforms(rng,staticRoot);
             BuildContinuousFloor(continuousTiles, staticRoot);
             if (swampMudTiles.Count > 0) BuildSwampMud(swampMudTiles, staticRoot);

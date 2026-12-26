@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace PocketDungeon
@@ -25,6 +26,7 @@ namespace PocketDungeon
             canvas.worldCamera = view; canvas.planeDistance = 1;
 
             if (Environment.CommandLine.Contains("--books-only")) { yield return Books(folder); yield break; }
+            if (Environment.CommandLine.Contains("--scenery")) { yield return Scenery(folder); yield break; }
             OpenBook(0); yield return Film(40);
             Still(folder, "idle");
             touchMove = Vector2.right; yield return Film(15);
@@ -107,6 +109,35 @@ namespace PocketDungeon
             forward = Vector3.back; yield return Film(26);
             view.fieldOfView *= .45f; canvas.enabled = false; Still(folder, "rosto"); canvas.enabled = true; view.fieldOfView /= .45f;
             OpenHub(); yield return Film(6); Still(folder, "biblioteca");
+            view.targetTexture = null;
+            Debug.Log("POCKET FIDELITY OK");
+            Application.Quit();
+        }
+
+        // The three framings of the Godot comparison: a north stair, the pillar room, the Guard Room's back wall.
+        IEnumerator Scenery(string folder)
+        {
+            OpenBook(0); yield return Film(4);
+            foreach (var old in foes) Destroy(old.body.gameObject);
+            foes.Clear();
+            IEnumerator Shot(string name, Vector3 at)
+            {
+                at.y = board.Height(at.x, at.z);
+                hero.position = at; forward = Vector3.forward; touchMove = Vector2.zero;
+                CameraFollow(true); health = MaxNow; yield return Film(20); Still(folder, name);
+            }
+            // The stair that leaves the Guard Room to the north, seen from its foot (Godot's first print).
+            var stair = book.cells.Where(t => !string.IsNullOrEmpty(t.up) && t.area < 0 && Board.Rise(t) == Vector2Int.up)
+                            .OrderBy(t => Distance(board.Center(t), ZoneCenter(1))).FirstOrDefault()
+                        ?? book.cells.First(t => !string.IsNullOrEmpty(t.up));
+            yield return Shot("escada", board.Center(stair) + Vector3.back * Board.Cell * .85f);
+            var pillar = book.cells.Where(t => t.c == "o" && t.area >= 0).OrderBy(t => Distance(board.Center(t), ZoneCenter(1))).First();
+            yield return Shot("pilares", board.Center(pillar) + new Vector3(1.6f, 0, -2.4f));
+            var guard = book.cells.Where(t => t.area == 1 && t.c != "o").ToArray();
+            int top = guard.Max(t => t.z);
+            var back = guard.Where(t => t.z == top).OrderBy(t => Mathf.Abs(t.x - (float)guard.Average(g => g.x))).First();
+            var side = guard.Where(t => t.z == top).OrderBy(t => t.x).First();
+            yield return Shot("parede_guarda", board.Center(side) + new Vector3(1.5f, 0, -.4f));
             view.targetTexture = null;
             Debug.Log("POCKET FIDELITY OK");
             Application.Quit();
