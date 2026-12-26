@@ -25,7 +25,7 @@ namespace PocketDungeon
         public PackageEntry[] entries;
     }
     [Serializable] public sealed class PocketReceipt { public string dlcId,source,acquiredUtc; public bool owned,unlocked; }
-    [Serializable] public sealed class PocketEntitlements { public int schemaVersion=1; public PocketReceipt[] items=Array.Empty<PocketReceipt>(); }
+    [Serializable] public sealed class PocketEntitlements { public int schemaVersion=1; public int purchasedCrystals; public PocketReceipt[] items=Array.Empty<PocketReceipt>(); }
     public interface IPocketStore
     {
         bool IsSimulation { get; }
@@ -39,6 +39,14 @@ namespace PocketDungeon
         static string FilePath => !string.IsNullOrEmpty(OverrideFilePath) ? OverrideFilePath : Path.Combine(Application.persistentDataPath,"entitlements.json");
         readonly PocketEntitlements entitlements;
         public bool IsSimulation { get; }
+        public int PurchasedCrystals => Mathf.Max(0, entitlements.purchasedCrystals);
+        public bool CreditMockCrystals(int amount)
+        {
+            if (!IsSimulation || amount <= 0 || PurchasedCrystals > int.MaxValue - amount) return false;
+            entitlements.purchasedCrystals = PurchasedCrystals + amount;
+            SaveEntitlements();
+            return true;
+        }
         public MockPocketStore(bool simulation)
         {
             IsSimulation=simulation;

@@ -101,6 +101,7 @@ namespace PocketDungeon.Editor
             PocketDungeon.Art.BookArtPresets.GenerateAllProfiles();
             PocketDungeon.Art.BookMaterialBuilder.BuildAllMaterials();
             CreatePackageAssets();
+            CreateCosmeticCatalog();
             Debug.Log("POCKET BASE READY");
         }
 
@@ -205,6 +206,22 @@ namespace PocketDungeon.Editor
                     }
                 }
             }
+        }
+
+        static void CreateCosmeticCatalog()
+        {
+            const string path = "Assets/Resources/Pocket/Cosmetics.asset";
+            if (AssetDatabase.LoadAssetAtPath<PocketCosmetics>(path)) return;
+            var catalog = ScriptableObject.CreateInstance<PocketCosmetics>();
+            catalog.outfits = new[] {
+                new OutfitEntry { id = "vigia", displayName = "Manto do Vigia", rarity = OutfitRarity.Rare, color = new Color(.18f,.45f,.43f) },
+                new OutfitEntry { id = "brasa", displayName = "Capa de Brasa", rarity = OutfitRarity.Epic, color = new Color(.68f,.24f,.18f) },
+                new OutfitEntry { id = "luar", displayName = "Manto do Luar", rarity = OutfitRarity.Legendary, color = new Color(.48f,.58f,.85f) },
+                new OutfitEntry { id = "biblioteca", displayName = "Capa da Biblioteca", rarity = OutfitRarity.Epic,
+                    source = OutfitSource.Store, entitlementId = "dlc.skin.capas_biblioteca", crystalPrice = 30, color = new Color(.48f,.30f,.70f) }
+            };
+            AssetDatabase.CreateAsset(catalog, path);
+            AssetDatabase.SaveAssets();
         }
 
         static void CreatePackageAssets()

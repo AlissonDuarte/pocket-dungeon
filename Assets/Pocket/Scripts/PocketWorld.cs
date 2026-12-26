@@ -378,6 +378,7 @@ namespace PocketDungeon
 
             AddLandforms(rng,staticRoot);
             if (swampMudTiles.Count > 0) BuildSwampMud(swampMudTiles, staticRoot);
+            BuildRoomStructures(staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
 

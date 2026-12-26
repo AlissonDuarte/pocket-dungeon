@@ -239,7 +239,7 @@ namespace PocketDungeon
             foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+journal.attributes[4]*.05f)*(blessings.Contains("tinta")?1.4f:1));
             if(foe.hp>0)return;
             Vector3 p=foe.body.position;
-            journal.gold+=foe.boss?80:Mathf.Max(1,foe.data.gold)*(difficulty+1);
+            DropEnemyLoot(foe, p);
             journal.GainExperience(foe.boss?180:Mathf.Max(5,foe.data.gold*3));
             if(blessings.Contains("sede"))health=Mathf.Min(MaxNow,health+3);
             if(journal.SetBook==0)health=Mathf.Min(MaxNow,health+1.5f);

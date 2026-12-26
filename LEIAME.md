@@ -13,13 +13,15 @@ Os mesmos quatro comandos de combate aparecem no touch. Na Biblioteca, escolha o
 
 O jogo grava `journal.json` na pasta de dados do **Pocket Dungeon Unity**. A posse simulada de pacotes usa `entitlements.json` separado. A seção Edições Especiais demonstra o catálogo e a distinção entre posse e desbloqueio. A simulação de compra só existe em build de desenvolvimento com `--loja-mock`. O catálogo não inclui dungeons adicionais jogáveis, integração comercial ou venda real.
 
+Moedas, cristais e roupas s?o recolhidos por proximidade. O Guarda-roupa da Biblioteca equipa roupas com efeito visual. No Unity, edite `Assets/Resources/Pocket/Cosmetics.asset` para cadastrar roupas. A fonte Loja fica fora dos drops e usa uma licen?a simulada. O pre?o em cristais ? cadastral.
+
 ## Desenvolver e verificar
 
 - Unity 6000.7.1f1, URP 17.7. Abra o projeto pelo Unity Hub ou rode em lote `-batchmode -nographics -quit -executeMethod PocketDungeon.Editor.PocketBuild.Windows`.
 - `Tools/export_atlas.py` lê o projeto Godot e produz os dados do atlas Unity. `Tools/convert_assets.py` converte os modelos locais via Blender em lote. Passe o caminho da origem a cada ferramenta.
 - `--verify` verifica o fluxo de relíquias, pedestais, fases de chefe e portal em memória. `--capture <pasta>` gera as imagens em 1600×900 (`_v3`).
 - `--capture-swamp <pasta>` gera apenas `02_pantano_v5.png`, com a mesma câmera da série.
-- `-pdtest <cenario>` executa os testes automatizados sem foco/janela (`build_points`, `respec`, `forge`, `dlc_mock`, `save_load`, `death_return`, `perf`, `fast` ou `all`) usando save isolado temporário e grava logs `PASS/FAIL` em `C:\Users\alisson\OpenBot\Shared\GameLab\06_qa\pocket_dungeon\`. Rode `fast` com `-batchmode -nographics` e `perf` (ou `all`) com `-batchmode -force-d3d11`.
+- `-pdtest <cenario>` executa os testes automatizados sem foco/janela (`build_points`, `respec`, `forge`, `dlc_mock`, `save_load`, `death_return`, `loot_pickup`, `wardrobe_equip`, `crystals_split_save`, `perf`, `fast` ou `all`) usando save isolado temporário e grava logs `PASS/FAIL` em `C:\Users\alisson\OpenBot\Shared\GameLab\06_qa\pocket_dungeon\`. Rode `fast` com `-batchmode -nographics` e `perf` (ou `all`) com `-batchmode -force-d3d11`.
 
 ## Limites atuais
 

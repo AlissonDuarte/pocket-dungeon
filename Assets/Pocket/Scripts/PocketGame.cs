@@ -78,6 +78,8 @@ namespace PocketDungeon
             if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             if(swampMudMesh){Destroy(swampMudMesh);swampMudMesh=null;}
             ClearSwampReflection();
+            constructionColliders.Clear();
+            loot.Clear();
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
             carried.Clear(); delivered.Clear(); blessings.Clear(); goalArrow=null;
@@ -181,6 +183,7 @@ namespace PocketDungeon
                 var cloak=Box("Capa cosmética",hero.position+new Vector3(0,.96f,-.29f),new Vector3(.63f,1.08f,.06f),Ink("65519B"),hero);
                 cloak.transform.localRotation=Quaternion.Euler(-9,0,0);
             }
+            AttachOutfit(hero, EquippedOutfit());
             goalArrow=Primitive(PrimitiveType.Cylinder,"Objetivo",hero.position,Vector3.one*.18f,Ink("EFBD52"),world).transform;
             var arrow=new GameObject("Seta dourada",typeof(TextMesh)).GetComponent<TextMesh>();
             arrow.transform.SetParent(goalArrow,false); arrow.transform.localRotation=Quaternion.Euler(90,0,0);
@@ -208,6 +211,7 @@ namespace PocketDungeon
             UpdateProgress(dt);
             UpdateFoes(dt);
             UpdateHazards(dt);
+            UpdateLoot(dt);
             CameraFollow(false);
             DrawPlayStatus();
         }
@@ -220,7 +224,7 @@ namespace PocketDungeon
             if(!allowPit && (!board.Tiles.TryGetValue(next,out var tile) || tile.c=="o" ||
                 (current!=next && !board.Connected(current,next,GateOpen))))return position;
             candidate.y=board.Height(candidate.x,candidate.z);
-            return candidate;
+            return ConstructionBlocks(position,candidate) ? position : candidate;
         }
 
         bool GateOpen(int index)

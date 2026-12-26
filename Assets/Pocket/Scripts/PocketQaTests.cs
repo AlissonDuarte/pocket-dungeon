@@ -23,8 +23,8 @@ namespace PocketDungeon
             Directory.CreateDirectory(tmpDir);
 
             string norm = (scenarioArg ?? "all").Trim().ToLowerInvariant();
-            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "perf" };
-            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return" };
+            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "perf" };
+            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save" };
             string[] toRun = norm == "all" ? allScenarios
                 : norm == "fast" ? fastScenarios
                 : new[] { norm };
@@ -72,8 +72,11 @@ namespace PocketDungeon
                             case "dlc_mock": TestDlcMock(Check); break;
                             case "save_load": TestSaveLoad(Check); break;
                             case "death_return": TestDeathReturn(Check); break;
+                            case "loot_pickup": TestLootPickup(Check); break;
+                            case "wardrobe_equip": TestWardrobeEquip(Check); break;
+                            case "crystals_split_save": TestCrystalsSplitSave(Check); break;
                             default:
-                                Check(false, $"Cenário desconhecido: '{sc}'. Opções: build_points, respec, forge, dlc_mock, save_load, death_return, perf, fast, all.");
+                                Check(false, $"Cenário desconhecido: '{sc}'. Opções: build_points, respec, forge, dlc_mock, save_load, death_return, loot_pickup, wardrobe_equip, crystals_split_save, perf, fast, all.");
                                 break;
                         }
                     }
@@ -344,6 +347,70 @@ namespace PocketDungeon
                 $"Progresso de livros intacto (unlocked={after.unlocked}, Livro 3 não foi selado indevidamente)");
             Check(after.level == 4 && after.ink == 65 && after.gold >= 140 && after.attributes[0] == 4 && after.forge[0] == 2,
                 $"Nenhum progresso perdido na morte (gold={after.gold}, ink={after.ink}, lv={after.level}, STR={after.attributes[0]}, forja={after.forge[0]})");
+        }
+
+        void TestLootPickup(Action<bool, string> check)
+        {
+            journal = new Journal();
+            OpenBook(0);
+            var start = hero.position;
+            Spawn(atlas.enemies[0].id, start);
+            var enemy = foes.Last();
+            Damage(enemy, enemy.hp + 1);
+            check(journal.gold == 0 && loot.Exists(item => item.kind == LootKind.Coins), "Inimigo deixa moeda vis?vel antes da coleta");
+            var home = hero.position;
+            hero.position += Vector3.forward * 10;
+            UpdateLoot(.02f);
+            check(journal.gold == 0, "Moeda permanece distante");
+            hero.position = home;
+            DropChestLoot(home, true);
+            var bossId = book.boss;
+            Spawn(bossId, start, true);
+            var boss = foes.Last();
+            if (boss.boss) Damage(boss, boss.hp + 1);
+            check(boss.boss && loot.Exists(item => item.kind == LootKind.Crystals && item.quantity >= 4), "Chefe sempre deixa cristais");
+            UpdateLoot(.02f);
+            var saved = Journal.Read();
+            check(loot.Count == 0 && journal.gold >= 95 && journal.earnedCrystals >= 6 &&
+                saved.gold == journal.gold && saved.earnedCrystals == journal.earnedCrystals, "Proximidade recolhe e grava as duas moedas");
+            check(constructionColliders.Count > 0 &&
+                constructionColliders.All(pair => !pair.Value.Contains(board.Center(board.Tiles[pair.Key]) + Vector3.up * .5f)),
+                "Constru??es nas margens preservam o centro do piso");
+        }
+
+        void TestWardrobeEquip(Action<bool, string> check)
+        {
+            journal = new Journal();
+            var store = new MockPocketStore(true);
+            var drop = Outfits.First(item => item.source == OutfitSource.Drop);
+            var shop = Outfits.First(item => item.source == OutfitSource.Store);
+            check(!EquipOutfit(drop.id, store) && !EquipOutfit(shop.id, store), "Bloqueia roupas sem drop ou licen?a");
+            OpenBook(0);
+            SpawnLoot(LootKind.Outfit, hero.position, 1, drop.id);
+            UpdateLoot(.02f);
+            float hp = journal.MaxHealth, damage = journal.Damage;
+            check(EquipOutfit(drop.id, store), "Traje recolhido pode ser vestido");
+            journal = Journal.Read();
+            OpenBook(0);
+            check(hero.Find("Traje " + drop.id) && journal.MaxHealth == hp && journal.Damage == damage, "Traje aparece ap?s recarga e tem zero efeito em vida/dano");
+            store.SetEntitlement(shop.entitlementId, true, true);
+            check(EquipOutfit(shop.id, store) && EquippedOutfit() == shop, "Licen?a libera roupa de loja");
+            store.SetEntitlement(shop.entitlementId, false, false);
+            check(EquippedOutfit() == null, "Revoga??o aplica o traje inicial");
+        }
+
+        void TestCrystalsSplitSave(Action<bool, string> check)
+        {
+            journal = new Journal { earnedCrystals = 7 };
+            journal.Write();
+            var store = new MockPocketStore(true);
+            check(store.CreditMockCrystals(12) && !new MockPocketStore(false).CreditMockCrystals(9), "Cr?dito comprado s? no simulador");
+            check(Journal.Read().earnedCrystals == 7 && new MockPocketStore(false).PurchasedCrystals == 12,
+                "Saldos sobrevivem ? recarga em arquivos distintos");
+            journal.earnedCrystals += 2;
+            journal.Write();
+            check(Journal.Read().earnedCrystals == 9 && new MockPocketStore(false).PurchasedCrystals == 12,
+                "Drop s? altera os cristais ganhos");
         }
 
         IEnumerator RunPerfScenario(StringBuilder sb, Action<bool, string> Check)

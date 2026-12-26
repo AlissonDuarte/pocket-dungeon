@@ -129,6 +129,7 @@ namespace PocketDungeon
         }
         void ClearUI()
         {
+            if (wardrobePreview) { wardrobePreview.gameObject.SetActive(false); Destroy(wardrobePreview.gameObject); }
             foreach(Transform child in ui){child.gameObject.SetActive(false);Destroy(child.gameObject);}
             if(mapTexture)Destroy(mapTexture);
             mapTexture=null;
@@ -268,12 +269,14 @@ namespace PocketDungeon
             var barFrame = UiSprite("ui_bar_frame_9slice", 16f);
             var barFill = UiSprite("ui_bar_fill", 6f);
 
-            var left=SlicedPanel(ui,22,20,412,118,plate).rectTransform;
+            var left=SlicedPanel(ui,22,20,412,144,plate).rectTransform;
             status=Label(book.title,left,20,10,372,34,22,parchment,true);
             Fill(left,20,50,372,22,Color.white,0,1,barFrame);
             life=Fill(left,24,54,364,14,new Color(.82f,.28f,.26f),0,1,barFill).rectTransform;
             Fill(left,20,80,372,16,Color.white,0,1,barFrame);
             chargeBar=Fill(left,24,83,0,10,golden,0,1,barFill).rectTransform;
+
+            lootStatus=Label("",left,24,100,366,28,18,golden,true);
 
             var top=SlicedPanel(ui,-250,18,500,86,plate,.5f).rectTransform;
             waveText=Label("",top,12,6,476,38,22,parchment,true,true);
@@ -316,6 +319,7 @@ namespace PocketDungeon
         void DrawPlayStatus()
         {
             if(mode!=1||!status)return;
+            lootStatus.text=$"Moedas  {journal.gold}      Cristais  {journal.earnedCrystals}";
             status.text=$"{book.title}   {Mathf.CeilToInt(Mathf.Max(0,health))}/{Mathf.CeilToInt(MaxNow)}";
             life.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,364*Mathf.Clamp01(health/MaxNow));
             chargeBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,364*Mathf.Clamp01(special/100));

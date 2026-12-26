@@ -10,6 +10,9 @@ namespace PocketDungeon
         public int unlocked = 1, gold, ink, xp, level = 1, attributesFree = 3, talentsFree, purchased;
         public int[] best = new int[8], attributes = new int[5], nodes = new int[20], forge = new int[3];
         public int weapon, skill, special, synergy, skin;
+        public int earnedCrystals;
+        public string equippedOutfit;
+        public string[] ownedOutfits = Array.Empty<string>();
         public int[] collection = new int[3], equippedBook = { -1, -1, -1 }, equippedTier = new int[3];
         public void AwardGear(int slot,int book,int tier)
         {

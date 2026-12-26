@@ -10,16 +10,35 @@ namespace PocketDungeon
         {
             captureMode=true;
             Directory.CreateDirectory(folder);
+            journal = new Journal();
             OpenHub();
-            yield return CaptureFrame(folder,"00_biblioteca");
-            for(int i=0;i<atlas.books.Length;i++)
+            yield return CaptureFrame(folder, "00_biblioteca_v6", versionedPair: false);
+            for (int i = 0; i < atlas.books.Length; i++)
             {
                 FrameBook(i);
-                yield return CaptureFrame(folder,$"{i+1:00}_{book.theme}");
+                Vector3 focus = hero.position + Vector3.up * .85f;
+                view.transform.position = focus + (view.transform.position - focus) * 1.24f;
+                yield return CaptureFrame(folder, $"{i + 1:00}_{book.theme}_v6", versionedPair: false);
             }
             OpenHub();
             DrawBuild();
-            yield return CaptureFrame(folder,"09_build");
+            yield return CaptureFrame(folder, "09_build_v6", versionedPair: false);
+            var outfit = System.Array.Find(Outfits, entry => entry != null && entry.source == OutfitSource.Drop);
+            if (outfit != null)
+            {
+                journal.ownedOutfits = new[] { outfit.id };
+                EquipOutfit(outfit.id, new MockPocketStore(false));
+            }
+            journal.gold = 120;
+            journal.earnedCrystals = 16;
+            DrawWardrobe();
+            yield return CaptureFrame(folder, "10_guarda_roupa_v6", versionedPair: false);
+            FrameBook(1);
+            SpawnLoot(LootKind.Coins, hero.position + new Vector3(-1.9f, 0, 1.9f), 8);
+            SpawnLoot(LootKind.Crystals, hero.position + new Vector3(2.1f, 0, 1.2f), 2);
+            if (outfit != null)
+                SpawnLoot(LootKind.Outfit, hero.position + new Vector3(1.5f, 0, -2f), 1, outfit.id);
+            yield return CaptureFrame(folder, "11_hud_loot_v6", versionedPair: false);
             Debug.Log("POCKET CAPTURES OK");
             Application.Quit();
         }

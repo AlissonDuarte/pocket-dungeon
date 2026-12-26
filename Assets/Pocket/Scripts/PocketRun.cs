@@ -143,7 +143,7 @@ namespace PocketDungeon
             switch(item.kind)
             {
                 case "baú":
-                    journal.gold+=8;health=Mathf.Min(MaxNow,health+18);item.used=true;Say("Suprimentos recolhidos");
+                    DropChestLoot(item.position, book.areas[item.area].type is "bau" or "tesouro");health=Mathf.Min(MaxNow,health+18);item.used=true;Say("Suprimentos recolhidos");
                     if(book.areas[item.area].type=="bau")Complete(item.area);
                     break;
                 case "relíquia":
