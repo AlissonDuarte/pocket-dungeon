@@ -84,30 +84,31 @@ namespace PocketDungeon.Art
 
                 if (!vp.TryGet(out Tonemapping tone)) tone = vp.Add<Tonemapping>(true);
                 tone.active = true;
-                tone.mode.Override(TonemappingMode.ACES);
+                tone.mode.Override(TonemappingMode.Neutral);
 
                 if (!vp.TryGet(out Bloom bloom)) bloom = vp.Add<Bloom>(true);
                 bloom.active = true;
-                bloom.threshold.Override(profile.bloomThreshold);
-                bloom.intensity.Override(profile.bloomIntensity);
+                // Matte look of the original: only lamps, lava and magic bloom.
+                bloom.threshold.Override(Mathf.Max(1.1f, profile.bloomThreshold));
+                bloom.intensity.Override(profile.bloomIntensity * .45f);
                 bloom.scatter.Override(profile.bloomScatter);
 
                 if (!vp.TryGet(out Vignette vig)) vig = vp.Add<Vignette>(true);
                 vig.active = true;
                 vig.color.Override(profile.vignetteColor);
-                vig.intensity.Override(profile.vignetteIntensity);
+                vig.intensity.Override(profile.vignetteIntensity * .6f);
                 vig.smoothness.Override(profile.vignetteSmoothness);
 
                 if (!vp.TryGet(out ColorAdjustments ca)) ca = vp.Add<ColorAdjustments>(true);
                 ca.active = true;
                 ca.postExposure.Override(profile.postExposure);
-                ca.contrast.Override(profile.contrast);
+                ca.contrast.Override(profile.contrast * .35f);
                 ca.saturation.Override(profile.saturation);
 
                 if (!vp.TryGet(out SplitToning st)) st = vp.Add<SplitToning>(true);
                 st.active = true;
-                st.shadows.Override(profile.splitToningShadows);
-                st.highlights.Override(profile.splitToningHighlights);
+                st.shadows.Override(Color.Lerp(profile.splitToningShadows, Color.gray, .8f));
+                st.highlights.Override(Color.Lerp(profile.splitToningHighlights, Color.gray, .8f));
                 st.balance.Override(profile.splitToningBalance);
             }
         }

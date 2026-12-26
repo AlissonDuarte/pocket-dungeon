@@ -51,7 +51,7 @@ namespace PocketDungeon
         public Prop[] props, edge_props, rim_deco, ground_deco, hub_pillars, trees, vista_far;
         public ZoneProps[] zoneProps;
         public string beacon_item,beacon_color;
-        public float sun_energy;
+        public float sun_energy, ambient_energy;
     }
 
     public sealed class Board

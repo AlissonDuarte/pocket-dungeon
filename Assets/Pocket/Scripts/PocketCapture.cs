@@ -96,7 +96,7 @@ namespace PocketDungeon
         IEnumerator CaptureFrame(string folder,string name,bool versionedPair = true)
         {
             const int width=1600,height=900;
-            var target=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);
+            var target=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32){antiAliasing=4};
             view.targetTexture=target;
             canvas.renderMode=RenderMode.ScreenSpaceCamera;
             canvas.worldCamera=view;

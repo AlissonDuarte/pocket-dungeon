@@ -20,12 +20,19 @@ namespace PocketDungeon
             public Vector3 jumpFrom,jumpTo;
             public float jumpTime,jumpDuration,jumpArc;
             public bool boss, elite;
+            // Presentation only
+            public Transform model;
+            public bool rigged;
+            public float flinch, swing, emerge, clock, pace;
+            public Vector3 lastPos, restPos, restSize;
+            public Quaternion restTurn;
+            public Dictionary<string, (Transform, Quaternion)> limbs;
         }
         sealed class Strike
         {
             public GameObject mark;
             public Vector3 center, axis;
-            public float width,length,delay,damage,inner;
+            public float width,length,delay,damage,inner,lead;public Transform fill;
             public bool player, line;
         }
         float DamageScale => difficulty switch {1=>1.3f,2=>1.9f,_=>.68f};
@@ -50,7 +57,7 @@ namespace PocketDungeon
             }
             input=Vector2.ClampMagnitude(input,1);
             if(kb!=null&&kb.leftShiftKey.isPressed)input*=.45f;
-            moveInput=input.magnitude;
+            moveInput=input.magnitude;lastSteer=input;
             bool boss=fighting>=0&&book.areas[fighting].type=="chefe";
             Vector3 axis=boss?Flat(view.transform.forward).normalized:Vector3.forward;
             Vector3 move=axis*input.y+Vector3.Cross(Vector3.up,axis)*input.x;
@@ -72,12 +79,15 @@ namespace PocketDungeon
             {
                 if(dodge&&dodgeDelay<=0)
                 {
-                    action=3;actionTime=.24f;invincible=.32f;
-                    dodgeDelay=1.2f*(1-journal.attributes[2]*.035f)*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1);
+                    action=3;actionTime=.24f;invincible=.34f;
+                    dodgeDelay=1.1f*(1-journal.attributes[2]*.035f)*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1);
                     dash=move.sqrMagnitude>.02f?move.normalized:forward;
+                    forward=dash;
                     if(blessings.Contains("gelo")||journal.nodes[2]>0||journal.nodes[10]>0)
                         Schedule(hero.position,Vector3.forward,doubledBlessing=="gelo"?3:2,2,.32f,doubledBlessing=="gelo"?6:3,true,false);
-                    BuildDodge();PlayHero("Dash");Sfx("dash");
+                    BuildDodge();
+                    Burst(hero.position+Vector3.up*.2f,Ink("C9C2B8"),7);
+                    PlayHero("Dash",1.5f,true);Sfx("dash");
                 }
                 else if(charge&&special>=100)
                 {
@@ -85,46 +95,71 @@ namespace PocketDungeon
                     if(journal.special>0)Cast(journal.special,true);
                     else
                     {
-                        action=4;actionTime=.68f;invincible=.75f;dash=Aim(move,9);landed=false;PlayHero("Charge");Sfx("slam");
+                        action=4;actionTime=.55f;invincible=.75f;dash=Aim(move,9);forward=dash;
+                        landed=false;PlayHero("Charge",1.6f,true);Sfx("slam");
                     }
                 }
                 else if(skill&&cooldown<=0)
                 {
                     if(SkillSlot>0)Cast(SkillSlot,false);
-                    else{action=2;actionTime=1.5f;cooldown=3.5f*(1-journal.attributes[4]*.03f);PlayHero("Block");}
+                    else
+                    {
+                        action=2;actionTime=1.6f;cooldown=(3.5f+1.6f)*(1-journal.attributes[4]*.03f);
+                        forward=Aim(move,8);
+                        PlayHero("Block",1f,false);
+                    }
                     if(journal.attributes[4]>=5)special=Mathf.Min(100,special+10);
                 }
                 else if(attackHeld&&(action==0||action==2))
                 {
                     if(comboTime<=0)combo=0;
-                    forward=Aim(move,4);action=1;landed=false;
+                    forward=Aim(move,4);
+                    action=1;landed=false;
                     float rate=journal.Rate*(radiant>0?1.30f:1);
                     attackTime=(combo==2 ? .34f:.18f)/rate;
                     actionTime=(combo==2 ? .62f:.40f)/rate;
-                    PlayHero(combo==0?"Attack_A":combo==1?"Attack_B":"Attack_C");Sfx("swing");
+                    float animSpeed=(combo==2?1.55f:1.35f)*rate;
+                    PlayHero(combo==0?"Attack_A":combo==1?"Attack_B":"Attack_C",animSpeed,true);Sfx("swing");
                 }
             }
             if(action==0&&move.sqrMagnitude>.02f)forward=move.normalized;
+            if(action==2&&move.sqrMagnitude>.02f)forward=move.normalized;
             if(action is 3 or 4)forward=dash;
-            hero.rotation=Quaternion.LookRotation(forward);
-            float factor=action switch {1=>.29f,2=>.47f,3=>1,4=>1,_=>1};
-            Vector3 velocity=action==3?dash*14:action==4?dash*13:move*journal.Move*factor*(chill>0 ? .64f:1);
-            if(pullTime>0){pullTime-=dt;velocity+=Flat(pullCenter-hero.position).normalized*3.4f;}
+            float targetYaw=Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg;
+            float smoothYaw=Mathf.LerpAngle(hero.eulerAngles.y,targetYaw,1f-Mathf.Exp(-18f*dt));
+            hero.rotation=Quaternion.Euler(0f,smoothYaw,0f);
+
             var tile=board.Tiles[Board.Key(hero.position)];
-            if (selectedBook == 0 && tile.c is "m" or "q") velocity *= tile.c == "q" ? .47f : .67f;
-            if (selectedBook == 1 && tile.c == "m" && !tile.bridge && action != 3) velocity *= .55f;
-            if (selectedBook == 3 && tile.c == "q" && action != 3)
-                velocity *= Mathf.Lerp(.65f,.29f,Mathf.Clamp01(sinkTime += dt));
-            else sinkTime = 0;
-            if (selectedBook == 6 && tile.c is "a" or "b" && action != 3) velocity *= .87f;
-            if (tile.c == "i" && action is not (3 or 4))
-                velocity = Vector3.Lerp(heroMomentum,velocity,dt * (selectedBook == 4 ? 1.22f : 3f));
-            heroMomentum=velocity;
+            bool inMud=(selectedBook==1 && tile.c=="m" && !tile.bridge) || (selectedBook==0 && tile.c=="m");
+            bool inSand=(selectedBook==3 && tile.c=="q") || (selectedBook==0 && tile.c=="q");
+            bool onIce=tile.c=="i";
+            float mudMult=inMud ? .55f : 1f;
+            float chillMult=chill>0 ? .65f : 1f;
+            float sandMult=1f;
+            if(inSand && action!=3)
+                sandMult=selectedBook==3 ? Mathf.Lerp(.65f,.29f,Mathf.Clamp01(sinkTime+=dt)) : .47f;
+            else sinkTime=0;
+            float heatMult=(selectedBook==6 && tile.c is "a" or "b" && action!=3) ? .87f : 1f;
+
+            Vector3 velocity;
+            if(action==3) velocity=dash*14f;
+            else if(action==4) velocity=dash*17f;
+            else if(action==1) velocity=(!landed ? forward*2.6f : Vector3.zero)+move*(journal.Move*.20f);
+            else if(action==2) velocity=move*(journal.Move*.45f*mudMult*chillMult*sandMult);
+            else
+            {
+                Vector3 want=move*(journal.Move*mudMult*chillMult*sandMult*heatMult);
+                float glideK=onIce ? (selectedBook==4 ? 1.7f : 3.5f) : 30f;
+                heroMomentum=Vector3.Lerp(heroMomentum,want,1f-Mathf.Exp(-glideK*dt));
+                velocity=heroMomentum;
+            }
+            if(action is 1 or 2 or 3 or 4) heroMomentum=velocity;
+            if(pullTime>0){pullTime-=dt;velocity+=Flat(pullCenter-hero.position).normalized*3.4f;}
             var before=hero.position;
             hero.position=Move(before,velocity*dt);
             if(hero.position==before&&velocity.sqrMagnitude>.03f)
                 hero.position=Move(Move(before,new Vector3(velocity.x*dt,0,0)),new Vector3(0,0,velocity.z*dt));
-            if(action==0)PlayHero(velocity.sqrMagnitude>.1f?"Running_A":"Idle_A");
+            if(action==0)PlayHero(move.sqrMagnitude>.01f?"Running_A":"Idle_A",1f,false);
 
             if(action==1&&!landed)
             {
@@ -134,7 +169,7 @@ namespace PocketDungeon
             if(action==4)
                 foreach(var foe in foes.ToArray())if(foe.hp>0&&Distance(foe.body.position,hero.position)<2&&!charged.Contains(foe))
                 {
-                    charged.Add(foe);Damage(foe,journal.Damage*3.8f);foe.stun=1.2f;
+                    charged.Add(foe);Damage(foe,journal.Damage*3.8f);foe.stun=1.2f;hitStop=.08f;shake=.2f;
                 }
             actionTime-=dt;
             if(action!=0&&actionTime<=0)
@@ -143,7 +178,11 @@ namespace PocketDungeon
                 charged.Clear();action=0;
             }
             if(use)UseNearest();
-            if(health<=0)Finish(false);
+            if(health<=0)
+            {
+                PlayHero("Death_A",1f,true);
+                if(captureMode)Finish(false);else dying=1.15f;
+            }
         }
 
         Vector3 heroMomentum;
@@ -151,30 +190,28 @@ namespace PocketDungeon
         Vector3 Aim(Vector3 move,float reach)
         {
             Vector3 axis=move.sqrMagnitude>.04f?move.normalized:forward;
-            var foe=foes.Where(x=>x.hp>0&&Distance(x.body.position,hero.position)<reach &&
-                Vector3.Dot(Flat(x.body.position-hero.position).normalized,axis)>-.25f)
-                .OrderBy(x=>Distance(x.body.position,hero.position)).FirstOrDefault();
-            if(foe!=null)return Flat(foe.body.position-hero.position).normalized;
+            // Same assist as the original: closest foe, with a bonus for the one the stick points at.
+            Opponent foe=null;float best=float.MaxValue;
+            foreach(var x in foes)
+            {
+                if(x.hp<=0)continue;
+                Vector3 to=Flat(x.body.position-hero.position);
+                float gap=to.magnitude-x.data.radius;
+                if(gap>reach)continue;
+                float score=gap+3*Mathf.Abs(x.body.position.y-hero.position.y);
+                if(move.sqrMagnitude>.01f)score-=Vector3.Dot(to.normalized,move.normalized)*2;
+                if(score<best){best=score;foe=x;}
+            }
+            if(foe!=null&&Distance(foe.body.position,hero.position)>.05f)return Flat(foe.body.position-hero.position).normalized;
             var target=NearestTarget(2.7f,-.25f);
             return target!=null&&target.owner.found&&Distance(target.position,hero.position)>.2f?Flat(target.position-hero.position).normalized:axis;
-        }
-        void PlayHero(string name)
-        {
-            if(!costume)return;
-            var animation=costume.GetComponentInChildren<Animation>();
-            if(!animation)return;
-            foreach(AnimationState clip in animation)
-                if(clip.name.Contains(name,StringComparison.OrdinalIgnoreCase))
-                {
-                    if(!animation.IsPlaying(clip.name))animation.CrossFade(clip.name,.09f);
-                    return;
-                }
         }
         void HeroHit()
         {
             HitMissionProp();
             int weapon=journal.weapon;
             float reach=weapon==2?7.5f:combo==2?3:2.5f;
+            if(weapon!=2) SpawnSwoosh(hero.position, forward, reach, combo==2 ? 190f : 130f, new Color(.95f,.97f,1f,.70f));
             float strength=journal.Damage*(combo==2?1.8f:1)*(blessings.Contains("furia")?FuryPool:1);
             strength*=1+steelStacks*.10f;
             if(weapon==2)
@@ -191,7 +228,8 @@ namespace PocketDungeon
                 bool crit=UnityEngine.Random.value<Mathf.Min(.6f,journal.Crit+MissionCrit(foe))+(weapon==5&&Vector3.Dot(foe.body.forward,delta.normalized)>.6f ? .25f:0);
                 crit|=shadowCrit>0;
                 float damage=strength*(crit?1.5f+journal.attributes[1]*.06f:1);
-                Damage(foe,damage);
+                Damage(foe,damage,false,crit);
+                hitStop=combo==2?.08f:.045f;shake=Mathf.Max(shake,combo==2?.2f:.08f);
                 if(radiant>0 || (crit&&journal.nodes[18]>0))health=Mathf.Min(MaxNow,health+(radiant>0?2:2.5f));
                 if(blessings.Contains("brasa")||anvilBurn||weapon==3||journal.SetBook==1)foe.burn=3;
                 if(weapon==1&&combo==2)
@@ -237,7 +275,10 @@ namespace PocketDungeon
             if(lanternGuard)amount*=.7f;
             NoteMissionDamage();
             float absorbed=Mathf.Min(barrier,amount);barrier-=absorbed;
-            health-=amount-absorbed;invincible=.28f;
+            health-=amount-absorbed;invincible=.35f;
+            FlashModel(costume,new Color(2.4f,.55f,.45f),.2f);
+            PopNumber(hero.position+Vector3.up*2.5f,amount-absorbed,Ink("FF6B5E"),.17f);
+            shake=Mathf.Max(shake,.2f);
             Sfx("hurt");
         }
         void Spawn(string kind,Vector3 p,bool boss=false)
@@ -247,17 +288,34 @@ namespace PocketDungeon
             if(data==null)return;
             var body=new GameObject(data.title??kind).transform;body.SetParent(world);body.position=p;
             float scale=(data.scale>0?data.scale:1)*(elite?1.35f:1);
-            if(!Model(data.model,p,body,(boss?1.8f:1.55f)*scale,180))
+            var spawnedModel = NativeModel(data.model,p,body,scale,0);
+            var foe=new Opponent{body=body,data=data,boss=boss,elite=elite,rest=.65f,phase=1,lastPos=p,clock=foes.Count*.7f};
+            if(!spawnedModel)
                 Primitive(PrimitiveType.Sphere,"Corpo",p+Vector3.up*scale,new Vector3(scale,scale*1.7f,scale),Ink(data.color??"AA7368"),body);
+            else
+            {
+                foe.model=spawnedModel.transform;
+                foe.rigged=SetupCharacterAnim(spawnedModel);
+                if(foe.rigged){foe.emerge=.5f;PlayChar(foe.model,"Spawn_Ground",2.2f,true);}
+            }
             float hp=data.hp*book.hp*HealthScale*(elite?3.2f:1);
-            foes.Add(new Opponent{body=body,data=data,hp=hp,max=hp,boss=boss,elite=elite,rest=.65f,phase=1});
+            foe.hp=foe.max=hp;
+            foes.Add(foe);
         }
-        void Damage(Opponent foe,float amount)
+        void Damage(Opponent foe,float amount,bool tick=false,bool crit=false)
         {
             if(foe.hp<=0)return;
             amount*=MissionDamage(foe);
             foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+journal.attributes[4]*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
+            if(!tick&&foe.model)
+            {
+                FlashModel(foe.model,new Color(3.2f,3.2f,3.2f),.09f);
+                PopNumber(foe.body.position+Vector3.up*(1.8f*Mathf.Max(1,foe.data.scale)),amount,crit?Ink("FFD84A"):Color.white,crit?.24f:.18f);
+                Burst(foe.body.position+Vector3.up*.9f,Ink(foe.data.model.Contains("skeletons/")?"EDE3CF":"C2485A"),5);
+                if(foe.rigged&&!foe.boss&&foe.windup<=0&&foe.hp>0){foe.flinch=.35f;foe.swing=0;PlayChar(foe.model,"Hit_B",2.4f,true);}
+            }
             if(foe.hp>0)return;
+            Fell(foe);
             Vector3 p=foe.body.position;
             DropEnemyLoot(foe, p);
             journal.GainExperience(foe.boss?180:Mathf.Max(5,foe.data.gold*3));
@@ -274,6 +332,13 @@ namespace PocketDungeon
             foreach(var e in foes.ToArray())
             {
                 if(e.hp<=0)continue;
+                if(e.boss&&e.phase<3&&e.hp/e.max<(e.phase==1 ? .66f:.33f))
+                {
+                    e.phase++;
+                    foreach(var kind in e.data.helpers[e.phase-2].kinds)Spawn(kind,SpawnSpot(fighting));
+                    Say($"{e.data.title} · fase {e.phase}");
+                }
+                if(e.emerge>0){e.emerge-=dt;e.rest-=dt;continue;}
                 if(e.jumpTime>0)
                 {
                     e.jumpTime-=dt;
@@ -281,18 +346,12 @@ namespace PocketDungeon
                     e.body.position=Vector3.Lerp(e.jumpFrom,e.jumpTo,t)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*e.jumpArc);
                     continue;
                 }
-                if(e.burn>0){e.burn-=dt;Damage(e,dt*journal.Damage*(doubledBlessing=="brasa"?.60f:.30f));if(e.hp<=0)continue;}
+                if(e.burn>0){e.burn-=dt;Damage(e,dt*journal.Damage*(doubledBlessing=="brasa"?.60f:.30f),true);if(e.hp<=0)continue;}
                 e.stun-=dt;e.slow-=dt;e.mark-=dt;
                 if(e.stun>0)continue;
                 var p=e.body.position;
                 Vector3 delta=Flat(hero.position-p);
                 float range=delta.magnitude;
-                if(e.boss&&e.phase<3&&e.hp/e.max<(e.phase==1 ? .66f:.33f))
-                {
-                    e.phase++;
-                    foreach(var kind in e.data.helpers[e.phase-2].kinds)Spawn(kind,SpawnSpot(fighting));
-                    Say($"{e.data.title} · fase {e.phase}");
-                }
                 if(e.windup>0)
                 {
                     e.windup-=dt;
@@ -304,6 +363,7 @@ namespace PocketDungeon
                 if(range<reach&&e.rest<=0 && !ConstructionBlocks(p, Vector3.Lerp(p, hero.position, .94f)))
                 {
                     e.aim=hero.position; e.windup=e.boss ? .48f:Mathf.Max(.34f,e.data.windup);
+                    StartWindup(e);
                     continue;
                 }
                 bool blocked = ConstructionBlocks(p, p + delta.normalized * Mathf.Min(range, 5f));
@@ -331,7 +391,11 @@ namespace PocketDungeon
                         }
                     }
                     e.body.position=next;
-                    if(direction.sqrMagnitude>.01f)e.body.rotation=Quaternion.LookRotation(direction);
+                    if(direction.sqrMagnitude>.01f)
+                    {
+                        float foeYaw=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
+                        e.body.rotation=Quaternion.Euler(0f,Mathf.LerpAngle(e.body.eulerAngles.y,foeYaw,1f-Mathf.Exp(-14f*dt)),0f);
+                    }
                 }
             }
         }
@@ -347,8 +411,10 @@ namespace PocketDungeon
                 if(e.data.attack is "shoot" or "lob")Schedule(e.data.attack=="lob"?e.aim:p,axis,1.1f,e.data.reach,.50f,dmg,false,e.data.attack=="shoot");
                 else if(e.data.attack is "leap" or "jump")
                 {
-                    e.body.position=Move(p,axis*Mathf.Min(2,Distance(p,e.aim)*.7f));
-                    Schedule(e.body.position,axis,e.data.attack=="jump"?2.2f:1.45f,2,.33f,dmg,false,false);
+                    // Same landing spot as before, now reached through the air.
+                    e.jumpFrom=p;e.jumpTo=Move(p,axis*Mathf.Min(2,Distance(p,e.aim)*.7f));
+                    e.jumpTime=e.jumpDuration=.33f;e.jumpArc=e.data.attack=="jump"?1.8f:.9f;
+                    Schedule(e.jumpTo,axis,e.data.attack=="jump"?2.2f:1.45f,2,.33f,dmg,false,false);
                 }
                 else Schedule(p+axis*.85f,axis,e.data.attack=="slam"?2.65f:1.4f,2,.27f,dmg,false,false);
                 return;
@@ -365,7 +431,8 @@ namespace PocketDungeon
             var size=line?new Vector3(width*2,.045f,length):new Vector3(width*2,.035f,width*2);
             var mark=Primitive(line?PrimitiveType.Cube:PrimitiveType.Cylinder,"Área de impacto",p+(line?axis*length*.5f:Vector3.zero),size,color,world);
             if(line&&axis.sqrMagnitude>.01f)mark.transform.rotation=Quaternion.LookRotation(axis);
-            strikes.Add(new Strike{mark=mark,center=p,axis=axis,width=width,length=length,delay=delay,damage=damage,player=friendly,line=line});
+            var fill=PaintWarning(mark,friendly,line);
+            strikes.Add(new Strike{mark=mark,fill=fill,lead=Mathf.Max(delay,.01f),center=p,axis=axis,width=width,length=length,delay=delay,damage=damage,player=friendly,line=line});
         }
         static bool Hits(Strike s,Vector3 point)
         {
@@ -379,7 +446,7 @@ namespace PocketDungeon
         {
             for(int i=strikes.Count-1;i>=0;i--)
             {
-                var s=strikes[i];s.delay-=dt;if(s.delay>0)continue;
+                var s=strikes[i];s.delay-=dt;if(s.delay>0){GrowWarning(s);continue;}
                 strikes.RemoveAt(i);Destroy(s.mark);
                 if(!s.player)BlastMissionProps(s);
                 if(!s.player&&Hits(s,hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position)))

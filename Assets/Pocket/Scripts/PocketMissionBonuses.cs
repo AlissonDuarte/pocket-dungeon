@@ -276,7 +276,7 @@ namespace PocketDungeon
 
         void BuildMissionHelper()
         {
-            missionPlate = SlicedPanel(ui, 22, 170, 412, 60, plate);
+            missionPlate = Fill(ui, 24, 146, 412, 60, NightInk, 0, 1, Card);
             missionPlate.raycastTarget = false;
             missionHelper = missionPlate.rectTransform;
             missionLines = Label("", missionHelper, 18, 9, 380, 40, 18, parchment);

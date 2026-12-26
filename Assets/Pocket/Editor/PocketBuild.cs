@@ -26,8 +26,17 @@ namespace PocketDungeon.Editor
         {
             bool isUi = assetPath.StartsWith("Assets/Resources/Pocket/UI/");
             bool isDecal = assetPath.StartsWith("Assets/Resources/Pocket/Decals/");
-            if (!isUi && !isDecal) return;
             var tex = (TextureImporter)assetImporter;
+            // Flat KayKit swatches: block compression leaves visible squares on the characters.
+            if (assetPath.StartsWith("Assets/Resources/Pocket/Palettes/") && !assetPath.Contains("/PT_"))
+            {
+                tex.textureCompression = TextureImporterCompression.CompressedHQ;
+                tex.filterMode = FilterMode.Trilinear;
+                tex.anisoLevel = 8;
+                tex.maxTextureSize = 2048;
+                return;
+            }
+            if (!isUi && !isDecal) return;
             tex.textureType = TextureImporterType.Default;
             tex.sRGBTexture = true;
             tex.alphaSource = TextureImporterAlphaSource.FromInput;
@@ -64,13 +73,16 @@ namespace PocketDungeon.Editor
                 pipeline=UniversalRenderPipelineAsset.Create(renderer);
                 AssetDatabase.CreateAsset(pipeline,"Assets/Pocket/Pipeline.asset");
             }
-            pipeline.shadowDistance=70;
+            pipeline.shadowDistance=45;pipeline.renderScale=1;
             pipeline.supportsHDR=true;
             pipeline.msaaSampleCount=4;
             var pso = new SerializedObject(pipeline);
             pso.FindProperty("m_AdditionalLightsRenderingMode")?.Let(p => p.intValue = (int)LightRenderingMode.PerPixel);
             pso.FindProperty("m_AdditionalLightsPerObjectLimit")?.Let(p => p.intValue = 8);
             pso.FindProperty("m_AdditionalLightShadowsSupported")?.Let(p => p.boolValue = true);
+            pso.FindProperty("m_SoftShadowsSupported")?.Let(p => p.boolValue = true);
+            pso.FindProperty("m_SoftShadowQuality")?.Let(p => p.intValue = 2);
+            pso.FindProperty("m_MainLightShadowmapResolution")?.Let(p => p.intValue = 4096);
             pso.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(pipeline);
 
@@ -82,6 +94,9 @@ namespace PocketDungeon.Editor
             PlayerSettings.defaultScreenWidth=1600;
             PlayerSettings.defaultScreenHeight=900;
             PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
+            PlayerSettings.resizableWindow=true;
+            QualitySettings.anisotropicFiltering=AnisotropicFiltering.ForceEnable;
+            QualitySettings.globalTextureMipmapLimit=0;
             var settings=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
             if(settings.Length>0)
             {
@@ -186,8 +201,18 @@ namespace PocketDungeon.Editor
             EditorUtility.SetDirty(mat);
         }
 
+        static void ReimportPalettes()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources/Pocket/Palettes" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.Contains("/PT_") || AssetImporter.GetAtPath(path) is not TextureImporter tex || tex.filterMode == FilterMode.Trilinear) continue;
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            }
+        }
         static void ReimportUiAndDecals()
         {
+            ReimportPalettes();
             foreach (string folder in new[] { "Assets/Resources/Pocket/UI", "Assets/Resources/Pocket/Decals" })
             {
                 if (!Directory.Exists(folder)) continue;

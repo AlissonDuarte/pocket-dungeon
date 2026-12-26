@@ -1,0 +1,144 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+
+namespace PocketDungeon
+{
+    // Plays the real game loop at a fixed step and photographs it: stills for the Godot sheet and frames for the GIF.
+    public sealed partial class PocketGame
+    {
+        RenderTexture filmTarget;
+        Texture2D filmPage;
+
+        IEnumerator CaptureFidelity(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            const int fps = 30;
+            Time.captureDeltaTime = 1f / fps;
+            Application.runInBackground = true;
+            journal = new Journal();
+            filmTarget = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            filmPage = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+            view.targetTexture = filmTarget;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = view; canvas.planeDistance = 1;
+
+            if (Environment.CommandLine.Contains("--books-only")) { yield return Books(folder); yield break; }
+            OpenBook(0); yield return Film(40);
+            Still(folder, "idle");
+            touchMove = Vector2.right; yield return Film(15);
+            Still(folder, "correndo");
+            touchMove = Vector2.zero; yield return Film(30);
+            touchAttack = true; yield return Film(7); touchAttack = false;
+            Still(folder, "ataque"); yield return Film(45);
+            touchMove = Vector2.left; yield return Film(3);
+            touchDodge = true; yield return Film(6);
+            Still(folder, "esquiva"); touchMove = Vector2.zero; yield return Film(20);
+
+            // One continuous take: run in, fight, block, dodge, charge.
+            OpenBook(0);
+            EnterZone(1); yield return Film(30);
+            Still(folder, "sala");
+            string film = Path.Combine(folder, "filme"); Directory.CreateDirectory(film);
+            int n = 0;
+            IEnumerator Take(int frames, Action<int> play)
+            {
+                for (int i = 0; i < frames; i++)
+                {
+                    play?.Invoke(i);
+                    // The camera take shows moves, so the traveller must survive it.
+                    if (health < MaxNow * .5f) health = MaxNow;
+                    yield return null;
+                    Still(film, $"f{n++:000}");
+                }
+            }
+            yield return Take(14, _ => touchMove = Vector2.right);
+            yield return Take(12, _ => touchMove = new Vector2(.7f, .7f));
+            yield return Take(16, _ => touchMove = Vector2.left);
+            yield return Take(70, _ =>
+            {
+                var foe = Nearest();
+                touchMove = foe == null ? Vector2.zero : ToFoe(foe, 1.7f);
+                touchAttack = foe != null && Distance(foe.body.position, hero.position) < 2.6f;
+            });
+            Still(folder, "combate");
+            yield return Take(18, i => { touchAttack = false; touchMove = Vector2.left; if (i == 2) touchDodge = true; });
+            yield return Take(26, i => { touchMove = Vector2.zero; if (i == 1) touchSkill = true; });
+            special = 100;
+            yield return Take(30, i =>
+            {
+                var foe = Nearest(); if (foe != null) touchMove = ToFoe(foe, 1);
+                if (i == 3) touchSpecial = true;
+            });
+            yield return Take(16, _ => touchMove = Vector2.zero);
+
+            view.targetTexture = null;
+            Debug.Log("POCKET FIDELITY OK");
+            Application.Quit();
+        }
+
+        // A look at each of the other books, in motion.
+        IEnumerator Books(string folder)
+        {
+            for (int b = 1; b < atlas.books.Length; b++)
+            {
+                OpenBook(b); touchMove = Vector2.zero; yield return Film(6);
+                EnterZone(0); touchMove = new Vector2(.8f, .3f); yield return Film(12);
+                Still(folder, $"livro{b + 1}_{book.theme}"); touchMove = Vector2.zero;
+            }
+            // Every creature, turned to the camera.
+            OpenBook(0); EnterZone(1); yield return Film(2);
+            foreach (var old in foes) Destroy(old.body.gameObject);
+            foes.Clear();
+            var spot = hero.position;
+            for (int i = 0; i < atlas.enemies.Length; i++)
+            {
+                Spawn(atlas.enemies[i].id, spot + new Vector3((i % 7 - 3) * 2.1f, 0, 3.6f - i / 7 * 2.4f));
+                foes[^1].body.rotation = Quaternion.LookRotation(Vector3.back); foes[^1].stun = 99;
+            }
+            hero.position = spot + Vector3.back * 4; CameraFollow(true); health = MaxNow;
+            yield return Film(22); Still(folder, "criaturas");
+            // Close look at the rigged ones: hero, skeletons and the king, all turned to the camera.
+            foreach (var old in foes) Destroy(old.body.gameObject);
+            foes.Clear();
+            Spawn("esqueleto", spot + new Vector3(-2, 0, -2.4f)); Spawn("guerreiro", spot + new Vector3(2, 0, -2.4f));
+            foreach (var f in foes) { f.body.rotation = Quaternion.LookRotation(Vector3.back); f.stun = 99; }
+            forward = Vector3.back; yield return Film(26);
+            view.fieldOfView *= .45f; canvas.enabled = false; Still(folder, "rosto"); canvas.enabled = true; view.fieldOfView /= .45f;
+            OpenHub(); yield return Film(6); Still(folder, "biblioteca");
+            view.targetTexture = null;
+            Debug.Log("POCKET FIDELITY OK");
+            Application.Quit();
+        }
+
+        void EnterZone(int area)
+        {
+            hero.position = ZoneCenter(area); currentArea = area; visited.Add(area);
+            CameraFollow(true);
+        }
+        Opponent Nearest()
+        {
+            Opponent best = null;
+            foreach (var foe in foes)
+                if (foe.hp > 0 && (best == null || Distance(foe.body.position, hero.position) < Distance(best.body.position, hero.position))) best = foe;
+            return best;
+        }
+        Vector2 ToFoe(Opponent foe, float stop)
+        {
+            var way = Flat(foe.body.position - hero.position);
+            return way.magnitude < stop ? Vector2.zero : new Vector2(way.x, way.z).normalized;
+        }
+        IEnumerator Film(int frames) { for (int i = 0; i < frames; i++) yield return null; }
+        void Still(string folder, string name)
+        {
+            Canvas.ForceUpdateCanvases();
+            view.Render();
+            var before = RenderTexture.active; RenderTexture.active = filmTarget;
+            filmPage.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0); filmPage.Apply();
+            RenderTexture.active = before;
+            bool film = name[0] == 'f' && folder.EndsWith("filme");
+            File.WriteAllBytes(Path.Combine(folder, name + (film ? ".jpg" : ".png")), film ? filmPage.EncodeToJPG(92) : filmPage.EncodeToPNG());
+        }
+    }
+}

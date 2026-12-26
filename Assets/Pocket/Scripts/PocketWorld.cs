@@ -56,9 +56,17 @@ namespace PocketDungeon
                 return;
             }
             PocketDungeon.Art.BookArtApplier.Apply(artProfile,sun,view,volume);
+            // Same light recipe as the original world: soft constant fill plus one warm sun from the front left.
+            float glare=book.theme=="gelo"?.74f:1; // snow is already white: keep detail in it
+            sun.color=Ink(look.sun);sun.intensity=look.sun_energy*glare;
+            sun.transform.rotation=Quaternion.Euler(58,-35,0);
+            sun.shadowBias=.04f;sun.shadowNormalBias=.35f;
+            RenderSettings.ambientMode=AmbientMode.Flat;
+            RenderSettings.ambientLight=(Ink(look.ambient).linear*look.ambient_energy*glare).gamma;
             primarySurface=Resources.Load<Material>("Pocket/Surfaces/M_"+artProfile.primaryTexturePrefix);
             secondarySurface=Resources.Load<Material>("Pocket/Surfaces/M_"+artProfile.secondaryTexturePrefix);
             fogDistance=artProfile.fogDensity;
+            if(selectedBook==0)primarySurface=null; // The Crypt wears the original stone tiles instead of cobble.
         }
 
         GameObject PlaceDecal(string decalName, Vector3 pos, float size, float yaw, Color tint, Transform parent)
@@ -203,6 +211,12 @@ namespace PocketDungeon
                     var surface = useSecondary ? secondarySurface : primarySurface;
                     var slabRenderer = slab.GetComponent<Renderer>();
                     if(surface)slabRenderer.sharedMaterial=surface;
+                    if(selectedBook==0&&!useSecondary)
+                    {
+                        int pick=Mathf.Abs(t.Key.x*73856093^t.Key.y*19349663)>>3;
+                        NativeModel(pick%3==2?"dungeon/floor_tile_large_rocks":"dungeon/floor_tile_large",
+                            center+Vector3.down*.045f,staticRoot,1,(pick/3%4)*90);
+                    }
                     if (selectedBook == 1 && !useSecondary && primarySurface)
                         swampMudTiles.Add(center);
                     else if (UsesContinuousFloor(t))
@@ -255,8 +269,10 @@ namespace PocketDungeon
                     }
                     else if (t.c == "." && rng.NextDouble() < (selectedBook == 1 ? 0.49 : 0.28))
                     {
-                        PlaceDecal(floorDecal, center + new Vector3((float)(rng.NextDouble() - 0.5) * 1.2f, 0.018f, (float)(rng.NextDouble() - 0.5) * 1.2f),
+                        // The dice are always rolled so the rest of the scenery keeps its places.
+                        var cracks = PlaceDecal(floorDecal, center + new Vector3((float)(rng.NextDouble() - 0.5) * 1.2f, 0.018f, (float)(rng.NextDouble() - 0.5) * 1.2f),
                             2.4f + (float)rng.NextDouble() * 1.3f, rng.Next(4) * 90f, decalTint, staticRoot);
+                        if (selectedBook == 0 && cracks) cracks.SetActive(false);
                     }
                 }
 
@@ -863,6 +879,22 @@ namespace PocketDungeon
             }
             return result;
         }
+        // Real size of the original asset, already in metres. (Imported bounds of skinned files are 100x too big, so they are ignored.)
+        GameObject NativeModel(string key,Vector3 position,Transform parent,float scale,float yaw)
+        {
+            if(string.IsNullOrWhiteSpace(key))return null;
+            key=key.Replace("res://assets/","").Replace(".gltf","").Replace(".glb","");
+            if(!models.TryGetValue(key,out var asset))models[key]=asset=Resources.Load<GameObject>("Pocket/Models/"+key);
+            if(!asset)return null;
+            var turn=Quaternion.Euler(0,yaw,0);
+            var result=Instantiate(asset,position+turn*asset.transform.localPosition*scale,turn*asset.transform.localRotation,parent);
+            result.name=asset.name;
+            result.transform.localScale=asset.transform.localScale*scale;
+            foreach(var part in result.GetComponentsInChildren<Renderer>(true))
+                if(part.name.IndexOf("Icosphere",StringComparison.OrdinalIgnoreCase)>=0)part.gameObject.SetActive(false);
+            ApplyModelSurfaces(key,result.GetComponentsInChildren<Renderer>());
+            return result;
+        }
         GameObject Box(string name,Vector3 p,Vector3 size,Color color,Transform parent)
             =>Primitive(PrimitiveType.Cube,name,p,size,color,parent);
         GameObject Primitive(PrimitiveType type,string name,Vector3 p,Vector3 size,Color color,Transform parent)
@@ -890,7 +922,7 @@ namespace PocketDungeon
         {
             var light=new GameObject("Lume",typeof(Light)).GetComponent<Light>();
             light.transform.SetParent(world);light.transform.position=p;
-            light.type=LightType.Point;light.color=color;light.range=range;light.intensity=intensity;
+            light.type=LightType.Point;light.color=color;light.range=range;light.intensity=intensity*(mode==0?1:selectedBook==0?.36f:.75f);
             if (castShadows)
             {
                 light.shadows = LightShadows.Soft;

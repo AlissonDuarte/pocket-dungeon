@@ -55,6 +55,8 @@ namespace PocketDungeon
             if(Array.IndexOf(arguments,"--verify")>=0){StartCoroutine(VerifyPlayer());return;}
             int swampCapture=Array.IndexOf(arguments,"--capture-swamp");
             if(swampCapture>=0&&swampCapture+1<arguments.Length){StartCoroutine(CaptureSwamp(arguments[swampCapture+1]));return;}
+            int fidelity=Array.IndexOf(arguments,"--capture-fidelity");
+            if(fidelity>=0&&fidelity+1<arguments.Length){StartCoroutine(CaptureFidelity(arguments[fidelity+1]));return;}
             int capture=Array.IndexOf(arguments,"--capture");
             if(capture>=0&&capture+1<arguments.Length){StartCoroutine(CaptureSet(arguments[capture+1]));return;}
             previewUnlocked=Array.Exists(arguments,a=>a=="--tudo");
@@ -82,7 +84,7 @@ namespace PocketDungeon
             ClearSwampReflection();
             ClearMacroTerrain();
             constructionColliders.Clear();
-            loot.Clear();
+            loot.Clear(); ResetPresentation();
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
             carried.Clear(); delivered.Clear(); blessings.Clear(); goalArrow=null;
@@ -147,7 +149,8 @@ namespace PocketDungeon
             hubHero = new GameObject("Viajante da biblioteca").transform;
             hubHero.SetParent(libRoot, false);
             hubHero.SetPositionAndRotation(new Vector3(-4.62f, 0, -1.74f), Quaternion.Euler(0, 22f, 0));
-            Model("models/guardian", hubHero.position, hubHero, 1.85f, 202f);
+            var hubModel = Model("models/guardian", hubHero.position, hubHero, 1.85f, 202f);
+            if (hubModel) { SetupCharacterAnim(hubModel); PlayChar(hubHero, "Idle_A"); }
             Glow(new Vector3(-5.8f, 2.6f, -5.0f), Ink("FDE3BD"), 6f, 3.1f);
             RefreshHubOutfit();
 
@@ -185,23 +188,27 @@ namespace PocketDungeon
             BuildMap();
             var spawn=book.cells.FirstOrDefault(t=>t.c=="P"&&t.area==0) ?? book.cells.First(t=>t.area==0);
             hero=new GameObject("Viajante").transform; hero.SetParent(world); hero.position=board.Center(spawn);
-            costume=Model("models/guardian",hero.position,hero,1.75f,180)?.transform;
+            costume=NativeModel("models/guardian",hero.position,hero,1f,0)?.transform;
             if(!costume)costume=Box("Viajante",hero.position+Vector3.up*.86f,new Vector3(.65f,1.72f,.55f),Ink("DFBA76"),hero).transform;
-            PlaceDecal("decal_heroi_anel", hero.position + Vector3.up * 0.03f, 1.75f, 0f, new Color(1f, 1f, 1f, 0.88f), hero);
+            else { SetupCharacterAnim(costume.gameObject,true); PlayHero("Idle_A", 1f, true); }
             if(journal.skin>0 && new MockPocketStore(false).Unlocked("dlc.skin.capas_biblioteca"))
             {
                 var cloak=Box("Capa cosmética",hero.position+new Vector3(0,.96f,-.29f),new Vector3(.63f,1.08f,.06f),Ink("65519B"),hero);
                 cloak.transform.localRotation=Quaternion.Euler(-9,0,0);
             }
-            AttachOutfit(hero, EquippedOutfit());
+            // Clothes and trinkets were sewn for a 1.75 m traveller; the native model is 2.31 m tall.
+            var worn=AttachOutfit(hero, EquippedOutfit());
+            if(worn)worn.localScale=Vector3.one*1.32f;
             AttachMissionCosmetics(hero, false);
+            var trinkets=hero.Find("Enfeites");
+            if(trinkets)trinkets.localScale=Vector3.one*1.32f;
             goalArrow=Primitive(PrimitiveType.Cylinder,"Objetivo",hero.position,Vector3.one*.18f,Ink("EFBD52"),world).transform;
             var arrow=new GameObject("Seta dourada",typeof(TextMesh)).GetComponent<TextMesh>();
             arrow.transform.SetParent(goalArrow,false); arrow.transform.localRotation=Quaternion.Euler(90,0,0);
             arrow.characterSize=1.5f; arrow.fontSize=52; arrow.text="↑"; arrow.color=Ink("FFD468"); arrow.anchor=TextAnchor.MiddleCenter;
             cameraVelocity=Vector3.zero;
             visited.Add(0); cleared.Add(0);
-            SetupMissions();
+            SetupMissions(); WakeResidents();
             BuildPlayUI(); CameraFollow(true);
         }
         void skillTimerReset()
@@ -219,11 +226,19 @@ namespace PocketDungeon
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
             float dt=Mathf.Min(Time.deltaTime,.045f);
+            if(dying>0)
+            {
+                dying-=dt;AnimatePresentation(dt);CameraFollow(false);
+                if(dying<=0)Finish(false);
+                return;
+            }
+            AnimatePresentation(dt);
+            if(hitStop>0){hitStop-=dt;dt*=.05f;}
             time+=dt; statusClock-=dt;
             if(UpdateRide(dt)){CameraFollow(false);return;}
             ReadInput(dt);
             UpdateProgress(dt);
-            UpdateFoes(dt);
+            UpdateFoes(dt);AnimateFoes(dt);TurnResidents(dt);
             UpdateHazards(dt);
             UpdateLoot(dt);
             UpdateMissions(dt);
@@ -262,21 +277,67 @@ namespace PocketDungeon
             return true;
         }
 
+        float camZoom = 19.5f, camPitch = 54f, camChase, camYaw;
+        Vector3 camFocus, camAhead;
+
         void CameraFollow(bool snap)
         {
             if(!hero)return;
-            bool boss=fighting>=0&&book.areas[fighting].type=="chefe";
-            Vector3 focus=hero.position+Vector3.up*.85f;
-            var opponent=foes.Find(e=>e.boss&&e.hp>0);
-            Vector3 look=boss&&opponent!=null?Flat(opponent.body.position-hero.position).normalized:forward;
-            bool passage=board.Tiles.TryGetValue(Board.Key(hero.position),out var tile)&&tile.area<0&&!tile.bridge;
-            Vector3 offset=boss?-look*6.7f+Vector3.up*3.1f:passage?new Vector3(0,11.0f,-10.5f):new Vector3(0,14.6f,-12.8f);
-            float fov=boss?58:passage?44:49;
-            view.fieldOfView=snap?fov:Mathf.Lerp(view.fieldOfView,fov,Time.deltaTime*3.3f);
-            var p=focus+offset;
-            view.transform.position=snap?p:Vector3.SmoothDamp(view.transform.position,p,ref cameraVelocity,boss ? .25f:.20f);
-            var target=Quaternion.LookRotation(focus+(boss?look*3.6f:passage?forward*1.35f:Vector3.zero)-view.transform.position);
-            view.transform.rotation=snap?target:Quaternion.Slerp(view.transform.rotation,target,Time.deltaTime*9);
+            float dt = snap ? 1f : Mathf.Min(Time.deltaTime, .045f);
+            bool hasTile = board.Tiles.TryGetValue(Board.Key(hero.position), out var tile);
+            bool inArea = hasTile && tile.area >= 0;
+            bool big = inArea && book.areas[tile.area].type == "chefe";
+            float targetZoom = !inArea ? 15.0f : (big ? 23.5f : 19.5f);
+            float targetPitch = !inArea ? 47.0f : (big ? 56.0f : 54.0f);
+            float lead = inArea ? 1.0f : 2.4f;
+
+            float k = snap ? 1f : 1f - Mathf.Exp(-2.6f * dt);
+            camZoom = Mathf.Lerp(camZoom, targetZoom, k);
+            camPitch = Mathf.Lerp(camPitch, targetPitch, k);
+            Vector3 flatVel = Flat(heroMomentum);
+            Vector3 clampedVel = Vector3.ClampMagnitude(flatVel, 1f);
+            camAhead = Vector3.Lerp(camAhead, clampedVel * lead, k);
+            camFocus = Vector3.Lerp(camFocus, hero.position, snap ? 1f : 1f - Mathf.Exp(-11.0f * dt));
+
+            float a = camPitch * Mathf.Deg2Rad;
+            Vector3 abovePos = camFocus + camAhead + new Vector3(0f, 0.9f + Mathf.Sin(a) * camZoom, -Mathf.Cos(a) * camZoom);
+            Quaternion aboveRot = Quaternion.Euler(camPitch, 0f, 0f);
+
+            var opponent = foes.Find(e => e.boss && e.hp > 0);
+            bool duel = fighting >= 0 && book.areas[fighting].type == "chefe" && opponent != null;
+            camChase = snap ? (duel ? 1f : 0f) : Mathf.MoveTowards(camChase, duel ? 1f : 0f, dt / 1.2f);
+            if (duel)
+            {
+                Vector3 toBoss = Flat(opponent.body.position - hero.position);
+                if (toBoss.magnitude >= 1.6f)
+                {
+                    float wantYaw = Mathf.Atan2(toBoss.x, toBoss.z) * Mathf.Rad2Deg;
+                    float gap = Mathf.DeltaAngle(camYaw, wantYaw);
+                    camYaw += Mathf.Clamp(gap * (1f - Mathf.Exp(-4f * dt)), -149f * dt, 149f * dt);
+                }
+            }
+            else if (camChase <= 0f) camYaw = 0f;
+            else camYaw = Mathf.LerpAngle(camYaw, 0f, k);
+
+            float t = Mathf.SmoothStep(0f, 1f, camChase);
+            view.fieldOfView = Mathf.Lerp(36.0f, 58.0f, t);
+            if (t > 0.001f)
+            {
+                Vector3 forwardBoss = new Vector3(Mathf.Sin(camYaw * Mathf.Deg2Rad), 0f, Mathf.Cos(camYaw * Mathf.Deg2Rad));
+                Vector3 behindPos = camFocus - forwardBoss * 7.6f + Vector3.up * 4.5f;
+                Quaternion behindRot = Quaternion.LookRotation((camFocus + forwardBoss * 3.5f + Vector3.up * 1.0f) - behindPos);
+                view.transform.SetPositionAndRotation(Vector3.Lerp(abovePos, behindPos, t), Quaternion.Slerp(aboveRot, behindRot, t));
+            }
+            else
+            {
+                view.transform.SetPositionAndRotation(abovePos, aboveRot);
+            }
+            if (shake > .004f)
+            {
+                shake = Mathf.Lerp(shake, 0, 1 - Mathf.Exp(-12 * dt));
+                float beat = Time.time * 60;
+                view.transform.position += view.transform.right * (Mathf.Sin(beat * 1.3f) * shake) + view.transform.up * (Mathf.Sin(beat * 1.7f + 2) * shake);
+            }
         }
         static Color Ink(string hex)
         {

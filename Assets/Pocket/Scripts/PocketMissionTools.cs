@@ -577,7 +577,9 @@ namespace PocketDungeon
         void Reskin(Opponent foe, string model, float size)
         {
             foreach (var part in foe.body.GetComponentsInChildren<Renderer>()) part.enabled = false;
-            Model(model, foe.body.position, foe.body, size, 180);
+            var skin = Model(model, foe.body.position, foe.body, size, 180);
+            if (!skin) return;
+            foe.model = skin.transform; foe.rigged = false; foe.limbs = null;
         }
 
         // A block that advances one tile per push along a straight or bent rail.

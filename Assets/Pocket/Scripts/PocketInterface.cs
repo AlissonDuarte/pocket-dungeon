@@ -12,7 +12,7 @@ namespace PocketDungeon
         Canvas canvas;
         RectTransform ui;
         Font font;
-        Text status, waveText, hint, interact, actionSkill, actionDodge;
+        Text waveText, hint;
         RectTransform life, chargeBar, bossBar, minimap;
         Image mapHero;
         RawImage mapImage;
@@ -102,30 +102,6 @@ namespace PocketDungeon
             if(use!=null)button.onClick.AddListener(()=>use());
             Label(title,image.transform,10,2,w-20,h-4,size,parchment,true,true);
             return button;
-        }
-        Button CircleSlot(string iconKey, string keyLabel, Transform parent, float x, float y, float diameter, Action use, out Text badge)
-        {
-            var ring = UiSprite("ui_slot_circle");
-            var bg = Fill(parent, x, y, diameter, diameter, ring ? Color.white : new Color(.20f, .16f, .24f, .95f), 0, 1, ring);
-            bg.raycastTarget = true;
-            var btn = bg.gameObject.AddComponent<Button>();
-            btn.targetGraphic = bg;
-            if (use != null) btn.onClick.AddListener(() => use());
-
-            var iconSp = UiSprite(iconKey);
-            if (iconSp)
-            {
-                float pad = diameter * 0.24f;
-                var ic = Fill(bg.transform, pad, pad, diameter - pad * 2f, diameter - pad * 2f, Color.white, 0, 1, iconSp);
-                ic.preserveAspect = true;
-            }
-
-            // Badge ui_keycap_badge encaixado fora da borda inferior do anel (sem texto sobreposto ao círculo!)
-            var capSp = UiSprite("ui_keycap_badge", 10f);
-            float capW = keyLabel.Length > 2 ? 46f : 38f, capH = 23f;
-            var cap = Fill(bg.transform, (diameter - capW) * 0.5f, diameter - 5f, capW, capH, Color.white, 0, 1, capSp);
-            badge = Label(keyLabel, cap.transform, 2f, 1f, capW - 4f, capH - 2f, 14, parchment, true, true);
-            return btn;
         }
         void ClearUI()
         {
@@ -262,49 +238,48 @@ namespace PocketDungeon
             journal.Write();DrawBuild();
         }
 
+        Text lifeText, coinText, gemText, bossName;
+        RectTransform bossPanel;
+        static readonly Color NightInk=new(.169f,.133f,.20f,.86f), DeepInk=new(.09f,.065f,.12f,.88f);
+
         void BuildPlayUI()
         {
             ClearUI();
-            var barFrame = UiSprite("ui_bar_frame_9slice", 16f);
-            var barFill = UiSprite("ui_bar_fill", 6f);
+            // Life: the wide rounded red bar of the original, with the numbers inside.
+            var heart=Fill(ui,24,20,58,58,DeepInk,0,1,Disc).rectTransform;
+            Piece("Vida",heart,new Vector2(0,-1),34,Ink("F05A5F"),HeartIcon);
+            var lifeRoom=Fill(ui,90,22,430,40,DeepInk,0,1,Pill).rectTransform;
+            life=Fill(lifeRoom,5,5,LifeWidth,30,Ink("E5484D"),0,1,Pill).rectTransform;
+            var shine=Fill(life,9,4,LifeWidth-18,8,new Color(1,1,1,.20f),0,1,Pill).rectTransform;
+            shine.anchorMin=new Vector2(0,1);shine.anchorMax=Vector2.one;shine.offsetMin=new Vector2(9,-12);shine.offsetMax=new Vector2(-9,-4);
+            lifeText=Label("",lifeRoom,0,0,430,39,21,Color.white,true,true);
+            var chargeRoom=Fill(ui,90,67,300,17,DeepInk,0,1,Pill).rectTransform;
+            chargeBar=Fill(chargeRoom,3,3,ChargeWidth,11,Ink("F2B632"),0,1,Pill).rectTransform;
+            var purse=Fill(ui,24,94,212,38,NightInk,0,1,Pill).rectTransform;
+            Piece("Moedas",purse,new Vector2(-84,0),24,Ink("FFCB4D"),CoinIcon);
+            coinText=Label("",purse,40,0,68,38,19,parchment,true);
+            Piece("Cristais",purse,new Vector2(14,0),24,Ink("7FD8F5"),GemIcon);
+            gemText=Label("",purse,138,0,66,38,19,parchment,true);
+            lootStatus=null;
 
-            var left=SlicedPanel(ui,22,20,412,144,plate).rectTransform;
-            status=Label(book.title,left,20,10,372,34,22,parchment,true);
-            Fill(left,20,50,372,22,Color.white,0,1,barFrame);
-            life=Fill(left,24,54,364,14,new Color(.82f,.28f,.26f),0,1,barFill).rectTransform;
-            Fill(left,20,80,372,16,Color.white,0,1,barFrame);
-            chargeBar=Fill(left,24,83,0,10,golden,0,1,barFill).rectTransform;
+            var place=Fill(ui,-190,18,380,42,NightInk,.5f,1,Pill).rectTransform;
+            waveText=Label("",place,14,0,352,41,20,parchment,true,true);
+            bossPanel=Fill(ui,-270,68,540,30,DeepInk,.5f,1,Pill).rectTransform;
+            bossBar=Fill(bossPanel,4,4,BossWidth,22,Ink("9B59D0"),0,1,Pill).rectTransform;
+            bossPanel.gameObject.SetActive(false);
 
-            lootStatus=Label("",left,24,100,366,28,18,golden,true);
-
-            var top=SlicedPanel(ui,-250,18,500,86,plate,.5f).rectTransform;
-            waveText=Label("",top,12,6,476,38,22,parchment,true,true);
-            Fill(top,22,50,456,18,Color.white,0,1,barFrame);
-            bossBar=Fill(top,26,53,0,12,new Color(.78f,.32f,.48f),0,1,barFill).rectTransform;
-
-            hint=Label("",ui,-360,112,720,42,21,golden,true,true);hint.rectTransform.anchorMin=hint.rectTransform.anchorMax=new Vector2(.5f,1);
+            hint=Label("",ui,-360,106,720,42,21,golden,true,true);hint.rectTransform.anchorMin=hint.rectTransform.anchorMax=new Vector2(.5f,1);
             BuildMinimap();
+            var pause=Fill(ui,-262,22,44,44,NightInk,1,1,Disc);
+            pause.raycastTarget=true;
+            Fill(pause.transform,14,13,5,18,parchment,0,1,Card);Fill(pause.transform,25,13,5,18,parchment,0,1,Card);
+            var stop=pause.gameObject.AddComponent<Button>();stop.targetGraphic=pause;
+            stop.onClick.AddListener(()=>{if(mode==1){mode=5;DrawPause();}});
             BuildMissionHelper();
-
-            var stickRing = UiSprite("ui_slot_circle");
-            var stick=Fill(ui,28,-182,150,150,new Color(1f,1f,1f,.62f),0,0,stickRing);
-            stick.raycastTarget=true;
-            BindPointer(stick.gameObject, e=>Stick(e,stick.rectTransform),e=>touchMove=Vector2.zero,e=>Stick(e,stick.rectTransform));
-
-            var actions=R("Comandos",ui,-402,-246,378,224,1,0);
-            var attack=CircleSlot("icon_ataque", "J", actions, 252, 92, 106, null, out _);
-            BindPointer(attack.gameObject,e=>touchAttack=true,e=>touchAttack=false);
-            CircleSlot("icon_skill", "K", actions, 142, 110, 90, () => touchSkill = true, out actionSkill);
-            CircleSlot("icon_esquiva", "SPC", actions, 250, -4, 84, () => touchDodge = true, out actionDodge);
-            CircleSlot("icon_especial", "I", actions, 146, 4, 84, () => touchSpecial = true, out _);
-            CircleSlot("icon_interagir", "E", actions, 34, 114, 84, () => touchUse = true, out interact);
+            BuildTouchControls();
             DrawPlayStatus();
         }
-        void Stick(PointerEventData e,RectTransform stick)
-        {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(stick,e.position,e.pressEventCamera,out var p);
-            touchMove=Vector2.ClampMagnitude((p-stick.rect.center)/55,1);
-        }
+        const float LifeWidth=420, ChargeWidth=294, BossWidth=532;
         static void BindPointer(GameObject target,Action<PointerEventData> down,Action<PointerEventData> up,Action<PointerEventData> drag=null)
         {
             var trigger=target.AddComponent<EventTrigger>();
@@ -318,29 +293,36 @@ namespace PocketDungeon
         }
         void DrawPlayStatus()
         {
-            if(mode!=1||!status)return;
-            lootStatus.text=$"Moedas  {journal.gold}      Cristais  {journal.earnedCrystals}";
-            status.text=$"{book.title}   {Mathf.CeilToInt(Mathf.Max(0,health))}/{Mathf.CeilToInt(MaxNow)}";
-            life.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,364*Mathf.Clamp01(health/MaxNow));
-            chargeBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,364*Mathf.Clamp01(special/100));
+            if(mode!=1||!lifeText)return;
+            float left=Mathf.Clamp01(health/MaxNow);
+            lifeText.text=$"{Mathf.CeilToInt(Mathf.Max(0,health))} / {Mathf.CeilToInt(MaxNow)}";
+            Stretch(life,LifeWidth*left);
+            Stretch(chargeBar,ChargeWidth*Mathf.Clamp01(special/100));
+            coinText.text=journal.gold.ToString();gemText.text=journal.earnedCrystals.ToString();
             var boss=foes.Find(e=>e.boss&&e.hp>0);
-            bossBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,boss==null?0:448*boss.hp/boss.max);
+            if(bossPanel.gameObject.activeSelf!=(boss!=null))bossPanel.gameObject.SetActive(boss!=null);
+            if(boss!=null)Stretch(bossBar,BossWidth*Mathf.Clamp01(boss.hp/boss.max));
             waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
             hint.text=statusClock>0?notice:missionPrompt!=""?"Interagir: "+missionPrompt:"";
             DrawMissionHelper();
-            interact.text = "E";
-            actionSkill.text = cooldown > 0 ? $"{cooldown:0.0}" : "K";
-            actionDodge.text = dodgeDelay > 0 ? $"{dodgeDelay:0.0}" : "SPC";
+            DrawTouchControls();
             RefreshMinimap();
         }
+        // A rounded bar narrower than its own caps would fold, so it hides instead.
+        static void Stretch(RectTransform bar,float width)
+        {
+            bar.gameObject.SetActive(width>2);
+            bar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,Mathf.Max(width,12));
+        }        const int MapSize=340;
         void BuildMinimap()
         {
-            minimap=SlicedPanel(ui,-216,20,194,194,plate,1).rectTransform;
-            mapImage=R("Minimapa",minimap,12,12,170,170).gameObject.AddComponent<RawImage>();
+            minimap=Fill(ui,-210,20,190,190,NightInk,1,1,Card).rectTransform;
+            mapImage=R("Minimapa",minimap,10,10,170,170).gameObject.AddComponent<RawImage>();
             mapImage.raycastTarget=false;
-            mapTexture=new Texture2D(96,96,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+            mapTexture=new Texture2D(MapSize,MapSize,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             mapImage.texture=mapTexture;
-            mapHero=Fill(minimap,0,0,7,7,golden);
+            mapHero=Piece("Viajante",mapImage.transform,Vector2.zero,13,Ink("FFD84A"),Disc);
+            mapHero.rectTransform.anchorMin=mapHero.rectTransform.anchorMax=Vector2.zero;
             mapVisited=-1;
         }
         Vector2 MapUv(Vector3 p)
@@ -353,19 +335,21 @@ namespace PocketDungeon
             if(mapVisited!=visited.Count)
             {
                 mapVisited=visited.Count;
-                var pixels=new Color32[96*96];
+                var pixels=new Color32[MapSize*MapSize];
+                float across=Mathf.Max(mapBounds[1].x-mapBounds[0].x,mapBounds[1].z-mapBounds[0].z)+10;
+                int half=Mathf.Max(1,Mathf.CeilToInt(2f/across*MapSize));
                 foreach(var tile in book.cells)
                 {
-                    var uv=MapUv(board.Center(tile))*95;
+                    var uv=MapUv(board.Center(tile))*(MapSize-1);
                     Color32 tint=tile.area<0?Ink("614D63"):(mapRevealed||revealedAreas.Contains(tile.area)||visited.Contains(tile.area))?Ink("C9B396"):Ink("443647");
-                    int u=Mathf.RoundToInt(uv.x),v=95-Mathf.RoundToInt(uv.y);
-                    for(int y=Mathf.Max(0,v-1);y<=Mathf.Min(95,v+1);y++)
-                    for(int x=Mathf.Max(0,u-1);x<=Mathf.Min(95,u+1);x++)pixels[y*96+x]=tint;
+                    int u=Mathf.RoundToInt(uv.x),v=Mathf.RoundToInt(uv.y);
+                    for(int y=Mathf.Max(0,v-half);y<=Mathf.Min(MapSize-1,v+half);y++)
+                    for(int x=Mathf.Max(0,u-half);x<=Mathf.Min(MapSize-1,u+half);x++)pixels[y*MapSize+x]=tint;
                 }
                 mapTexture.SetPixels32(pixels);mapTexture.Apply();
             }
             Vector2 point=MapUv(hero.position);
-            mapHero.rectTransform.anchoredPosition=new Vector2(12+point.x*170-3,-(12+point.y*170-3));
+            mapHero.rectTransform.anchoredPosition=point*170;
         }
         void DrawBlessings(int[] choices)
         {
@@ -381,9 +365,11 @@ namespace PocketDungeon
         }
         void DrawPause()
         {
-            var body=Panel(460,254);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
+            var body=Panel(460,296);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
             UI("Voltar ao livro",body,90,91,280,56,()=>{mode=1;BuildPlayUI();});
             UI("Biblioteca",body,90,160,280,56,OpenHub);
+            if(!Application.isMobilePlatform)
+                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir",body,20,226,420,52,15,parchment,false,true);
         }
     }
 }
