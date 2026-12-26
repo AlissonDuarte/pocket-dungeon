@@ -60,8 +60,10 @@ namespace PocketDungeon
         public static readonly Vector2Int[] Directions = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
         public readonly Dictionary<Vector2Int, Tile> Tiles;
         readonly Dictionary<(Vector2Int, Vector2Int), Link> links = new();
+        readonly int boss;
         public Board(Book book)
         {
+            boss = Array.FindIndex(book.areas, a => a.type == "chefe");
             Tiles = book.cells.ToDictionary(t => t.Key);
             foreach (var link in book.joins)
             {
@@ -87,6 +89,8 @@ namespace PocketDungeon
             if (links.TryGetValue((a,b),out var link))
             {
                 if (allowed == null) return true;
+                // Every entrance to the boss answers to the book's mandatory mission.
+                if (x.area != y.area && y.area == boss && !allowed(boss)) return false;
                 if (link.locks != null && link.locks.Length > 0)
                 {
                     foreach (int gate in link.locks)

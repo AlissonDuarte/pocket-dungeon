@@ -86,6 +86,7 @@ namespace PocketDungeon
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
             carried.Clear(); delivered.Clear(); blessings.Clear(); goalArrow=null;
+            ResetMissions();
         }
 
         public void OpenHub()
@@ -171,6 +172,7 @@ namespace PocketDungeon
             cameraVelocity=Vector3.zero;
             view.fieldOfView = 50f;
             view.transform.SetPositionAndRotation(new Vector3(0f, 5.4f, -8.8f), Quaternion.Euler(21f, 0f, 0f));
+            AttachMissionCosmetics(hubHero, true);
             DrawHub();
         }
 
@@ -192,12 +194,14 @@ namespace PocketDungeon
                 cloak.transform.localRotation=Quaternion.Euler(-9,0,0);
             }
             AttachOutfit(hero, EquippedOutfit());
+            AttachMissionCosmetics(hero, false);
             goalArrow=Primitive(PrimitiveType.Cylinder,"Objetivo",hero.position,Vector3.one*.18f,Ink("EFBD52"),world).transform;
             var arrow=new GameObject("Seta dourada",typeof(TextMesh)).GetComponent<TextMesh>();
             arrow.transform.SetParent(goalArrow,false); arrow.transform.localRotation=Quaternion.Euler(90,0,0);
             arrow.characterSize=1.5f; arrow.fontSize=52; arrow.text="↑"; arrow.color=Ink("FFD468"); arrow.anchor=TextAnchor.MiddleCenter;
             cameraVelocity=Vector3.zero;
             visited.Add(0); cleared.Add(0);
+            SetupMissions();
             BuildPlayUI(); CameraFollow(true);
         }
         void skillTimerReset()
@@ -212,6 +216,7 @@ namespace PocketDungeon
 
         void Update()
         {
+            if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
             float dt=Mathf.Min(Time.deltaTime,.045f);
             time+=dt; statusClock-=dt;
@@ -221,6 +226,7 @@ namespace PocketDungeon
             UpdateFoes(dt);
             UpdateHazards(dt);
             UpdateLoot(dt);
+            UpdateMissions(dt);
             CameraFollow(false);
             DrawPlayStatus();
         }
@@ -251,6 +257,7 @@ namespace PocketDungeon
             for(int i=0;i<book.quests.Length;i++)
                 if(book.quests[i].opens==index&&!delivered.Contains(i))return false;
             int boss=Array.FindIndex(book.areas,a=>a.type=="chefe");
+            if(index==boss&&!MandatoryDone)return false;
             if(index>=0&&book.areas[index].type=="tesouro"&&!cleared.Contains(boss))return false;
             return true;
         }

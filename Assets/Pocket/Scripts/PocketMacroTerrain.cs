@@ -61,6 +61,7 @@ namespace PocketDungeon
                 var model = PublishMacro(strips, "Marcas do selo", MaterialFor(Ink("E7AA69")), world);
                 macroWards.Add((model, group.First().locks));
             }
+            BuildBossWard();
             UpdateMacroWards();
         }
 
@@ -113,8 +114,16 @@ namespace PocketDungeon
                 string model = selectedBook == 5 ? (random.Next(4) == 0 ?
                     ForestVeg[random.Next(3)] : "polytope/PT_Pine_Tree_03_green") :
                     selectedBook == 7 ? "dungeon/shelf_large" : "worlds/ruin_column";
-                float height = selectedBook == 5 ? 4.8f + (float)random.NextDouble() * 2.8f : 3.25f;
-                Model(model, center, root, height, selectedBook == 5 ? random.Next(360) : 90, maxFootprint: 3.75f);
+                float height = selectedBook == 5 ? 4.8f + (float)random.NextDouble() * 3.1f : 3.25f;
+                Vector3 place = center;
+                if (selectedBook == 5)
+                    place += new Vector3(((float)random.NextDouble() - .5f) * 1.9f, 0, ((float)random.NextDouble() - .5f) * 1.9f);
+                Model(model, place, root, height, selectedBook == 5 ? random.Next(360) : 90, maxFootprint: 3.75f);
+                if (selectedBook == 5 && random.NextDouble() < .42)
+                {
+                    Vector3 buddy = center + new Vector3(((float)random.NextDouble() - .5f) * 2.4f, 0, ((float)random.NextDouble() - .5f) * 2.4f);
+                    Model(ForestVeg[random.Next(3)], buddy, root, 2.6f + (float)random.NextDouble() * 2.2f, random.Next(360), maxFootprint: 2.6f);
+                }
                 terrainObstacles[tile.Key] = new Bounds(center + Vector3.up * 1.4f, new Vector3(2.55f, 2.8f, 2.55f));
             }
             if (selectedBook == 1 && tile.c == "m" && (tile.x * 19 + tile.z * 23) % 29 == 0)
@@ -215,12 +224,16 @@ namespace PocketDungeon
             PublishMacro(landscape, "Geografia fora das rotas", outer, root);
             BuildMacroBanks(root);
 
-            for (int x = left - 8; x <= right + 8; x += 3)
-                for (int z = bottom - 8; z <= top + 8; z += 3)
+            int step = selectedBook == 5 ? 2 : 3;
+            for (int x = left - 8; x <= right + 8; x += step)
+                for (int z = bottom - 8; z <= top + 8; z += step)
                 {
-                    if (board.Tiles.ContainsKey(new Vector2Int(x,z)) ||
-                        Board.Directions.Any(d => board.Tiles.ContainsKey(new Vector2Int(x,z)+d)) ||
-                        random.NextDouble() > (selectedBook == 5 ? .92 : .47)) continue;
+                    float jx = x + ((float)random.NextDouble() - .5f) * (step * .88f);
+                    float jz = z + ((float)random.NextDouble() - .5f) * (step * .88f);
+                    int rx = Mathf.RoundToInt(jx), rz = Mathf.RoundToInt(jz);
+                    if (board.Tiles.ContainsKey(new Vector2Int(rx, rz)) ||
+                        Board.Directions.Any(d => board.Tiles.ContainsKey(new Vector2Int(rx, rz) + d)) ||
+                        random.NextDouble() > (selectedBook == 5 ? .78 : .47)) continue;
                     string model = selectedBook switch
                     {
                         1 => SwampVeg[random.Next(4)],
@@ -231,9 +244,9 @@ namespace PocketDungeon
                         6 => "worlds/lava_spire",
                         _ => random.Next(2) == 0 ? "hex/cloud_big" : "hex/cloud_small"
                     };
-                    if (selectedBook == 6 && Mathf.Min(Mathf.Abs(z-LavaAxis(x,0)),Mathf.Abs(z-LavaAxis(x,1))) < 3.0f) continue;
-                    float size = selectedBook == 7 ? 2f : selectedBook == 3 ? 1.9f : 4.4f;
-                    Model(model,BackPoint(x,z),root,size+(float)random.NextDouble()*2,random.Next(360),maxFootprint: selectedBook == 7 ? 8f : 5.4f);
+                    if (selectedBook == 6 && Mathf.Min(Mathf.Abs(jz - LavaAxis(jx, 0)), Mathf.Abs(jz - LavaAxis(jx, 1))) < 3.0f) continue;
+                    float size = selectedBook == 7 ? 2f : selectedBook == 3 ? 1.9f : selectedBook == 5 ? 3.8f : 4.4f;
+                    Model(model, BackPoint(jx, jz), root, size + (float)random.NextDouble() * 2.4f, random.Next(360), maxFootprint: selectedBook == 7 ? 8f : 5.4f);
                 }
         }
 

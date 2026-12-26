@@ -49,6 +49,8 @@ namespace PocketDungeon
                 if(pad.startButton.wasPressedThisFrame){mode=5;DrawPause();return;}
             }
             input=Vector2.ClampMagnitude(input,1);
+            if(kb!=null&&kb.leftShiftKey.isPressed)input*=.45f;
+            moveInput=input.magnitude;
             bool boss=fighting>=0&&book.areas[fighting].type=="chefe";
             Vector3 axis=boss?Flat(view.transform.forward).normalized:Vector3.forward;
             Vector3 move=axis*input.y+Vector3.Cross(Vector3.up,axis)*input.x;
@@ -58,7 +60,11 @@ namespace PocketDungeon
             bool charge=touchSpecial||(kb!=null&&kb.iKey.wasPressedThisFrame)||(pad!=null&&pad.buttonNorth.wasPressedThisFrame);
             bool use=touchUse||(kb!=null&&kb.eKey.wasPressedThisFrame)||(pad!=null&&pad.rightShoulder.wasPressedThisFrame);
             touchSkill=touchDodge=touchSpecial=touchUse=false;
+            // The toad cannot fight, but keeps the dodge and its invincibility.
+            if(toadTime>0)attackHeld=skill=charge=false;
             cooldown-=dt; dodgeDelay-=dt;invincible-=dt;comboTime-=dt;poison-=dt;chill-=dt;
+            if(poisonProof>0)poison=0;
+            if(freezeProof>0)chill=0;
             if(poison>0)health-=dt*1.8f;
             BuildEffects(dt);
 
@@ -67,10 +73,10 @@ namespace PocketDungeon
                 if(dodge&&dodgeDelay<=0)
                 {
                     action=3;actionTime=.24f;invincible=.32f;
-                    dodgeDelay=1.2f*(1-journal.attributes[2]*.035f);
+                    dodgeDelay=1.2f*(1-journal.attributes[2]*.035f)*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1);
                     dash=move.sqrMagnitude>.02f?move.normalized:forward;
                     if(blessings.Contains("gelo")||journal.nodes[2]>0||journal.nodes[10]>0)
-                        Schedule(hero.position,Vector3.forward,2,2,.32f,3,true,false);
+                        Schedule(hero.position,Vector3.forward,doubledBlessing=="gelo"?3:2,2,.32f,doubledBlessing=="gelo"?6:3,true,false);
                     BuildDodge();PlayHero("Dash");Sfx("dash");
                 }
                 else if(charge&&special>=100)
@@ -84,7 +90,7 @@ namespace PocketDungeon
                 }
                 else if(skill&&cooldown<=0)
                 {
-                    if(journal.skill>0)Cast(journal.skill,false);
+                    if(SkillSlot>0)Cast(SkillSlot,false);
                     else{action=2;actionTime=1.5f;cooldown=3.5f*(1-journal.attributes[4]*.03f);PlayHero("Block");}
                     if(journal.attributes[4]>=5)special=Mathf.Min(100,special+10);
                 }
@@ -148,7 +154,9 @@ namespace PocketDungeon
             var foe=foes.Where(x=>x.hp>0&&Distance(x.body.position,hero.position)<reach &&
                 Vector3.Dot(Flat(x.body.position-hero.position).normalized,axis)>-.25f)
                 .OrderBy(x=>Distance(x.body.position,hero.position)).FirstOrDefault();
-            return foe!=null?Flat(foe.body.position-hero.position).normalized:axis;
+            if(foe!=null)return Flat(foe.body.position-hero.position).normalized;
+            var target=NearestTarget(2.7f,-.25f);
+            return target!=null&&target.owner.found&&Distance(target.position,hero.position)>.2f?Flat(target.position-hero.position).normalized:axis;
         }
         void PlayHero(string name)
         {
@@ -164,9 +172,10 @@ namespace PocketDungeon
         }
         void HeroHit()
         {
+            HitMissionProp();
             int weapon=journal.weapon;
             float reach=weapon==2?7.5f:combo==2?3:2.5f;
-            float strength=journal.Damage*(combo==2?1.8f:1)*(blessings.Contains("furia")?1.2f:1);
+            float strength=journal.Damage*(combo==2?1.8f:1)*(blessings.Contains("furia")?FuryPool:1);
             strength*=1+steelStacks*.10f;
             if(weapon==2)
             {
@@ -179,12 +188,12 @@ namespace PocketDungeon
             {
                 Vector3 delta=Flat(foe.body.position-hero.position);
                 if(foe.hp<=0||delta.magnitude>reach||ConstructionBlocks(hero.position, foe.body.position)||Vector3.Dot(delta.normalized,forward)<(combo==2?-.10f:.15f))continue;
-                bool crit=UnityEngine.Random.value<journal.Crit+(weapon==5&&Vector3.Dot(foe.body.forward,delta.normalized)>.6f ? .25f:0);
+                bool crit=UnityEngine.Random.value<Mathf.Min(.6f,journal.Crit+MissionCrit(foe))+(weapon==5&&Vector3.Dot(foe.body.forward,delta.normalized)>.6f ? .25f:0);
                 crit|=shadowCrit>0;
                 float damage=strength*(crit?1.5f+journal.attributes[1]*.06f:1);
                 Damage(foe,damage);
                 if(radiant>0 || (crit&&journal.nodes[18]>0))health=Mathf.Min(MaxNow,health+(radiant>0?2:2.5f));
-                if(blessings.Contains("brasa")||weapon==3||journal.SetBook==1)foe.burn=3;
+                if(blessings.Contains("brasa")||anvilBurn||weapon==3||journal.SetBook==1)foe.burn=3;
                 if(weapon==1&&combo==2)
                 {
                     if(glacial)foe.slow=2;else foe.burn=3;
@@ -194,7 +203,7 @@ namespace PocketDungeon
             }
             if(combo==2&&weapon==1)glacial=!glacial;
             shadowCrit=0;
-            if(combo==2&&blessings.Contains("eco"))Schedule(hero.position,forward,3.2f,3.2f,.08f,strength*.4f,true,false);
+            if(combo==2&&blessings.Contains("eco"))Schedule(hero.position,forward,3.2f,3.2f,.08f,strength*(doubledBlessing=="eco"?.8f:.4f),true,false);
         }
         void Cast(int slot,bool ultimate)
         {
@@ -203,13 +212,14 @@ namespace PocketDungeon
             float[] scales={1,1.9f,1.8f,1.4f,2,1.8f,2.2f,1.55f};
             if(!ultimate)cooldown=cds[slot]*(1-journal.attributes[4]*.03f);
             float damage=journal.Damage*journal.Magic*(ultimate?3.6f:scales[slot]);
+            if(!ultimate&&grimoireTime>0){damage*=2;cooldown*=.6f;}
             ApplySpell(slot,ultimate,target,damage);
             if(ultimate)invincible=.5f;
             Sfx("slam");
         }
         void Receive(float amount,Vector3 from,Opponent foe=null)
         {
-            if(invincible>0)return;
+            if(invincible>0||AbsorbMissionHit())return;
             if(journal.synergy==4&&foes.Any(f=>f.stun>0||f.burn>0))amount*=.85f;
             if(journal.synergy==5){steelWindow=4;steelStacks=Mathf.Min(3,steelStacks+1);}
             if(action==2&&Vector3.Dot(Flat(from-hero.position).normalized,forward)>.04f)
@@ -218,12 +228,14 @@ namespace PocketDungeon
                 if(foe!=null)
                 {
                     foe.stun=.9f;
-                    if(blessings.Contains("espinhos"))Damage(foe,amount*.7f);
+                    if(blessings.Contains("espinhos"))Damage(foe,amount*(doubledBlessing=="espinhos"?1.4f:.7f));
                 }
                 if(journal.attributes[3]>=4||journal.nodes[14]>0)barrier=journal.attributes[3]>=4?18:15;
                 Sfx("block");return;
             }
             amount*=1-journal.Armor;
+            if(lanternGuard)amount*=.7f;
+            NoteMissionDamage();
             float absorbed=Mathf.Min(barrier,amount);barrier-=absorbed;
             health-=amount-absorbed;invincible=.28f;
             Sfx("hurt");
@@ -243,12 +255,14 @@ namespace PocketDungeon
         void Damage(Opponent foe,float amount)
         {
             if(foe.hp<=0)return;
-            foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+journal.attributes[4]*.05f)*(blessings.Contains("tinta")?1.4f:1));
+            amount*=MissionDamage(foe);
+            foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+journal.attributes[4]*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
             if(foe.hp>0)return;
             Vector3 p=foe.body.position;
             DropEnemyLoot(foe, p);
             journal.GainExperience(foe.boss?180:Mathf.Max(5,foe.data.gold*3));
-            if(blessings.Contains("sede"))health=Mathf.Min(MaxNow,health+3);
+            if(blessings.Contains("sede"))health=Mathf.Min(MaxNow,health+(doubledBlessing=="sede"?6:3));
+            MissionKill(foe,p);
             if(journal.SetBook==0)health=Mathf.Min(MaxNow,health+1.5f);
             if(foe.data.id=="lodo"){Spawn("lodinho",Move(p,Vector3.right));Spawn("lodinho",Move(p,Vector3.left));}
             if(foe.data.id=="lodao"){Spawn("lodo",Move(p,Vector3.right));Spawn("lodo",Move(p,Vector3.left));}
@@ -267,7 +281,7 @@ namespace PocketDungeon
                     e.body.position=Vector3.Lerp(e.jumpFrom,e.jumpTo,t)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*e.jumpArc);
                     continue;
                 }
-                if(e.burn>0){e.burn-=dt;Damage(e,dt*journal.Damage*.30f);if(e.hp<=0)continue;}
+                if(e.burn>0){e.burn-=dt;Damage(e,dt*journal.Damage*(doubledBlessing=="brasa"?.60f:.30f));if(e.hp<=0)continue;}
                 e.stun-=dt;e.slow-=dt;e.mark-=dt;
                 if(e.stun>0)continue;
                 var p=e.body.position;
@@ -367,6 +381,7 @@ namespace PocketDungeon
             {
                 var s=strikes[i];s.delay-=dt;if(s.delay>0)continue;
                 strikes.RemoveAt(i);Destroy(s.mark);
+                if(!s.player)BlastMissionProps(s);
                 if(!s.player&&Hits(s,hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position)))
                 {
                     Receive(s.damage,s.center);
@@ -385,7 +400,7 @@ namespace PocketDungeon
                 for(int i=0;i<3;i++)Schedule(i==0?hero.position:SpawnSpot(currentArea),forward,zone.spikes?1.2f:1.6f,8,
                     zone.spikes?1.1f:.75f,zone.rocks?11:zone.spikes?10:9,false,zone.darts);
             }
-            if(tile.c=="x"){poison=3;Receive(4,hero.position);}
+            if(tile.c=="x"&&poisonProof<=0){poison=3;Receive(4,hero.position);}
             if (tile.c is "a" or "b")
             {
                 if (selectedBook == 6)
@@ -396,7 +411,7 @@ namespace PocketDungeon
                 else if (areaClock > (tile.c == "a" ? 8 : 15)) Receive(9, hero.position);
             }
             if(tile.c=="s"&&areaClock%5>2.9f)Receive(8,hero.position);
-            if(zone.cold&&areaClock>32&& !items.Any(x=>x.kind=="fogueira"&&Distance(x.position,hero.position)<3.7f)){chill=3;Receive(5,hero.position);}
+            if(zone.cold&&areaClock>32&&freezeProof<=0&& !items.Any(x=>x.kind=="fogueira"&&Distance(x.position,hero.position)<3.7f)){chill=3;Receive(5,hero.position);}
         }
     }
 }

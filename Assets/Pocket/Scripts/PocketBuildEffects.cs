@@ -42,6 +42,7 @@ namespace PocketDungeon
         }
         void BuildDodge()
         {
+            if(Wearing("esporos_azuis"))for(int i=0;i<4;i++)Mote(hero.position+new Vector3((i-1.5f)*.3f,.35f+i%2*.4f,0),Ink("5AA8FF"),.8f,.2f);
             if(journal.nodes[18]>0)shadowCrit=1.5f;
             if(journal.attributes[2]>=5&&foes.Any(f=>f.windup>0&&Distance(f.body.position,hero.position)<3.5f))
                 cooldown-=.5f;

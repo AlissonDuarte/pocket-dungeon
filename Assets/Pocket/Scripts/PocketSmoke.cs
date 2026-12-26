@@ -63,6 +63,10 @@ namespace PocketDungeon
                     return book.theme+": pedestal interceptado por "+(selected?.kind??"nenhum objeto");
                 UseNearest();
             }
+            int sealedBoss=Array.FindIndex(book.areas,z=>z.type=="chefe");
+            if(mandatory==null||GateOpen(sealedBoss)||HasMacroTerrain&&MacroWalkable(spawn,GateOpen).Contains(book.areas[sealedBoss].anchor.Key))
+                return book.theme+": missão obrigatória não segura o chefe";
+            CompleteMission(mandatory);
             if(book.quests.Any(q=>!GateOpen(q.opens)))return book.theme+": portão ficou fechado";
             int bossZone=Array.FindIndex(book.areas,z=>z.type=="chefe");
             if (HasMacroTerrain && !MacroWalkable(spawn, GateOpen).Contains(book.areas[bossZone].anchor.Key))

@@ -51,7 +51,8 @@ namespace PocketDungeon
                 button.interactable = available && !equipped;
             }
             UI("Voltar", body, 32, 507, 137, 52, DrawHub, size: 18);
-            UI("Traje inicial", body, 181, 507, 180, 52, () => { EquipOutfit(null, store); DrawWardrobePage(page); }, size: 18);
+            UI("Enfeites", body, 326, 507, 137, 52, DrawMissionWardrobe, size: 18);
+            UI("Traje inicial", body, 177, 507, 141, 52, () => { EquipOutfit(null, store); DrawWardrobePage(page); }, size: 18);
             if (page > 0) UI("Anterior", body, 474, 507, 137, 52, () => DrawWardrobePage(page - 1), size: 18);
             if (page < lastPage) UI("Próxima", body, 624, 507, 148, 52, () => DrawWardrobePage(page + 1), size: 18);
             hubHero.rotation = Quaternion.Euler(0, 22f, 0);

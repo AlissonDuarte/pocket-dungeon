@@ -23,7 +23,7 @@ namespace PocketDungeon
             Directory.CreateDirectory(tmpDir);
 
             string norm = (scenarioArg ?? "all").Trim().ToLowerInvariant();
-            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "perf" };
+            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "missions", "perf" };
             string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save" };
             string[] toRun = norm == "all" ? allScenarios
                 : norm == "fast" ? fastScenarios
@@ -75,8 +75,9 @@ namespace PocketDungeon
                             case "loot_pickup": TestLootPickup(Check); break;
                             case "wardrobe_equip": TestWardrobeEquip(Check); break;
                             case "crystals_split_save": TestCrystalsSplitSave(Check); break;
+                            case "missions": TestMissions(Check); break;
                             default:
-                                Check(false, $"Cenário desconhecido: '{sc}'. Opções: build_points, respec, forge, dlc_mock, save_load, death_return, loot_pickup, wardrobe_equip, crystals_split_save, perf, fast, all.");
+                                Check(false, $"Cenário desconhecido: '{sc}'. Opções: build_points, respec, forge, dlc_mock, save_load, death_return, loot_pickup, wardrobe_equip, crystals_split_save, missions, perf, fast, all.");
                                 break;
                         }
                     }

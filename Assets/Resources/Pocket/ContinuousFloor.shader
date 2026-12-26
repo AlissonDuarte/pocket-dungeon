@@ -79,6 +79,22 @@ Shader "PocketDungeon/ContinuousFloor"
                 half3 colB = SAMPLE_TEXTURE2D(_SecondaryMap, sampler_SecondaryMap, secondary).rgb;
                 half3 nA = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, primary));
                 half3 nB = UnpackNormal(SAMPLE_TEXTURE2D(_SecondaryNormal, sampler_SecondaryNormal, secondary));
+                if (_BlendMode == 2)
+                {
+                    // Break any repeating tile grid on the frozen lake using dual-scale rotated & warped ice sampling
+                    float2 warp = float2(GroundNoise(ground * .07 + 3.1), GroundNoise(ground * .07 + 17.4)) - .5;
+                    float2 iceUvA = ground * .042 + warp * .45;
+                    float2 rot = float2(ground.x * .82 - ground.y * .57, ground.x * .57 + ground.y * .82);
+                    float2 iceUvB = rot * .068 + float2(.37, .61) - warp * .3;
+                    float mixIce = GroundNoise(ground * .085);
+                    half3 iceA = SAMPLE_TEXTURE2D(_SecondaryMap, sampler_SecondaryMap, iceUvA).rgb;
+                    half3 iceB = SAMPLE_TEXTURE2D(_SecondaryMap, sampler_SecondaryMap, iceUvB).rgb;
+                    float macroDepth = GroundNoise(ground * .045 + 9.2);
+                    colB = lerp(iceA, iceB, mixIce) * lerp(half3(.86, .95, 1.04), half3(1.06, 1.09, 1.12), macroDepth);
+                    half3 nIceA = UnpackNormal(SAMPLE_TEXTURE2D(_SecondaryNormal, sampler_SecondaryNormal, iceUvA));
+                    half3 nIceB = UnpackNormal(SAMPLE_TEXTURE2D(_SecondaryNormal, sampler_SecondaryNormal, iceUvB));
+                    nB = normalize(lerp(nIceA, nIceB, mixIce) * half3(.35, .35, 1));
+                }
                 if (_BlendMode == 3) colB = colA * half3(.51,.72,.64);
                 half3 n = lerp(nA, _BlendMode == 3 ? nA * half3(.22,.22,1) : nB, patch);
                 SurfaceData surface = (SurfaceData)0;

@@ -1,6 +1,6 @@
 """Deterministic site plans for books 2–8. The exported Cripta is untouched."""
 from collections import deque
-from math import cos, hypot, sin
+from math import atan2, cos, hypot, pi, sin
 
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 UP = dict(zip(DIRECTIONS, "eswn"))
@@ -21,8 +21,8 @@ SITES = {
                  (0, 1), (7, 10), (-4, 13), (10, -2), (16, 5), (18, 10)],
     "vulcao": [(-16, 16), (-10, 13), (-1, 18), (6, 11), (15, 14), (6, 1),
                (14, -3), (2, -3), (-10, -3), (-10, -15), (4, -16)],
-    "torre": [(0, 22), (12, 20), (21, 11), (17, -14), (7, -22), (-7, -22),
-              (-20, -12), (-23, 0), (-13, 19), (0, 13), (-10, 5), (0, 0)],
+    "torre": [(0, 23), (15, 15), (20, 5), (14, -14), (0, -18), (-13, -11),
+              (-15, 4), (-10, 11), (0, 14), (10, 7), (7, -7), (0, 0)],
 }
 
 
@@ -53,14 +53,32 @@ def terrain(theme, x, z):
                 or abs(z - round(-6 + 2 * sin(x * .21))) == 0 and -13 <= x <= 15)
         return ("m", 0, "", deck)
     if theme == "minas":
-        # Main rail and galleries form a mesh. The northernmost and southernmost spurs end in rock.
+        # Organic mine galleries: main rail along z=0 plus curved/staggered drifts,
+        # irregular caverns and dead-end spurs (no rectangular city-block grid).
         if abs(x) > 26 or abs(z) > 17:
             return
-        lateral = abs(z) <= 1 or abs(z - 10) <= 1 and -21 <= x <= 23 or abs(z + 12) <= 1 and -12 <= x <= 25
-        shafts = any(abs(x - branch) <= 1 and bottom <= z <= top for branch, bottom, top in
-                     [(-20, -5, 14), (-11, -12, 10), (-3, -16, 10), (5, -12, 14), (14, -15, 10), (22, -12, 13)])
-        near_chamber = any(abs(x-a) + abs(z-b) * 1.1 < 3.5 + n * .25 for a,b in SITES[theme])
-        if not (lateral or shafts or near_chamber):
+        rail_drift = abs(z) <= 1 and -25 <= x <= 25
+        # Winding northern and southern drifts that curve organically
+        north_drift = abs(z - (10.5 + 2.4 * sin(x * .16 + .5))) <= 1.45 and -21 <= x <= 23
+        south_drift = abs(z - (-11.8 + 2.2 * cos(x * .14 - .4))) <= 1.45 and -13 <= x <= 25
+        # Staggered, slanted cross-tunnels (never aligned vertically on both sides of the rail)
+        cross_tunnels = (
+            (abs(x - (-19 + .35 * z + 1.2 * sin(z * .3))) <= 1.45 and -6 <= z <= 14) or
+            (abs(x - (-10 - .45 * z)) <= 1.4 and -12 <= z <= 3) or
+            (abs(x - (-3 + .4 * z + 1.1 * cos(z * .25))) <= 1.45 and -15 <= z <= 12) or
+            (abs(x - (6 - .3 * z)) <= 1.4 and -13 <= z <= 4) or
+            (abs(x - (13 + .38 * z)) <= 1.45 and -2 <= z <= 13) or
+            (abs(x - (16 - .35 * (z + 8))) <= 1.4 and -15 <= z <= 1) or
+            (abs(x - (22 + .22 * z)) <= 1.45 and -13 <= z <= 11)
+        )
+        # Dead-end prospecting spurs for loot/chests
+        spurs = (
+            (abs(z - (-6 + .3 * (x + 20))) <= 1.1 and -24 <= x <= -17) or
+            (abs(z - (14 - .2 * (x - 5))) <= 1.1 and 2 <= x <= 10) or
+            (abs(z - (-15 + .25 * (x - 10))) <= 1.1 and 7 <= x <= 14)
+        )
+        near_chamber = any(hypot((x - a) * .92, (z - b) * 1.08) < 3.4 + n * .45 for a, b in SITES[theme])
+        if not (rail_drift or north_drift or south_drift or cross_tunnels or spurs or near_chamber):
             return
         level, rise = (0, "") if z < -8 else (0, "s") if z == -8 else (1, "s") if z == -7 else (2, "") if z < 6 else (2, "s") if z == 6 else (3, "")
         return ("r" if z == 0 else ".", level, rise, False)
@@ -84,9 +102,11 @@ def terrain(theme, x, z):
     if theme == "floresta":
         if hypot((x+1) / 25, (z-1) / 18) > 1 + n * .067:
             return
-        trail = min(abs(z - 7*sin(x*.17)), abs(x - 8*sin(z*.22+1))) < 1.6
-        clearing = any(hypot(x-a, z-b) < 3.8 for a,b in SITES[theme])
-        grove = not trail and not clearing and (n > .28 or (x*19+z*11)%13 < 3)
+        trail = min(abs(z - 7*sin(x*.17)), abs(x - 8*sin(z*.22+1))) < 1.75
+        clearing = any(hypot(x-a, z-b) < 3.9 + n * .35 for a,b in SITES[theme])
+        # Smooth organic tree groves without any periodic modulo lattice
+        organic = sin(x * .31 + z * .27) + .65 * cos(x * .53 - z * .41) + .45 * sin(x * .89 + z * .73)
+        grove = not trail and not clearing and (organic > .42)
         return ("o" if grove else ".", 0, "", False)
     if theme == "vulcao":
         if abs(x) > 21 + 2*n or not -21 - n < z < 21 + n:
@@ -98,18 +118,57 @@ def terrain(theme, x, z):
         hot = min(dist1, dist2) < 3.1 and n > -.5
         return (("a" if dist1 < dist2 else "b") if hot else ".", 0, "", False)
     if theme == "torre":
-        # The outer gallery leads east up onto the middle ring. Turn west across it
-        # to ascend the second flight into the central observatory.
-        if 12 <= x <= 18 and abs(z) <= 1:
-            return (".", 0 if x >= 17 else 1 if x == 16 else 2, "w" if x in (16,17) else "", False)
-        if -9 <= x <= -5 and abs(z) <= 1:
-            return (".", 2 if x <= -8 else 3 if x == -7 else 4, "e" if x in (-8,-7) else "", False)
-        if 18 <= r <= 25 + .8*n:
-            return (".", 0, "", False)
-        if 9 <= r <= 15 + .45*n:
-            return (".", 2, "", False)
-        if r <= 6.4:
-            return ("o" if (x in (-3,3) and abs(z) < 3 and z != 0) else ".", 4, "", False)
+        # True Archimedean spiral winding clockwise from the northern entrance (0, 23)
+        # into the central summit observatory (0, 0), climbing 4 vertical tiers.
+        # Central observatory at level 4 with library shelves
+        if r <= 6.0:
+            return ("o" if (x in (-3, 3) and abs(z) < 3 and z != 0) else ".", 4, "", False)
+        # Flight 4 (south inner, going +z into summit): z == -7, -2 <= x <= 2 -> rises +z ("s") from 3 to 4
+        if z == -7 and -2 <= x <= 2:
+            return (".", 3, "s", False)
+        if z == -6 and -2 <= x <= 2:
+            return (".", 4, "", False)
+        # Angle starting at north (0, +r) and increasing clockwise: [0, 2*pi)
+        theta = atan2(x, z)
+        if theta < 0:
+            theta += 2 * pi
+        # Two continuous turns: turn 0 (r ~ 23.0 -> 13.8), turn 1 (r ~ 13.8 -> 4.6)
+        best = None
+        for turn in (0, 1):
+            ang = theta + turn * 2 * pi
+            if ang > 3.25 * pi:
+                continue
+            r_center = 23.0 - 9.2 * (ang / (2 * pi))
+            half_w = 2.65 if turn == 0 else 2.35
+            if abs(r - r_center) <= half_w:
+                # Clear outer spiral start just west of north so it reads as a true spiral
+                if turn == 0 and theta > 1.84 * pi and r > 17.0:
+                    continue
+                best = (ang, r_center)
+                break
+        if best is None:
+            return
+        ang, _ = best
+        # Four clean 1-step staircase flights along the spiral: 0 -> 1 -> 2 -> 3 -> 4
+        # Note: in compose_geography, UP maps (0,+1)->"s" and (0,-1)->"n"
+        # Flight 1 (east, going -z): z == 0, x > 14 -> rises -z ("n") from 0 to 1
+        if ang < pi and x > 14 and z == 0:
+            return (".", 0, "n", False)
+        # Flight 2 (west, going +z): z == 0, x < -12 -> rises +z ("s") from 1 to 2
+        if pi <= ang < 2 * pi and x < -12 and z == 0:
+            return (".", 1, "s", False)
+        # Flight 3 (east inner, going -z): z == 0, x > 7 -> rises -z ("n") from 2 to 3
+        if 2 * pi <= ang < 3 * pi and x > 7 and z == 0:
+            return (".", 2, "n", False)
+        if ang < .5 * pi:
+            lvl = 0
+        elif ang < 1.5 * pi:
+            lvl = 1
+        elif ang < 2.5 * pi:
+            lvl = 2
+        else:
+            lvl = 3
+        return (".", lvl, "", False)
 
 
 def traversable(a, b, d):
@@ -161,7 +220,6 @@ def regenerate(book):
                 cells[x,z] = dict(c=c, low=low, up=up, bridge=bridge)
     if theme == "torre":
         sites = list(sites)
-        sites[10] = (-10,5)
     for p in sites:
         if p not in cells or cells[p]["up"]:
             raise ValueError(f"{theme}: missing level site {p}")

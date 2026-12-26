@@ -66,7 +66,7 @@ namespace PocketDungeon
             RenderSettings.fogDensity=zone.dark?Mathf.Lerp(RenderSettings.fogDensity,.13f,dt*2):Mathf.Lerp(RenderSettings.fogDensity,fogDistance,dt*2);
             if(!cleared.Contains(currentArea)&&fighting<0)
             {
-                if(zone.type=="chefe"){fighting=currentArea;wave=0;Spawn(book.boss,ZoneCenter(currentArea),true);}
+                if(zone.type=="chefe"){if(!MandatoryDone)return;BeginBossBonuses();fighting=currentArea;wave=0;Spawn(book.boss,ZoneCenter(currentArea),true);}
                 else if(zone.type=="enigma"&&items.Any(x=>x.kind=="placa"&&x.area==currentArea&&!x.used))
                 {
                     LearnPlates(currentArea);
@@ -137,6 +137,7 @@ namespace PocketDungeon
         void Complete(int area)
         {
             if(!cleared.Add(area))return;
+            CountGrimoireRoom();
             for(int i=0;i<book.quests.Length;i++)
                 if(book.quests[i].source==area)
                     AddItem("relíquia",ZoneCenter(area),area,i,null,Ink("F4CD71"));
@@ -151,6 +152,7 @@ namespace PocketDungeon
         void UseNearest()
         {
             var item=NextInteractable();
+            if(UseMission(item))return;
             if(item==null)return;
             if (item.kind == "guia") { Say(GeographyAdvice[selectedBook], 7f); return; }
             switch(item.kind)
@@ -197,6 +199,7 @@ namespace PocketDungeon
             var path=book.areas.Select((zone,i)=>(zone,i)).Where(x=>!x.zone.optional&&!cleared.Contains(x.i)&&GateOpen(x.i)
                 &&(x.zone.parent<0||cleared.Contains(x.zone.parent))).OrderBy(x=>Distance(ZoneCenter(x.i),hero.position)).FirstOrDefault();
             if(path.zone!=null)return ZoneCenter(path.i);
+            if(MissionObjective() is Vector3 mission)return mission;
             var portal=items.FirstOrDefault(x=>x.kind=="portal");
             return portal!=null?portal.position:ZoneCenter(currentArea);
         }

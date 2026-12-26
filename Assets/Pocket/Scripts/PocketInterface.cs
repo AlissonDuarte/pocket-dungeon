@@ -284,6 +284,7 @@ namespace PocketDungeon
 
             hint=Label("",ui,-360,112,720,42,21,golden,true,true);hint.rectTransform.anchorMin=hint.rectTransform.anchorMax=new Vector2(.5f,1);
             BuildMinimap();
+            BuildMissionHelper();
 
             var stickRing = UiSprite("ui_slot_circle");
             var stick=Fill(ui,28,-182,150,150,new Color(1f,1f,1f,.62f),0,0,stickRing);
@@ -325,7 +326,8 @@ namespace PocketDungeon
             var boss=foes.Find(e=>e.boss&&e.hp>0);
             bossBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,boss==null?0:448*boss.hp/boss.max);
             waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
-            hint.text=statusClock>0?notice:"";
+            hint.text=statusClock>0?notice:missionPrompt!=""?"Interagir: "+missionPrompt:"";
+            DrawMissionHelper();
             interact.text = "E";
             actionSkill.text = cooldown > 0 ? $"{cooldown:0.0}" : "K";
             actionDodge.text = dodgeDelay > 0 ? $"{dodgeDelay:0.0}" : "SPC";
@@ -355,7 +357,7 @@ namespace PocketDungeon
                 foreach(var tile in book.cells)
                 {
                     var uv=MapUv(board.Center(tile))*95;
-                    Color32 tint=tile.area<0?Ink("614D63"):visited.Contains(tile.area)?Ink("C9B396"):Ink("443647");
+                    Color32 tint=tile.area<0?Ink("614D63"):(mapRevealed||revealedAreas.Contains(tile.area)||visited.Contains(tile.area))?Ink("C9B396"):Ink("443647");
                     int u=Mathf.RoundToInt(uv.x),v=95-Mathf.RoundToInt(uv.y);
                     for(int y=Mathf.Max(0,v-1);y<=Mathf.Min(95,v+1);y++)
                     for(int x=Mathf.Max(0,u-1);x<=Mathf.Min(95,u+1);x++)pixels[y*96+x]=tint;

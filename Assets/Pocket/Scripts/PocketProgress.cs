@@ -13,6 +13,7 @@ namespace PocketDungeon
         public int earnedCrystals;
         public string equippedOutfit;
         public string[] ownedOutfits = Array.Empty<string>();
+        public string[] missionsDone = Array.Empty<string>(), unlockedCosmetics = Array.Empty<string>(), wornCosmetics = Array.Empty<string>();
         public int[] collection = new int[3], equippedBook = { -1, -1, -1 }, equippedTier = new int[3];
         public void AwardGear(int slot,int book,int tier)
         {
