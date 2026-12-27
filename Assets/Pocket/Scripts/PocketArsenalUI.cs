@@ -79,7 +79,7 @@ namespace PocketDungeon
                 Label(info, card.transform, books ? 30 : 12, textY + 34, width - (books ? 44 : 24), 62, 16, new Color(.82f, .78f, .9f), false, !books);
 
                 string action = equipped ? (ware != null && ware.kind >= ShieldTab ? "Equipado · tirar" : "Equipado")
-                    : owned ? "Equipar" : $"Comprar · {ware.price} ouro";
+                    : owned ? "Equipar" : WarePrice(ware) == 0 ? "Pegar · grátis" : $"Comprar · {ware.price} ouro";
                 var button = UI(action, card.transform, 12, height - 58, width - 24, 46, () =>
                 {
                     if (ware == null) { journal.arm = ""; journal.Write(); RefreshHeroWeapons(); }
@@ -87,7 +87,7 @@ namespace PocketDungeon
                     else BuyWare(ware);
                     DrawArsenal();
                 }, size: 17);
-                button.interactable = owned || journal.gold >= ware.price;
+                button.interactable = owned || journal.gold >= WarePrice(ware);
             }
             if (arsenalTab == ShieldTab && !AllowsShield(journal.arm))
                 Label("Arma de duas mãos: o escudo fica guardado, sem bônus.", body, 36, 620, 800, 30, 18, golden);

@@ -90,7 +90,7 @@ namespace PocketDungeon
                         bool boss=active.type=="chefe";
                         int index=fighting;fighting=-1;
                         Complete(index);
-                        if(!boss && blessings.Count<9 && index!=0)OfferBlessings();
+                        if(!boss && blessings.Count<9 && index!=0)OfferBlessings(index);
                         if(boss)Say("Chefe vencido. Entre no portal.",5);
                     }
                     else if(wave>0&&areaClock%5<dt)Spawn(active.waves[0].kinds[0],SpawnSpot(fighting));
@@ -201,12 +201,12 @@ namespace PocketDungeon
             Sfx(victory ? "ui_victory" : "ui_defeat");
             DrawResult();
         }
-        void OfferBlessings()
+        void OfferBlessings(int area)
         {
             var choices=Enumerable.Range(0,Blessings.Length).Where(x=>!blessings.Contains(Blessings[x]))
                 .OrderBy(_=>UnityEngine.Random.value).Take(3).ToArray();
             if(choices.Length==0)return;
-            mode=3;pendingChoices=choices;DrawBlessings(choices);
+            pendingChoices=choices;QueueReward(area);
         }
         void Bless(int index)
         {

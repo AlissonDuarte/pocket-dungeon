@@ -123,6 +123,7 @@ namespace PocketDungeon
             Label("A Biblioteca de Bolso",body,38,22,780,58,41,parchment,true);
             Label($"Ouro  {journal.gold}     Tinta  {journal.ink}     Nível  {journal.level}",body,40,84,720,34,21,golden);
             DrawContinue(body);
+            UI("Zerar progresso",body,560,82,200,40,ConfirmReset,size:16);
             Label("Estante",body,40,132,680,34,26,parchment,true);
             var btnSp = UiSprite("ui_button_9slice", 26f);
             for(int i=0;i<8;i++)
@@ -145,6 +146,25 @@ namespace PocketDungeon
             UI("Edições especiais",body,728,592,190,62,DrawExtras,size:17);
             UI("Sair",body,930,592,110,62,()=>Application.Quit());
         }
+        void ConfirmReset()
+        {
+            ClearUI();
+            var body=Panel(600,320);
+            Label("Começar do zero?",body,25,22,550,50,32,parchment,true,true);
+            Label("Apaga nível, talentos, livros, forja, equipamentos, ouro, missões e a partida salva. Não dá para desfazer.",body,45,88,510,90,20,golden,false,true);
+            UI("Apagar tudo",body,45,214,240,58,ResetProgress,new Color(1f,.55f,.5f,1f));
+            UI("Cancelar",body,315,214,240,58,DrawHub);
+        }
+
+        // Mantém só a preferência de salvar partida; compras de edições especiais ficam em outro arquivo.
+        void ResetProgress()
+        {
+            journal=new Journal{saveRunOff=journal.saveRunOff};
+            journal.Write();
+            difficulty=0; selectedSchool=0;
+            DrawHub();
+        }
+
         void DrawForge()
         {
             ClearUI();var body=Panel(900,496);

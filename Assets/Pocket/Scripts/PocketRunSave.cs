@@ -217,7 +217,9 @@ namespace PocketDungeon
             s.blessings.AddRange(blessings); s.cleared.AddRange(cleared); s.visited.AddRange(visited);
             s.carried.AddRange(carried); s.delivered.AddRange(delivered);
             s.warm.AddRange(revealedAreas); s.hearths.AddRange(warmHearths);
-            if (mode == 3 && pendingChoices != null) s.choices.AddRange(pendingChoices);
+            // Saiu do jogo durante o efeito de evolução: volta direto na escolha, sem perder o aprimoramento.
+            if (rewardPending) s.mode = 3;
+            if ((mode == 3 || rewardPending) && pendingChoices != null) s.choices.AddRange(pendingChoices);
             for (int i = 0; i < missions.Count; i++)
             {
                 var m = missions[i];
@@ -389,6 +391,7 @@ namespace PocketDungeon
             foreach (var pair in gates) if (pair.Value) pair.Value.SetActive(!GateOpen(pair.Key));
             UpdateMacroWards(); cameraVelocity = Vector3.zero; CameraFollow(true); SyncMusicTarget();
 
+            rewardPending = false;
             pendingChoices = s.choices.Count > 0 ? s.choices.ToArray() : null;
             if (s.mode == 3 && pendingChoices != null) { mode = 3; BuildPlayUI(); DrawBlessings(pendingChoices); }
             else { mode = 1; BuildPlayUI(); DrawStepNow(); mode = 5; DrawPause(); }

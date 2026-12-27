@@ -115,10 +115,14 @@ namespace PocketDungeon
             RefreshHeroWeapons();
         }
 
+        // TESTE: loja de equipamentos de graça. Voltar para false antes do lançamento.
+        static readonly bool FreeArsenalTest = true;
+        int WarePrice(Ware w) => FreeArsenalTest ? 0 : w.price;
+
         bool BuyWare(Ware w)
         {
-            if (w == null || OwnsWare(w) || journal.gold < w.price) return false;
-            journal.gold -= w.price;
+            if (w == null || OwnsWare(w) || journal.gold < WarePrice(w)) return false;
+            journal.gold -= WarePrice(w);
             journal.armory = (journal.armory ?? Array.Empty<string>()).Append(w.id).ToArray();
             EquipWare(w);
             return true;

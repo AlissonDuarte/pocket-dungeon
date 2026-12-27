@@ -208,7 +208,7 @@ namespace PocketDungeon
         public void OpenBook(int index) => OpenBook(index, UnityEngine.Random.Range(1, int.MaxValue));
         void OpenBook(int index, int seed)
         {
-            runSeed=seed; pendingChoices=null; restoreHooks.Clear(); UnityEngine.Random.InitState(seed);
+            runSeed=seed; pendingChoices=null; rewardPending=false; restoreHooks.Clear(); UnityEngine.Random.InitState(seed);
             selectedBook=index; book=atlas.books[index]; theme=Array.Find(atlas.themes,t=>t.id==book.theme);
             ClearWorld(); board=new Board(book);
             mode=1; time=0; fighting=-1; currentArea=0; action=0; skillTimerReset();
@@ -293,6 +293,7 @@ namespace PocketDungeon
             UpdateV24Juice(dt);
             UpdateV17AmbientFauna(dt);
             UpdateMissions(dt);
+            TickReward(dt);
             CameraFollow(false);
             DrawPlayStatus();
         }
