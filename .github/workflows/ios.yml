@@ -73,6 +73,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Pacotes da Asset Store ficam em repositorio privado (licenca nao permite publicar).
+      - uses: actions/checkout@v4
+        with:
+          repository: AlissonDuarte/pocket-dungeon-assets
+          ssh-key: ${{ secrets.ASSETS_SSH_KEY }}
+          path: Assets/AssetStoreLocal
+
       - uses: actions/cache@v4
         with:
           path: Library

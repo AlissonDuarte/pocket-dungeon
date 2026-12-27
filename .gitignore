@@ -15,3 +15,7 @@ vendor/bundle/
 *.sln
 /Tools/*.log
 __pycache__/
+
+# Asset Store (licença não permite redistribuir; só neste PC)
+/Assets/AssetStoreLocal/
+/Assets/AssetStoreLocal.meta
