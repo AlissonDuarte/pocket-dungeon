@@ -156,10 +156,27 @@ namespace PocketDungeon
             var fireArrow = shots[0];
             var fireArrowNode = fireArrow.head.Find("Flecha3D");
             var fireSize = fireArrowNode ? LocalBounds(fireArrowNode, fireArrow.body).size : Vector3.zero;
-            check(fireArrowNode != null && fireSize.z > fireSize.y, $"Flecha em chamas alinhada no voo (+Z): {fireSize}");
+            check(fireArrowNode != null && fireSize.z > fireSize.y * 1.4f && fireSize.z > fireSize.x * 1.4f, $"Flecha em chamas alinhada no voo (+Z, sem orbe): {fireSize}");
+            check(fireArrowNode != null && fireArrowNode.Find("PontaChamaLinguaH") != null && fireArrowNode.Find("PontaNucleoBranco") != null,
+                "Flecha em chamas exibe línguas de fogo e núcleo incandescente na ponta");
             for (int step = 0; step < 12 && shots.Contains(fireArrow); step++) UpdateShots(.03f);
             check(dummy.burn > 0f && stuckArrows.Count > 0, "Flecha em chamas queima o alvo e crava");
             spell = 0;
+
+            // Marcador de quest na tela fora de todos os botões (incluindo Grimório) e do joystick em 360°
+            runGrimoire = "11:Lança do Alvorecer";
+            BuildPlayUI();
+            Canvas.ForceUpdateCanvases();
+            var markTest = MarkAt(0);
+            int hudOverlaps = 0;
+            for (int deg = 0; deg < 360; deg += 15)
+            {
+                float rad = deg * Mathf.Deg2Rad;
+                Vector3 farTarget = hero.position + new Vector3(Mathf.Cos(rad) * 35f, 0f, Mathf.Sin(rad) * 35f);
+                PlaceMark(markTest, farTarget, 1.8f, true);
+                if (QuestMarkOverlapsTouchHud(markTest)) hudOverlaps++;
+            }
+            check(hudOverlaps == 0, $"Marcador de quest fora de todos os botões e do joystick em 360° (sobreposições={hudOverlaps})");
 
             // Atributos reais de armas e escudos
             runArm = "0:Espada de Aço"; runShield = "";

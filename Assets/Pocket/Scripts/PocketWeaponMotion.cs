@@ -279,12 +279,32 @@ namespace PocketDungeon
 
             if (enchant != ArrowEnchant.None)
             {
-                var (primary, accent, _) = ArrowEnchantColors(enchant);
-                // Chama / brilho alongado SOMENTE na ponta da flecha (formato fino e aerodinâmico, nunca orbe).
-                AddHeadQuad(root, "PontaEncantadaH", new Vector3(0, 0, .58f * scale * .5f), Quaternion.identity,
-                    new Vector3(.34f * scale * .5f, 1f, .78f * scale * .5f), SpearLanceTexture(), true, primary * 2.2f);
-                AddHeadQuad(root, "PontaEncantadaV", new Vector3(0, 0, .58f * scale * .5f), Quaternion.Euler(0, 0, 90f),
-                    new Vector3(.34f * scale * .5f, 1f, .78f * scale * .5f), SpearLanceTexture(), true, accent * 1.9f);
+                var (primary, accent, dark) = ArrowEnchantColors(enchant);
+                float s = scale * .5f;
+                if (enchant == ArrowEnchant.Fire)
+                {
+                    // Chama alongada e aerodinâmica na ponta da flecha (com gêmeo escuro, línguas de fogo e núcleo incandescente, nunca orbe).
+                    AddHeadQuad(root, "PontaFogoSombra", new Vector3(0, -.02f, .44f * s), Quaternion.identity,
+                        new Vector3(.64f * s, 1f, 1.42f * s), SpearLanceTexture(), false, new Color(dark.r, dark.g, dark.b, .82f));
+                    AddHeadQuad(root, "PontaEncantadaH", new Vector3(0, .01f, .56f * s), Quaternion.identity,
+                        new Vector3(.58f * s, 1f, 1.38f * s), SpearLanceTexture(), true, primary * 2.85f);
+                    AddHeadQuad(root, "PontaEncantadaV", new Vector3(0, .01f, .56f * s), Quaternion.Euler(0, 0, 90f),
+                        new Vector3(.58f * s, 1f, 1.38f * s), SpearLanceTexture(), true, accent * 2.45f);
+                    AddHeadQuad(root, "PontaChamaLinguaH", new Vector3(0, .02f, .24f * s), Quaternion.Euler(0, 180f, 0),
+                        new Vector3(.66f * s, 1f, 1.48f * s), VfxPackTex("flame_02"), true, new Color(1f, .50f, .06f) * 2.55f);
+                    AddHeadQuad(root, "PontaChamaLinguaV", new Vector3(0, .02f, .24f * s), Quaternion.Euler(0, 180f, 90f),
+                        new Vector3(.66f * s, 1f, 1.48f * s), VfxPackTex("flame_02"), true, new Color(1f, .28f, .03f) * 2.25f);
+                    AddHeadQuad(root, "PontaNucleoBranco", new Vector3(0, .03f, .58f * s), Quaternion.identity,
+                        new Vector3(.28f * s, 1f, .92f * s), SpearLanceTexture(), true, new Color(1f, .96f, .78f) * 3.1f);
+                }
+                else
+                {
+                    // Brilho alongado na ponta da flecha encantada (formato fino e aerodinâmico, nunca orbe).
+                    AddHeadQuad(root, "PontaEncantadaH", new Vector3(0, 0, .58f * s), Quaternion.identity,
+                        new Vector3(.38f * s, 1f, .86f * s), SpearLanceTexture(), true, primary * 2.35f);
+                    AddHeadQuad(root, "PontaEncantadaV", new Vector3(0, 0, .58f * s), Quaternion.Euler(0, 0, 90f),
+                        new Vector3(.38f * s, 1f, .86f * s), SpearLanceTexture(), true, accent * 2.0f);
+                }
             }
             return root;
         }

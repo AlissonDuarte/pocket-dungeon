@@ -153,8 +153,7 @@ namespace PocketDungeon
             if (behind) screen = new Vector3(view.pixelWidth - screen.x, 0f, screen.z);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(questMarkLayer, screen, camera, out var local);
             Rect area = questMarkLayer.rect;
-            // Margins keep the edge pointer clear of the quest panel, minimap, buttons and step banner.
-            var safe = Rect.MinMaxRect(area.xMin + 110, area.yMin + 220, area.xMax - 290, area.yMax - 290);
+            var safe = Rect.MinMaxRect(area.xMin + 100, area.yMin + 180, area.xMax - 110, area.yMax - 205);
             bool off = behind || local.x < area.xMin + 30 || local.x > area.xMax - 30 || local.y < area.yMin + 30 || local.y > area.yMax - 30;
 
             // Only the current target gets an edge pointer; secondary marks just leave the screen.
@@ -169,20 +168,179 @@ namespace PocketDungeon
             if (!off)
             {
                 local.y = Mathf.Min(local.y + size * .3f, area.yMax - 130); // below the place name
-                mark.root.anchoredPosition = local - area.center + new Vector2(0, wave * (main ? 7f : 4f));
+                Vector2 placed = KeepMarkClearOfHud(local, area, Vector2.zero, size * .54f, false);
+                mark.root.anchoredPosition = placed - area.center + new Vector2(0, wave * (main ? 7f : 4f));
                 return;
             }
 
             Vector2 centre = safe.center, way = local - centre;
             float fit = Mathf.Min(safe.width * .5f / Mathf.Max(1f, Mathf.Abs(way.x)), safe.height * .5f / Mathf.Max(1f, Mathf.Abs(way.y)));
             Vector2 edge = centre + way * fit;
-            Vector2 dir = way.normalized;
+            Vector2 dir = way.sqrMagnitude > .001f ? way.normalized : Vector2.right;
+            float pointerReach = size * .68f + 5f;
+            edge = KeepMarkClearOfHud(edge, area, dir * pointerReach, size * .62f, true);
             mark.root.anchoredPosition = edge - area.center;
             mark.pointer.anchoredPosition = dir * (size * .68f + wave * 5f);
             mark.pointer.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f);
             mark.distance.rectTransform.anchorMin = mark.distance.rectTransform.anchorMax = new Vector2(.5f, .5f);
             mark.distance.rectTransform.anchoredPosition = new Vector2(-40, -size * .45f);
             mark.distance.text = $"{Mathf.RoundToInt(Distance(hero.position, at))} m";
+        }
+
+        // Mantém o marcador de quest (ícone, distância e seta) fora de todos os botões de toque, joystick, minimapa e banner de passo.
+        static readonly Vector3[] hudCorners = new Vector3[4];
+
+        bool LocalRectInLayer(RectTransform rt, out Rect r)
+        {
+            r = default;
+            if (!rt || !rt.gameObject.activeInHierarchy || !questMarkLayer) return false;
+            rt.GetWorldCorners(hudCorners);
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 p = questMarkLayer.InverseTransformPoint(hudCorners[i]);
+                min = Vector2.Min(min, p);
+                max = Vector2.Max(max, p);
+            }
+            r = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            return r.width > 1f && r.height > 1f;
+        }
+
+        void CollectHudObstacles(List<(Vector2 center, float radius)> circles, List<Rect> boxes)
+        {
+            circles.Clear();
+            boxes.Clear();
+            TouchButton[] buttons = { attackButton, skillButton, dodgeButton, specialButton, useButton, grimoireButton };
+            foreach (var b in buttons)
+            {
+                if (b == null || !LocalRectInLayer(b.root, out var br)) continue;
+                // RoundButton usa hit = radius * 2.3f; o aro visual + sombra tem raio ~width / 2.2f.
+                float visR = Mathf.Max(br.width, br.height) * .455f + 16f;
+                circles.Add((br.center, visR));
+            }
+            if (LocalRectInLayer(stickBase, out var sr))
+                circles.Add((sr.center, Mathf.Max(sr.width, sr.height) * .5f + 18f));
+            if (LocalRectInLayer(stepBanner, out var stepR))
+                boxes.Add(Rect.MinMaxRect(stepR.xMin - 14f, stepR.yMin - 14f, stepR.xMax + 14f, stepR.yMax + 14f));
+            if (LocalRectInLayer(minimap, out var mapR))
+                boxes.Add(Rect.MinMaxRect(mapR.xMin - 14f, mapR.yMin - 14f, mapR.xMax + 14f, mapR.yMax + 14f));
+        }
+
+        bool PointOverlapsHud(Vector2 pos, Vector2 pointerOffset, float radius, bool hasPointer,
+            List<(Vector2 center, float radius)> circles, List<Rect> boxes)
+        {
+            Vector2 tip = pos + pointerOffset;
+            float tipR = 34f;
+            foreach (var c in circles)
+            {
+                if (Vector2.Distance(pos, c.center) < radius + c.radius) return true;
+                if (hasPointer && Vector2.Distance(tip, c.center) < tipR + c.radius) return true;
+            }
+            foreach (var b in boxes)
+            {
+                var exp = Rect.MinMaxRect(b.xMin - radius, b.yMin - radius, b.xMax + radius, b.yMax + radius);
+                if (exp.Contains(pos)) return true;
+                if (hasPointer)
+                {
+                    var expTip = Rect.MinMaxRect(b.xMin - tipR, b.yMin - tipR, b.xMax + tipR, b.yMax + tipR);
+                    if (expTip.Contains(tip)) return true;
+                }
+            }
+            return false;
+        }
+
+        Vector2 KeepMarkClearOfHud(Vector2 desired, Rect area, Vector2 pointerOffset, float radius, bool hasPointer)
+        {
+            var circles = new List<(Vector2 center, float radius)>(8);
+            var boxes = new List<Rect>(4);
+            CollectHudObstacles(circles, boxes);
+            if (circles.Count == 0 && boxes.Count == 0) return desired;
+
+            float padX = hasPointer ? 96f : 56f;
+            float padYBottom = hasPointer ? 88f : 56f;
+            float padYTop = hasPointer ? 128f : 110f;
+            Rect bounds = Rect.MinMaxRect(area.xMin + padX, area.yMin + padYBottom, area.xMax - padX, area.yMax - padYTop);
+            Vector2 Clamp(Vector2 v) => new Vector2(Mathf.Clamp(v.x, bounds.xMin, bounds.xMax), Mathf.Clamp(v.y, bounds.yMin, bounds.yMax));
+
+            Vector2 p = Clamp(desired);
+            if (!PointOverlapsHud(p, pointerOffset, radius, hasPointer, circles, boxes)) return p;
+
+            // Relaxamento iterativo empurrando para fora de botões, joystick, minimapa e banner de passo.
+            for (int iter = 0; iter < 10; iter++)
+            {
+                bool moved = false;
+                foreach (var c in circles)
+                {
+                    Vector2 d = p - c.center;
+                    float minD = radius + c.radius + 4f;
+                    float dist = d.magnitude;
+                    if (dist < minD)
+                    {
+                        Vector2 push = dist > .01f ? d / dist : (area.center - c.center).normalized;
+                        p = c.center + push * minD;
+                        moved = true;
+                    }
+                    if (hasPointer)
+                    {
+                        Vector2 tipD = (p + pointerOffset) - c.center;
+                        float tipMin = 34f + c.radius + 4f;
+                        float tipDist = tipD.magnitude;
+                        if (tipDist < tipMin)
+                        {
+                            Vector2 push = tipDist > .01f ? tipD / tipDist : (area.center - c.center).normalized;
+                            p += push * (tipMin - tipDist);
+                            moved = true;
+                        }
+                    }
+                }
+                foreach (var b in boxes)
+                {
+                    var exp = Rect.MinMaxRect(b.xMin - radius, b.yMin - radius, b.xMax + radius, b.yMax + radius);
+                    if (exp.Contains(p))
+                    {
+                        float dl = p.x - exp.xMin, dr = exp.xMax - p.x, db = p.y - exp.yMin, dt = exp.yMax - p.y;
+                        float m = Mathf.Min(Mathf.Min(dl, dr), Mathf.Min(db, dt));
+                        if (m == dt) p.y = exp.yMax + 4f;
+                        else if (m == dl) p.x = exp.xMin - 4f;
+                        else if (m == dr) p.x = exp.xMax + 4f;
+                        else p.y = exp.yMin - 4f;
+                        moved = true;
+                    }
+                }
+                p = Clamp(p);
+                if (!moved && !PointOverlapsHud(p, pointerOffset, radius, hasPointer, circles, boxes)) return p;
+            }
+            if (!PointOverlapsHud(p, pointerOffset, radius, hasPointer, circles, boxes)) return p;
+
+            // Fallback determinístico em anéis concêntricos para nunca ficar preso entre botões no canto.
+            Vector2 best = p;
+            float bestDist = float.MaxValue;
+            for (float r = 60f; r <= 540f; r += 45f)
+            {
+                for (int a = 0; a < 24; a++)
+                {
+                    float ang = a * (Mathf.PI * 2f / 24f);
+                    Vector2 cand = Clamp(desired + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * r);
+                    if (PointOverlapsHud(cand, pointerOffset, radius, hasPointer, circles, boxes)) continue;
+                    float d = (cand - desired).sqrMagnitude;
+                    if (d < bestDist) { bestDist = d; best = cand; }
+                }
+                if (bestDist < float.MaxValue) return best;
+            }
+            return Clamp(area.center);
+        }
+
+        bool QuestMarkOverlapsTouchHud(QuestMark mark)
+        {
+            if (mark == null || !mark.root || !mark.root.gameObject.activeInHierarchy || !questMarkLayer) return false;
+            var circles = new List<(Vector2 center, float radius)>(8);
+            var boxes = new List<Rect>(4);
+            CollectHudObstacles(circles, boxes);
+            Vector2 pos = mark.root.anchoredPosition + questMarkLayer.rect.center;
+            bool hasPtr = mark.pointer && mark.pointer.gameObject.activeSelf;
+            Vector2 ptrOff = hasPtr ? mark.pointer.anchoredPosition : Vector2.zero;
+            float rad = mark.icon.rectTransform.sizeDelta.x * .48f;
+            return PointOverlapsHud(pos, ptrOff, rad, hasPtr, circles, boxes);
         }
 
         // ---------- v21 capture ----------

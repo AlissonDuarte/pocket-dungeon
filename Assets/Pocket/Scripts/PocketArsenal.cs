@@ -988,17 +988,19 @@ namespace PocketDungeon
             Color dark = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).dark : ShotDark(look);
             float mult = third ? 1.28f : 1f;
 
-            // Rastro triplo: para flecha é fino e aerodinâmico (nunca uma orbe); para magias é amplo.
+            // Rastro triplo: para flecha é fino e aerodinâmico (nunca uma orbe); na flecha em chamas o fogo é bem evidente.
+            bool fireArrow = look == ShotLook.Arrow && arrowEnchant == ArrowEnchant.Fire;
             float wideW = look == ShotLook.Arrow
-                ? (arrowEnchant != ArrowEnchant.None ? .32f : .22f) * mult
+                ? (fireArrow ? .54f : arrowEnchant != ArrowEnchant.None ? .36f : .24f) * mult
                 : (look == ShotLook.Orb ? 1.05f : look == ShotLook.Arcane ? .78f : look == ShotLook.Spark ? .68f : .42f) * mult;
-            float trailTime = look == ShotLook.Orb ? .34f : look == ShotLook.Arrow ? .22f : .26f;
-            var darkTrail = MakeShotTrail(go.transform, "RastroSombra", false, ShotRibbonTexture(), trailTime * .92f, wideW * 1.22f,
-                new Color(dark.r, dark.g, dark.b, .65f), new Color(dark.r, dark.g, dark.b, 0f), new Vector3(0, -.03f, 0));
+            float trailTime = look == ShotLook.Orb ? .34f : fireArrow ? .32f : look == ShotLook.Arrow ? .22f : .26f;
+            var darkTrail = MakeShotTrail(go.transform, "RastroSombra", false, ShotRibbonTexture(), trailTime * .94f, wideW * (fireArrow ? 1.32f : 1.22f),
+                new Color(dark.r, dark.g, dark.b, fireArrow ? .78f : .65f), new Color(dark.r, dark.g, dark.b, 0f), new Vector3(0, -.03f, 0));
             var wideTrail = MakeShotTrail(go.transform, "RastroEnergia", true, ShotRibbonTexture(), trailTime, wideW,
-                new Color(primary.r * 1.55f, primary.g * 1.55f, primary.b * 1.55f, .94f), new Color(accent.r * 1.25f, accent.g * 1.25f, accent.b * 1.25f, 0f), Vector3.zero);
-            var coreTrail = MakeShotTrail(go.transform, "RastroNucleo", true, PocketFx.SoftDot(), trailTime * .75f, wideW * .34f,
-                Color.Lerp(primary, Color.white, .75f) * 2.0f, new Color(primary.r, primary.g, primary.b, 0f), new Vector3(0, .02f, 0));
+                new Color(primary.r * (fireArrow ? 2.15f : 1.55f), primary.g * (fireArrow ? 2.05f : 1.55f), primary.b * (fireArrow ? 1.85f : 1.55f), .96f),
+                new Color(accent.r * (fireArrow ? 1.55f : 1.25f), accent.g * (fireArrow ? 1.35f : 1.25f), accent.b * 1.25f, 0f), Vector3.zero);
+            var coreTrail = MakeShotTrail(go.transform, "RastroNucleo", true, PocketFx.SoftDot(), trailTime * (fireArrow ? .82f : .75f), wideW * (fireArrow ? .44f : .34f),
+                Color.Lerp(primary, Color.white, fireArrow ? .82f : .75f) * (fireArrow ? 2.55f : 2.0f), new Color(primary.r, primary.g, primary.b, 0f), new Vector3(0, .02f, 0));
 
             var head = new GameObject("Cabeca").transform;
             head.SetParent(go.transform, false);
@@ -1009,8 +1011,8 @@ namespace PocketDungeon
             {
                 // Flecha 3D real orientada ao longo do voo (+Z), sem orbe nem quad gigante cobrindo a flecha.
                 BuildArrow3D(head, 2.05f * mult, arrowEnchant);
-                if (arrowEnchant == ArrowEnchant.Fire)
-                    flames = Tongues("VFX_FlechaChamas", .24f, .46f * mult, 36);
+                if (fireArrow)
+                    flames = Tongues("VFX_FlechaChamas", .34f, .78f * mult, 72);
             }
             else if (look == ShotLook.Knife)
             {
@@ -1101,10 +1103,21 @@ namespace PocketDungeon
                     FadeOrientedQuad("AnelVentoTiro", to, Quaternion.LookRotation(s.direction) * Quaternion.Euler(90f, 0, 0),
                         Vector3.one * (s.third ? 1.25f : .95f), PocketVfxTex.Ring(), true, ShotColour(s.look) * 2.0f, .20f, 2.4f);
                 }
-                for (int p = 0; p < (s.look == ShotLook.Arrow ? 1 : 2); p++)
-                    Puff(s.sparks, Vector3.Lerp(from, to, p * .5f), -s.direction * 1.2f + UnityEngine.Random.insideUnitSphere * .65f);
+                bool fireArrowShot = s.look == ShotLook.Arrow && s.arrowEnchant == ArrowEnchant.Fire;
+                int sparkCount = fireArrowShot ? 3 : s.look == ShotLook.Arrow ? 1 : 2;
+                for (int p = 0; p < sparkCount; p++)
+                    Puff(s.sparks, Vector3.Lerp(from, to, sparkCount > 1 ? p / (float)(sparkCount - 1) : .5f),
+                        -s.direction * (fireArrowShot ? 1.8f : 1.2f) + UnityEngine.Random.insideUnitSphere * .55f);
                 if (s.flames)
-                    Puff(s.flames, to + s.direction * .15f, -s.direction * 1.6f + Vector3.up * .45f, 2);
+                {
+                    int steps = fireArrowShot ? 4 : 2;
+                    for (int p = 0; p < steps; p++)
+                    {
+                        float t = steps > 1 ? p / (float)(steps - 1) : 1f;
+                        Vector3 atFlame = Vector3.Lerp(from, to, t) + s.direction * .22f + UnityEngine.Random.insideUnitSphere * .07f;
+                        Puff(s.flames, atFlame, -s.direction * 2.1f + Vector3.up * .55f, 1);
+                    }
+                }
                 if (!gone)
                     foreach (var foe in foes.ToArray())
                     {
