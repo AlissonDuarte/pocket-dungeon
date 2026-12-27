@@ -167,18 +167,18 @@ namespace PocketDungeon
         int EffAttr(int index, bool hub = false) => (journal != null ? journal.attributes[index] : 0) + EquipAttr(index, hub);
         float EquipCdr(bool hub = false) => FindWare(hub ? journal?.arm : runArm)?.cdr ?? 0f;
         float EffCooldownMult(bool hub = false) => Mathf.Clamp((1f - EffAttr(4, hub) * .03f) * (1f - EquipCdr(hub)), .45f, 1f);
-        float EffMaxHealth(bool hub = false) => (journal?.MaxHealth ?? 100f) + EquipAttr(3, hub) * 14f + EquipAttr(0, hub) * 2f;
+        float EffMaxHealth(bool hub = false) => ((journal?.MaxHealth ?? 100f) + EquipAttr(3, hub) * 14f + EquipAttr(0, hub) * 2f) * (1f + TreeStats.health);
         float EffDamage(bool hub = false)
         {
             if (journal == null) return 12f;
             float baseDmg = 12f + journal.forge[0] * 1.44f + (journal.equippedBook[0] >= 0 ? 1.3f + journal.equippedTier[0] * .45f : 0f);
-            return baseDmg * (1f + EffAttr(0, hub) * .08f) * (hub ? 1f : TreeDamageMult);
+            return baseDmg * (1f + EffAttr(0, hub) * .08f) * (1f + TreeStats.damage) * (hub ? 1f : TreeDamageMult);
         }
-        float EffMagic(bool hub = false) => 1f + EffAttr(4, hub) * .09f;
-        float EffMove => Mathf.Clamp(5.2f * (1f + EffAttr(2) * .035f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f) * TreeMoveMult;
-        float EffRate => Mathf.Min(1.75f, 1f + EffAttr(2) * .05f);
+        float EffMagic(bool hub = false) => (1f + EffAttr(4, hub) * .09f) * (1f + TreeStats.magic);
+        float EffMove => Mathf.Clamp(5.2f * (1f + EffAttr(2) * .035f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f) * TreeMoveMult * (1f + TreeStats.move);
+        float EffRate => Mathf.Min(1.75f, 1f + EffAttr(2) * .05f) * (1f + TreeStats.rate);
         float EffArmor => Mathf.Min(.55f, EffAttr(3) * .035f);
-        float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + EquipAttr(1, hub) * .035f);
+        float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + EquipAttr(1, hub) * .035f + TreeStats.crit);
 
         static string WareStatsSummary(Ware w)
         {
@@ -232,7 +232,7 @@ namespace PocketDungeon
             int weapon = journal.weapon;
             bool third = combo == 2;
             float baseStat = kind is ArmKind.Staff or ArmKind.Wand ? EffDamage() * Mathf.Lerp(1f, EffMagic(), .5f) : EffDamage();
-            float strength = baseStat * (third ? 1.8f : 1) * (blessings.Contains("furia") ? FuryPool : 1) * type.damage * ArmBonus;
+            float strength = baseStat * (1f + TreeStats.attack) * (third ? 1.8f : 1) * (blessings.Contains("furia") ? FuryPool : 1) * type.damage * ArmBonus;
             strength *= 1 + steelStacks * .10f;
 
             if (type.ranged) FireWeapon(kind, strength, third);
@@ -322,7 +322,7 @@ namespace PocketDungeon
             int weapon = journal.weapon;
             bool crit = UnityEngine.Random.value < Mathf.Min(.65f, EffCrit() + MissionCrit(foe)) + (weapon == 5 && Vector3.Dot(foe.body.forward, direction) > .6f ? .25f : 0);
             crit |= shadowCrit > 0;
-            float damage = strength * (crit ? 1.5f + EffAttr(1) * .06f : 1);
+            float damage = strength * (crit ? 1.5f + EffAttr(1) * .06f + TreeStats.critDamage : 1);
             Vector3 hitAt = foe.body ? foe.body.position : hero.position + direction * 1.5f;
             Damage(foe, damage, false, crit);
             PassiveStrike(foe);

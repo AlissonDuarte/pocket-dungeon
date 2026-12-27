@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace PocketDungeon
 {
-    // Efeitos em combate dos 21 poderes e das 15 fusões da árvore de build.
+    // Efeitos em combate dos 36 poderes, das melhorias e dos bônus de classe.
     public sealed partial class PocketGame
     {
         sealed class TreeZone
@@ -26,32 +26,48 @@ namespace PocketDungeon
             public Action<Vector3> onEnd;
             public readonly HashSet<Opponent> hit = new();
         }
-        sealed class TreeBleed { public Opponent foe; public float time, perSecond, tick; public bool heals; public Color color; }
+        sealed class TreeBleed { public Opponent foe; public float time, perSecond, tick; public Color color; }
 
         readonly List<TreeZone> treeZones = new();
         readonly List<TreeShot> treeShots = new();
         readonly List<TreeBleed> treeBleeds = new();
-        float guardTime, guardReflect, evadeTime, evadeChance, fireArmTime, profaneTime, slowSelfTime, glacialTime;
+        float guardTime, guardReduce, guardReflect, glacialTime, avatarTime;
         int teimosiaArea = int.MinValue;
+        Vector3 avatarScale;
 
-        float TreeDamageMult => profaneTime > 0 ? 1.4f : fireArmTime > 0 ? 1.2f : 1f;
-        float TreeMoveMult => slowSelfTime > 0 ? .55f : 1f;
+        PocketTree.Bonus treeBonus;
+        string[] treeBonusBuild;
+        int treeBonusLevel;
+
+        // Bônus de classe; recalculado quando a build ou o nível mudam.
+        PocketTree.Bonus TreeStats
+        {
+            get
+            {
+                if (journal == null) return default;
+                if (treeBonusBuild != journal.build || treeBonusLevel != journal.level)
+                {
+                    treeBonusBuild = journal.build; treeBonusLevel = journal.level;
+                    treeBonus = TreeState.bonus;
+                }
+                return treeBonus;
+            }
+        }
+
+        float TreeDamageMult => avatarTime > 0 ? 1.4f : 1f;
+        float TreeMoveMult => avatarTime > 0 ? 1.15f : 1f;
 
         void ResetTreePowers()
         {
             foreach (var z in treeZones) if (z.root) Destroy(z.root.gameObject);
             foreach (var s in treeShots) if (s.body) Destroy(s.body.gameObject);
             treeZones.Clear(); treeShots.Clear(); treeBleeds.Clear();
-            guardTime = guardReflect = evadeTime = evadeChance = fireArmTime = profaneTime = slowSelfTime = glacialTime = 0;
+            if (avatarTime > 0 && hero) hero.localScale = avatarScale;
+            guardTime = guardReduce = guardReflect = glacialTime = avatarTime = 0;
             teimosiaArea = int.MinValue;
         }
 
-        float TreeCooldown(SpellEntry entry)
-        {
-            // Bomba de Fumaça no nível 3 recarrega muito mais rápido.
-            if (entry.id == "t:17" && TreeState.level[17] >= 3) return entry.baseCd * .45f;
-            return entry.baseCd;
-        }
+        float TreeCooldown(SpellEntry entry) => entry.baseCd * (1f - TreeStats.cooldown);
 
         static Color Hdr(string hex, float boost = 2.2f) { var c = Ink(hex) * boost; c.a = .95f; return c; }
 
@@ -62,21 +78,29 @@ namespace PocketDungeon
             foes.Where(f => f.hp > 0 && f.body && Distance(f.body.position, from) <= range && (skip == null || !skip.Contains(f)))
                 .OrderBy(f => Distance(f.body.position, from)).FirstOrDefault();
 
+        void Restore(float fraction)
+            => health = Mathf.Min(MaxNow, health + MaxNow * fraction * (1f + TreeStats.healing));
+
         void TreeHeal(float fraction)
         {
-            health = Mathf.Min(MaxNow, health + MaxNow * fraction);
+            Restore(fraction);
             VfxHealBurst(hero.position);
             Sfx("hero_heal", .9f, .98f, 1.05f);
         }
 
-        void Bleed(Opponent foe, float seconds, float perSecond, Color color, bool heals = false)
+        void Shield(float fraction)
+        {
+            barrier = Mathf.Max(barrier, MaxNow * fraction);
+            VfxShieldAbsorb(hero.position, perfectBlock: false);
+        }
+
+        void Bleed(Opponent foe, float seconds, float perSecond, Color color)
         {
             if (foe == null || foe.hp <= 0) return;
             var old = treeBleeds.Find(b => b.foe == foe && b.color == color);
             if (old == null) treeBleeds.Add(old = new TreeBleed { foe = foe, color = color });
             old.time = Mathf.Max(old.time, seconds);
             old.perSecond = Mathf.Max(old.perSecond, perSecond);
-            old.heals |= heals;
         }
 
         TreeZone Zone(float life, float period, Action pulse, Action<float> frame = null, Action end = null, Transform root = null)
@@ -133,7 +157,7 @@ namespace PocketDungeon
                 SpearLanceTexture(), true, new Color(2.8f, 2.9f, 3f, 1f), life * .7f, .3f);
         }
 
-        void Chain(Vector3 from, Opponent first, int jumps, float damage, Color color, bool stunLast)
+        void Chain(Vector3 from, Opponent first, int jumps, float damage, Color color, float stun = 0)
         {
             var done = new HashSet<Opponent>();
             var target = first;
@@ -145,7 +169,7 @@ namespace PocketDungeon
                 SpellBurst(at, color, 1.1f);
                 Damage(target, damage);
                 var next = FoeNearest(at, 6f, done);
-                if (stunLast && (i == jumps - 1 || next == null)) ApplyFoeStun(target, 1.2f);
+                if (stun > 0) ApplyFoeStun(target, target.boss ? stun * .4f : stun);
                 from = at; target = next;
             }
         }
@@ -181,66 +205,101 @@ namespace PocketDungeon
             }, () => { SpellBurst(at, Ink("FF7A2A"), radius * 1.8f); shake = Mathf.Max(shake, .25f); }, rock);
         }
 
-        // Totem flutuante (Orbe de Fogo e Totem da Névoa).
-        void Totem(Color color, float life, bool follows, bool grows, bool mist)
+        // Golpe em leque à frente do herói.
+        List<Opponent> Cone(float radius, float degrees, float damage, Color color, bool crit = false)
         {
-            var at = Move(hero.position, forward * 2.2f);
+            VfxWeaponArc(Kind, radius, degrees, true);
+            Ring(hero.position + forward * radius * .5f, color, radius * .6f, .35f);
+            var hit = FoesNear(hero.position, radius)
+                .Where(f => Vector3.Angle(forward, Flat(f.body.position - hero.position)) <= degrees * .5f + 12f).ToList();
+            foreach (var foe in hit) Damage(foe, damage, false, crit);
+            shake = Mathf.Max(shake, .18f);
+            return hit;
+        }
+
+        void Blast(Vector3 at, float radius, float damage, Color color, Action<Opponent> each = null)
+        {
+            SpellBurst(at, color, radius * 1.3f); Ring(at, color * 2.2f, radius, .45f);
+            shake = Mathf.Max(shake, .22f);
+            foreach (var foe in FoesNear(at, radius)) { Damage(foe, damage); each?.Invoke(foe); }
+        }
+
+        void Lightning(Vector3 at, Color color)
+        {
+            FadeOrientedQuad("Relampago", at + Vector3.up * 2.4f, Quaternion.Euler(90f, 0, 0), new Vector3(.9f, 1f, 4.8f),
+                SpearLanceTexture(), true, color, .22f, .2f);
+            SpellBurst(at, color, 1.4f);
+        }
+
+        // Avanço em passos curtos: nunca atravessa parede nem cai em buraco.
+        void Leap(float distance)
+        {
+            var at = hero.position;
+            for (int i = 0; i < Mathf.CeilToInt(distance / .45f); i++)
+            {
+                var next = Move(at, forward * .45f);
+                if (next == at) break;
+                at = next;
+            }
+            hero.position = at;
+        }
+
+        Vector3 AimSpot(float range, float fallback)
+        {
+            var target = FoeNearest(hero.position, range);
+            return target != null ? target.body.position : hero.position + forward * fallback;
+        }
+
+        // Totem plantado no chão: queima os inimigos ou cura o herói.
+        void Totem(Color color, float life, bool heals, float side = 0, float power = 1f)
+        {
+            var at = Move(hero.position, Quaternion.Euler(0, side, 0) * forward * 1.6f);
             var root = Marker("Totem", at + Vector3.up * 1.4f, color, .6f);
-            float radius = 3f;
-            int alive = foes.Count(f => f.hp > 0);
+            Primitive(PrimitiveType.Cube, "Poste", at + Vector3.up * .55f, new Vector3(.28f, 1.1f, .28f), color * .5f, root);
+            float radius = heals ? 3.5f : 3.2f;
             Zone(life, .5f, () =>
             {
-                int now = foes.Count(f => f.hp > 0);
-                if (grows && now < alive) { radius = Mathf.Min(5f, radius + .35f * (alive - now)); if (root) root.localScale *= 1.06f; }
-                alive = now;
-                var centre = root.position - Vector3.up * 1.4f;
-                FadeQuad(centre + Vector3.up * .1f, PocketVfxTex.Ring(), color * 2f, radius * 1.9f, .5f, .3f);
-                foreach (var foe in FoesNear(centre, radius))
+                FadeQuad(at + Vector3.up * .1f, PocketVfxTex.Ring(), color * 2f, radius * 1.9f, .5f, .3f);
+                if (heals) { if (Distance(hero.position, at) <= radius) Restore(.018f * power); return; }
+                foreach (var foe in FoesNear(at, radius))
                 {
-                    Damage(foe, SpellPower * .45f, true);
+                    Beam(root.position - Vector3.up * 1.4f, foe.body.position, color * 2f, .3f, .15f);
+                    Damage(foe, SpellPower * .5f, true);
                     ApplyFoeBurn(foe, 1f);
-                    if (mist) ApplyFoeSlow(foe, 1f);
                 }
-                if (mist && Distance(hero.position, centre) <= radius) { evadeTime = .7f; evadeChance = .5f; }
+            }, null, null, root);
+        }
+
+        // Lobo espiritual: caça o inimigo mais próximo por alguns segundos.
+        void SpiritWolf(float life, float side, float bite = .55f)
+        {
+            var root = new GameObject("VFX_Lobo").transform;
+            root.SetParent(world, false);
+            root.position = Move(hero.position, Quaternion.Euler(0, side, 0) * forward * 1.3f);
+            var model = NativeModel("res://assets/worlds/wolf.glb", root.position, root, .8f, 0);
+            if (model) SetupCharacterAnim(model);
+            else Primitive(PrimitiveType.Sphere, "Espírito", root.position + Vector3.up * .7f, Vector3.one * .8f, Ink("5FD8FF"), root);
+            SpellLight(root, root.position + Vector3.up, Ink("5FD8FF"), 4f, 2.2f);
+            SpellBurst(root.position, Ink("5FD8FF"), 2.2f);
+            float glow = 0;
+            Zone(life, .6f, () =>
+            {
+                var foe = FoeNearest(root.position, 1.4f);
+                if (foe == null) return;
+                FadeQuad(foe.body.position + Vector3.up, PocketFx.SoftDot(), Hdr("8FE6FF"), 1.4f, .2f, 1f);
+                Damage(foe, SpellPower * bite);
             }, dt =>
             {
-                if (!follows || !root) return;
-                var target = FoeNearest(root.position, 9f);
-                if (target != null) root.position = Vector3.MoveTowards(root.position, target.body.position + Vector3.up * 1.4f, dt * 2.4f);
-            }, null, root);
-        }
-
-        void Cloud(Vector3 at, float radius, float life, Color color, Action<Opponent> each, Action inside = null, Action end = null)
-        {
-            Ring(at, color * 2f, radius, .7f, .4f);
-            Zone(life, .5f, () =>
-            {
-                for (int i = 0; i < 4; i++)
-                {
-                    var p = at + Quaternion.Euler(0, UnityEngine.Random.value * 360f, 0) * Vector3.forward * UnityEngine.Random.Range(0f, radius * .8f);
-                    var puff = color; puff.a = .5f;
-                    FadeQuad(p + Vector3.up * UnityEngine.Random.Range(.2f, 1f), PocketFx.SoftDot(), puff, radius * .9f, .9f, .5f);
-                }
-                foreach (var foe in FoesNear(at, radius)) each(foe);
-                if (inside != null && Distance(hero.position, at) <= radius) inside();
-            }, null, end);
-        }
-
-        void Barrage(float life, bool follows, bool pulls, Color color, Action<Opponent> extra)
-        {
-            var centre = hero.position;
-            float angle = 0;
-            Zone(life, .12f, () =>
-            {
-                for (int i = 0; i < 2; i++)
-                {
-                    var shot = Bolt(Quaternion.Euler(0, angle + i * 180f, 0) * Vector3.forward, SpellPower * .5f, color, .24f, 13f, true, false, centre);
-                    shot.life = .55f; shot.onHit = extra;
-                }
-                angle += 34f;
-                if (pulls) Pull(centre, 7f, 2.6f);
-            }, dt => { if (follows) centre = hero.position; });
-            if (!follows) slowSelfTime = Mathf.Max(slowSelfTime, life);
+                if (!root) return;
+                var target = FoeNearest(root.position, 10f);
+                var goal = target != null ? target.body.position : hero.position;
+                var toward = Flat(goal - root.position);
+                if (toward.sqrMagnitude > .01f) root.rotation = Quaternion.Slerp(root.rotation, Quaternion.LookRotation(toward.normalized), dt * 12f);
+                if (toward.magnitude > (target != null ? 1f : 2f)) root.position = Move(root.position, toward.normalized * (6.5f * dt));
+                if ((glow -= dt) > 0) return;
+                glow = .08f;
+                FadeQuad(root.position + Vector3.up * .6f, PocketFx.SoftDot(), Hdr("5FD8FF", 1.4f), 1.1f, .35f, -.4f);
+            }, () => { if (root) SpellBurst(root.position, Ink("5FD8FF"), 1.8f); }, root);
         }
 
         void CastTreePower(SpellEntry entry, Vector3 move)
@@ -252,441 +311,438 @@ namespace PocketDungeon
                 hero.rotation = Quaternion.LookRotation(forward);
             }
             PlayHero("Use_Item", 1.5f, true);
-            Color color = Hdr(entry.tint);
-            int n = int.Parse(entry.id.Substring(2));
-            if (entry.id.StartsWith("f:")) CastFusion(n, color);
-            else CastPower(n, TreeState.level[n], color);
+            int node = int.Parse(entry.id.Substring(2));
+            CastPower(PocketTree.All[node].id, TreeState.path[node], Hdr(entry.tint));
+            var stats = TreeStats;
+            if (stats.castBarrier > 0) Shield(stats.castBarrier);
+            if (stats.castHeal > 0) Restore(stats.castHeal);
             if (EffAttr(4) >= 5) special = Mathf.Min(100, special + 10);
         }
 
-        void CastPower(int power, int level, Color color)
+        void CastPower(string power, int path, Color color)
         {
+            bool a = path == 1, b = path == 2;
             var centre = hero.position;
             float sp = SpellPower;
-            switch (PocketTree.All[power].id)
+            var blood = Ink("E0525A");
+            var ice = Hdr("9ADCFF");
+            var flame = Hdr("FF7A2A");
+            var arc = Hdr("B9A8FF", 2.4f);
+            var bolt = Hdr("8FE6FF");
+            var water = Hdr("5FD8FF");
+            switch (power)
             {
-                case "ap": // Corte Giratório
-                    Sfx("hero_charge", .8f, 1.2f, 1.3f);
-                    if (level >= 3) Pull(centre, 6f, 9f);
-                    Spin(2.9f, sp * 1.7f, color);
-                    if (level >= 2) Zone(.32f, 0, null, null, () => Spin(2.9f, SpellPower, color));
-                    break;
-                case "es": // Muralha
-                    Sfx("hero_shield", .95f, .96f, 1.02f);
-                    guardTime = 5f; guardReflect = level >= 2 ? .5f : 0f;
-                    if (level < 3) slowSelfTime = 5f;
-                    CastGrimoireBarrier(Ink("E8743B"));
-                    barrier = Mathf.Max(barrier, 10f); grimoireBarrierTime = 5f;
-                    break;
-                case "vg": // Segundo Fôlego
-                    TreeHeal(health < MaxNow * .5f ? .30f : .20f);
-                    if (level >= 2) Zone(8f, 1f, () => health = Mathf.Min(MaxNow, health + MaxNow * .025f));
-                    break;
-                case "pr": // Martelo da Justiça
-                {
+                // ---------- Guerreiro ----------
+                case "mortal":
                     Sfx("hero_charge", .85f, .9f, .96f);
-                    float stun = level >= 3 ? 2.4f : 1.3f;
-                    var hammer = Bolt(forward, sp * 1.6f, color, .55f, 14f);
-                    hammer.onHit = foe =>
-                    {
-                        ApplyFoeStun(foe, foe.boss ? stun * .5f : stun);
-                        if (level < 2) return;
-                        var next = FoeNearest(foe.body.position, 7f, new[] { foe });
-                        if (next == null) return;
-                        Beam(foe.body.position, next.body.position, color, .5f);
-                        Damage(next, SpellPower * 1.2f); ApplyFoeStun(next, stun * .7f);
-                    };
+                    foreach (var foe in Cone(3f, 100f, sp * 2.6f, color, true)) { Bleed(foe, a ? 8f : 5f, sp * (a ? .7f : .35f), blood); if (b) TreeHeal(.06f); }
                     break;
-                }
-                case "cb": // Golpe Sagrado
-                {
-                    Sfx("scene_bell_A", .7f, 1.2f, 1.3f);
-                    float arc = level >= 2 ? 160f : 60f;
-                    VfxWeaponArc(Kind, 2.8f, arc, true);
-                    Ring(centre + forward * 1.4f, color, 1.6f, .35f);
-                    foreach (var foe in FoesNear(centre, 2.8f))
-                        if (Vector3.Angle(forward, Flat(foe.body.position - centre)) <= arc * .5f + 12f) Damage(foe, sp * 1.9f, false, true);
-                    TreeHeal(level >= 3 ? .14f : .06f);
-                    break;
-                }
-                case "sc": // Toque Curativo
-                {
-                    bool twice = level >= 2 && UnityEngine.Random.value < .35f;
-                    TreeHeal(twice ? .36f : .18f);
-                    if (twice) Say("Cura em dobro!", 1.2f);
-                    if (level >= 3) { barrier = Mathf.Max(barrier, MaxNow * .1f); VfxShieldAbsorb(centre, perfectBlock: false); }
-                    break;
-                }
-                case "ar": // Míssil Arcano
-                    Sfx("hero_dodge", .75f, 1.4f, 1.55f);
-                    for (int i = 0; i < (level >= 2 ? 3 : 1); i++)
-                        Bolt(Quaternion.Euler(0, level >= 2 ? (i - 1) * 14f : 0, 0) * forward, sp * .85f, color, .28f, 17f, false, level >= 3);
-                    break;
-                case "fg": // Bola de Fogo
-                {
-                    Sfx("hero_charge", .85f, 1.05f, 1.12f);
-                    float radius = level >= 3 ? 4f : 2.2f;
-                    void Fireball(float yaw, float damage)
-                    {
-                        var ball = Bolt(Quaternion.Euler(0, yaw, 0) * forward, 0, Hdr("FF7A2A"), .55f, 12f);
-                        ball.onEnd = at =>
-                        {
-                            SpellBurst(at, Ink("FF7A2A"), radius * 1.3f); Ring(at, Hdr("FF7A2A"), radius, .4f);
-                            shake = Mathf.Max(shake, .2f);
-                            foreach (var foe in FoesNear(at, radius)) { Damage(foe, damage); ApplyFoeBurn(foe, 3f); }
-                        };
-                    }
-                    if (level >= 2) { Fireball(-13f, sp * 1.15f); Fireball(13f, sp * 1.15f); }
-                    else Fireball(0, sp * 1.8f);
-                    break;
-                }
-                case "ge": // Nova Congelante
-                {
-                    Sfx("status_stun", .9f, 1.15f, 1.22f);
-                    float freeze = level >= 2 ? 3f : 1.8f;
-                    var ice = Hdr("9ADCFF");
-                    Ring(centre, ice, 4f, .6f, 2f); SpellBurst(centre, Ink("9ADCFF"), 4.5f);
-                    var frozen = FoesNear(centre, 4f);
-                    foreach (var foe in frozen) { Damage(foe, sp * .8f); ApplyFoeStun(foe, foe.boss ? freeze * .4f : freeze); ApplyFoeSlow(foe, freeze + 1.5f); }
-                    if (level >= 3)
-                        Zone(freeze, 0, null, null, () =>
-                        {
-                            foreach (var foe in frozen.Where(f => f.hp > 0 && f.body))
-                            {
-                                var at = foe.body.position;
-                                SpellBurst(at, Ink("CFEFFF"), 2f);
-                                foreach (var other in FoesNear(at, 2f)) Damage(other, SpellPower);
-                            }
-                        });
-                    break;
-                }
-                case "rs": // Chuva Restauradora
-                {
-                    Sfx("hero_heal", 1f, .92f, 1f);
-                    var at = centre;
-                    var rain = Hdr("5FD8FF");
-                    Zone(6f, .75f, () =>
-                    {
-                        Ring(at, rain, 3.4f, .7f, .2f);
-                        for (int i = 0; i < 10; i++)
-                        {
-                            var p = at + Quaternion.Euler(0, UnityEngine.Random.value * 360f, 0) * Vector3.forward * UnityEngine.Random.Range(0, 3.2f);
-                            FadeQuad(p + Vector3.up * UnityEngine.Random.Range(.3f, 2.4f), PocketFx.SoftDot(), rain, .28f, .5f, -.6f);
-                        }
-                        if (Distance(hero.position, at) > 3.6f) return;
-                        health = Mathf.Min(MaxNow, health + MaxNow * .04f);
-                        if (level >= 2) poison = chill = 0;
-                    }, dt => { if (level >= 3) at = hero.position; });
-                    break;
-                }
-                case "el": // Raio Encadeado
-                {
-                    Sfx("hero_charge", .9f, 1.35f, 1.45f);
-                    var first = FoeNearest(centre, 10f);
-                    if (first == null) { Beam(centre, centre + forward * 6f, Hdr("8FE6FF"), .6f); break; }
-                    Chain(centre, first, level >= 2 ? 6 : 3, sp * 1.25f, Hdr("8FE6FF"), level >= 3);
-                    break;
-                }
-                case "or": // Orbe de Fogo
-                    Sfx("scene_bell_A", .8f, .8f, .86f);
-                    Totem(Ink("FF8A2A"), 10f, level >= 2, level >= 3, false);
-                    break;
-                case "pc": // Tiro Perfurante
-                {
-                    Sfx("hero_dodge", .9f, 1.25f, 1.35f);
-                    var bolt = Bolt(forward, sp * 1.8f, color, .3f, 24f, true);
-                    Beam(centre, centre + forward * 10f, color, .5f);
-                    bolt.onHit = foe =>
-                    {
-                        if (level >= 2) Bleed(foe, 4f, SpellPower * .3f, Ink("E0525A"));
-                        if (level >= 3) foe.broken = Mathf.Max(foe.broken, 4f);
-                    };
-                    break;
-                }
-                case "cd": // Rajada
-                    if (level < 3) slowSelfTime = Mathf.Max(slowSelfTime, level >= 2 ? .8f : .5f);
-                    Repeat(level >= 2 ? 7 : 4, .11f, i =>
-                    {
-                        var target = FoeNearest(hero.position, 9f);
-                        var dir = target != null ? Flat(target.body.position - hero.position) : forward;
-                        Bolt(Quaternion.Euler(0, UnityEngine.Random.Range(-4f, 4f), 0) * dir, SpellPower * .55f, color, .22f, 20f);
-                        Sfx("hero_dodge", .45f, 1.5f, 1.7f);
-                    });
-                    break;
-                case "fu": // Furacão
-                    Sfx("hero_charge", .9f, 1.1f, 1.2f);
-                    Barrage(2.6f, level >= 3, level >= 2, color, null);
-                    break;
-                case "sg": // Dança de Lâminas
-                    Repeat(level >= 2 ? 6 : 4, .14f, i =>
-                    {
-                        VfxWeaponArc(Kind, 2.4f, 200f, i % 2 == 0);
-                        Sfx("hero_dodge", .55f, 1.3f, 1.5f);
-                        foreach (var foe in FoesNear(hero.position, 2.5f))
-                        {
-                            Damage(foe, SpellPower * .5f);
-                            Bleed(foe, 4f, SpellPower * .28f, Ink("E0525A"), level >= 3);
-                        }
-                    });
-                    break;
-                case "vn": // Frasco Tóxico
-                {
-                    Sfx("status_stun", .7f, .75f, .82f);
-                    var at = Move(centre, forward * 3.2f);
-                    Cloud(at, 3f, 6f, Ink("8FCB4A"), foe =>
-                    {
-                        Bleed(foe, 2f, SpellPower * .35f, Ink("8FCB4A"));
-                        ApplyFoeSlow(foe, 1f);
-                        if (level >= 2 && !foe.boss) ApplyFoeStun(foe, .28f);
-                        if (level >= 3) foe.broken = Mathf.Max(foe.broken, 2f);
-                    });
-                    break;
-                }
-                case "so": // Bomba de Fumaça
-                    Sfx("hero_dodge", 1f, .7f, .76f);
-                    invincible = Mathf.Max(invincible, .8f);
-                    evadeTime = 4f; evadeChance = .5f;
-                    Cloud(centre, 3f, 4f, new Color(.35f, .32f, .45f, 1f), foe => { if (level >= 2) ApplyFoeStun(foe, foe.boss ? .25f : .6f); });
-                    break;
-                case "mn": // Raio Negro
-                {
-                    Sfx("hero_charge", 1f, .72f, .78f);
-                    var done = new List<Opponent>();
-                    for (int i = 0; i < (level >= 3 ? 2 : 1); i++)
-                    {
-                        var target = FoeNearest(centre, 10f, done);
-                        if (target == null) break;
-                        done.Add(target);
-                        Beam(centre, target.body.position, Hdr("B03AFF"), 1f, .35f);
-                        SpellBurst(target.body.position, Ink("D1459A"), 1.6f);
-                        Damage(target, sp * 2.6f, false, true);
-                        if (level >= 2) TreeHeal(.06f);
-                    }
-                    if (done.Count == 0) Beam(centre, centre + forward * 7f, Hdr("B03AFF"), .9f);
-                    break;
-                }
-                case "md": // Terror
-                {
-                    Sfx("status_stun", 1f, .65f, .72f);
-                    var first = FoeNearest(centre, 9f);
-                    var at = first != null ? first.body.position : centre + forward * 3f;
-                    Ring(at, Hdr("D1459A"), level >= 2 ? 3.5f : 1.4f, .6f);
-                    float stun = level >= 3 ? 3.4f : 2f;
-                    var group = level >= 2 ? FoesNear(at, 3.5f) : first != null ? new List<Opponent> { first } : new List<Opponent>();
-                    foreach (var foe in group) { ApplyFoeStun(foe, foe.boss ? stun * .4f : stun); SpellBurst(foe.body.position, Ink("8A2A70"), 1.2f); }
-                    break;
-                }
-                case "mt": // Chuva de Meteoros
-                {
-                    Sfx("hero_charge", 1f, .6f, .66f);
-                    var target = FoeNearest(centre, 11f);
-                    var at = target != null ? target.body.position : centre + forward * 5f;
-                    float period = level >= 2 ? .28f : .5f;
-                    Zone(5f, period, () =>
-                    {
-                        if (level >= 3) { var t = FoeNearest(at, 9f); if (t != null) at = t.body.position; }
-                        var p = at + Quaternion.Euler(0, UnityEngine.Random.value * 360f, 0) * Vector3.forward * UnityEngine.Random.Range(0, 2.8f);
-                        Meteor(p, 1.5f, SpellPower * .9f);
-                    });
-                    break;
-                }
-            }
-        }
-
-        void CastFusion(int index, Color color)
-        {
-            var centre = hero.position;
-            float sp = SpellPower;
-            var fusion = PocketTree.Fusions[index];
-            Say(fusion.name + "!", 1.4f);
-            VfxSpecialBurst(centre, Ink("E6BD62"), Ink(PocketTree.Fathers[PocketTree.All[fusion.a].father].color), 2.6f);
-            switch (PocketTree.All[fusion.a].id + "+" + PocketTree.All[fusion.b].id)
-            {
-                case "ap+fg": // Fúria em Chamas
-                    fireArmTime = 9f;
-                    Zone(9f, .5f, () =>
-                    {
-                        Ring(hero.position, Hdr("FF6A1E"), 2.4f, .5f, .8f);
-                        foreach (var foe in FoesNear(hero.position, 2.6f)) { Damage(foe, SpellPower * .45f, true); ApplyFoeBurn(foe, 2f); }
-                    });
-                    break;
-                case "es+ge": // Muralha Glacial
-                    guardTime = 6f; guardReflect = .3f; glacialTime = 6f;
-                    CastGrimoireBarrier(Ink("9ADCFF"));
-                    barrier = Mathf.Max(barrier, MaxNow * .25f);
-                    Zone(6f, .4f, () =>
-                    {
-                        foreach (var foe in FoesNear(hero.position, 1.7f)) ApplyFoeStun(foe, foe.boss ? .4f : 1.4f);
-                    });
-                    break;
-                case "es+pr": // Falange Sagrada
-                {
+                case "investida":
                     Sfx("hero_charge", 1f, .97f, 1.03f);
                     action = 4; actionTime = .55f; invincible = .9f; landed = false;
                     dash = forward; PlayHero("Charge", 1.6f, true);
-                    barrier = Mathf.Max(barrier, MaxNow * .2f);
-                    var done = new HashSet<Opponent>();
-                    Zone(.65f, .06f, () =>
+                    if (b) Shield(.2f);
+                    Zone(.55f, .08f, () => Ring(hero.position, color, 1.8f, .3f), null,
+                        a ? () => Blast(hero.position, 3.2f, SpellPower * 1.6f, color) : null);
+                    break;
+                case "golpeamplo":
+                    Sfx("hero_charge", .8f, 1.1f, 1.18f);
+                    foreach (var foe in Cone(3.6f, a ? 360f : 210f, sp * 1.8f, color))
                     {
-                        Ring(hero.position, Hdr("FFE57A"), 1.8f, .3f);
-                        foreach (var foe in FoesNear(hero.position, 2f))
-                            if (done.Add(foe)) { Damage(foe, SpellPower * 2f); ApplyFoeStun(foe, foe.boss ? .8f : 2f); }
+                        if (foe.hp > 0 && !foe.boss) foe.push = Flat(foe.body.position - centre).normalized * 9f;
+                        if (b) ApplyFoeStun(foe, foe.boss ? .5f : 1.4f);
+                    }
+                    break;
+                case "laminas":
+                    Repeat(b ? 20 : 12, .3f, i =>
+                    {
+                        if (a) Pull(hero.position, 6f, 4f);
+                        Spin(3.2f, SpellPower * .7f, color);
+                        Sfx("hero_dodge", .5f, 1.2f, 1.4f);
                     });
                     break;
-                }
-                case "cb+mn": // Lâmina Profana
-                    profaneTime = 9f;
-                    Zone(9f, .25f, () =>
+                case "sede":
+                    Sfx("hero_charge", .85f, .8f, .86f);
+                    Cone(3f, 130f, sp * (b ? 3.4f : 2f), Hdr("E0525A"));
+                    TreeHeal(a ? .3f : .15f);
+                    break;
+                case "redemoinho":
+                    Repeat(7, .35f, i =>
                     {
-                        var side = hero.position + Vector3.up * 1.1f + UnityEngine.Random.insideUnitSphere * .7f;
-                        FadeQuad(side, PocketFx.SoftDot(), UnityEngine.Random.value < .5f ? Hdr("FFE57A") : Hdr("9A2AE0"), .55f, .45f, -.3f);
-                        foreach (var foe in FoesNear(hero.position, 3f)) foe.broken = Mathf.Max(foe.broken, 1f);
+                        Spin(a ? 4.2f : 2.9f, SpellPower * .65f, color);
+                        if (b) foreach (var foe in FoesNear(hero.position, 2.9f)) Bleed(foe, 3f, SpellPower * .3f, blood);
+                        Sfx("hero_dodge", .45f, 1.3f, 1.5f);
                     });
                     break;
-                case "sc+rs": // Maré da Alvorada
+                case "salto":
                 {
-                    Sfx("hero_heal", 1f, .85f, .92f);
-                    var done = new HashSet<Opponent>();
-                    float radius = .5f;
-                    Zone(.8f, .1f, () =>
+                    Sfx("hero_dodge", 1f, .8f, .86f);
+                    Leap(5f);
+                    invincible = Mathf.Max(invincible, .6f);
+                    PlayHero("Charge", 1.6f, true);
+                    float wide = a ? 5f : 3.5f;
+                    Blast(hero.position, wide, sp * 2.4f, color, foe => ApplyFoeStun(foe, (foe.boss ? .4f : 1.2f) * (a ? 1.6f : 1f)));
+                    VfxHammerCrater(hero.position, wide - .5f);
+                    if (b)
                     {
-                        radius += .9f;
-                        Ring(centre, Hdr("7FE0FF"), radius, .35f, .4f);
-                        foreach (var foe in FoesNear(centre, radius)) if (done.Add(foe)) Damage(foe, SpellPower * 2.2f);
-                    });
-                    TreeHeal(.35f); poison = chill = 0;
+                        var spot = hero.position;
+                        Zone(.5f, 0, null, null, () => { Blast(spot, 4f, SpellPower * 1.8f, color); VfxHammerCrater(spot, 3.5f); });
+                    }
                     break;
                 }
-                case "vg+rs": // Coração da Montanha
+                case "avatar":
                 {
-                    var scale = hero.localScale;
-                    hero.localScale = scale * 1.35f;
-                    barrier = Mathf.Max(barrier, MaxNow * .3f);
-                    var last = hero.position;
-                    Zone(10f, .5f, () =>
-                    {
-                        bool still = Distance(hero.position, last) < .2f;
-                        last = hero.position;
-                        health = Mathf.Min(MaxNow, health + MaxNow * (still ? .04f : .01f));
-                        Ring(hero.position, Hdr("8FCB4A", 1.6f), still ? 1.8f : 1.1f, .5f, .6f);
-                    }, null, () => { if (hero) hero.localScale = scale; });
+                    Sfx("scene_bell_A", .8f, .7f, .76f);
+                    if (avatarTime <= 0) avatarScale = hero.localScale;
+                    avatarTime = a ? 18f : 12f;
+                    hero.localScale = avatarScale * 1.35f;
+                    Shield(a ? .4f : .25f);
+                    if (b) foreach (var foe in FoesNear(centre, 4.5f)) ApplyFoeStun(foe, foe.boss ? .8f : 2.2f);
+                    VfxSpecialBurst(centre, Ink("FFE57A"), Ink("C79C6E"), 3f);
+                    Zone(avatarTime, .6f, () => Ring(hero.position, Hdr("FFB347", 1.8f), 1.6f, .55f, .7f));
                     break;
                 }
-                case "ar+pc": // Flecha Arcana
+                case "pancada":
+                    Sfx("hero_shield", .95f, .96f, 1.02f);
+                    foreach (var foe in Cone(3f, 120f, sp * 1.3f, Hdr("FFE57A"))) ApplyFoeStun(foe, (foe.boss ? 1f : 2.2f) * (a ? 1.7f : 1f));
+                    if (b) Shield(.2f);
+                    break;
+                case "trovoada":
+                    Sfx("hero_charge", 1f, .7f, .76f);
+                    VfxHammerCrater(centre, a ? 5f : 3.5f);
+                    Blast(centre, a ? 6f : 4.2f, sp * 1.4f, Ink("CFE6FF"), foe => ApplyFoeSlow(foe, 3.5f));
+                    if (b) Zone(1f, 0, null, null, () => Blast(centre, 4.2f, SpellPower * 1.2f, Ink("CFE6FF"), foe => ApplyFoeSlow(foe, 3.5f)));
+                    break;
+                case "refletir":
+                    Sfx("hero_shield", 1f, 1.1f, 1.16f);
+                    guardTime = b ? 8f : 5f; guardReduce = .3f; guardReflect = a ? 1.6f : .8f;
+                    Ring(centre, color, 2f, .7f, .2f);
+                    Zone(guardTime, .5f, () => Ring(hero.position, Hdr("CFE6FF", 1.8f), 1.2f, .5f, .2f));
+                    break;
+                case "muralha":
+                    Sfx("hero_shield", 1f, .8f, .86f);
+                    guardTime = a ? 9f : 6f; guardReduce = .6f; guardReflect = b ? .8f : 0f;
+                    CastGrimoireBarrier(Ink("C79C6E"));
+                    Shield(.35f);
+                    break;
+
+                // ---------- Mago ----------
+                case "bola":
+                case "pirobola":
                 {
-                    Sfx("hero_charge", 1f, 1.25f, 1.32f);
-                    var arrow = Bolt(forward, sp * 3f, Hdr("B9A8FF", 2.6f), .5f, 22f, true);
-                    arrow.life = .6f;
-                    Beam(centre, centre + forward * 12f, Hdr("8C7BFF"), 1f, .4f);
-                    arrow.onEnd = at =>
+                    bool big = power == "pirobola";
+                    Sfx("hero_charge", .85f, big ? .82f : 1.05f, big ? .88f : 1.12f);
+                    float radius = big ? 3.4f : 2.4f, damage = sp * (big ? 3.6f : 1.8f), size = big ? 1.05f : .55f;
+                    int balls = !big && b ? 3 : 1;
+                    if (big && a) { radius = 5f; size = 1.3f; }
+                    if (!big && a) { radius = 3.2f; damage *= 1.6f; size = .85f; }
+                    if (balls == 3) damage *= .65f;
+                    for (int i = 0; i < balls; i++)
                     {
-                        SpellBurst(at, Ink("8C7BFF"), 3.6f); Ring(at, Hdr("8C7BFF"), 3f);
-                        foreach (var foe in FoesNear(at, 3f)) Damage(foe, SpellPower * 1.8f);
-                    };
+                        var ball = Bolt(Quaternion.Euler(0, (i - (balls - 1) * .5f) * 24f, 0) * forward, 0, flame, size, big ? 8f : 13f);
+                        ball.life = big ? 1.6f : 1.1f;
+                        ball.onEnd = at =>
+                        {
+                            Blast(at, radius, damage, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 3f));
+                            if (big && b)
+                                for (int k = 0; k < 6; k++)
+                                    FirePatch(k == 0 ? at : at + Quaternion.Euler(0, k * 72f, 0) * Vector3.forward * 1.8f, SpellPower * .45f);
+                        };
+                    }
                     break;
                 }
-                case "fg+mt": // Fim dos Tempos
+                case "coluna":
                 {
-                    var target = FoeNearest(centre, 11f);
-                    var at = target != null ? target.body.position : centre + forward * 5f;
-                    Schedule(at, forward, 4.5f, 0, 1.3f, sp * 6f, true, false);
-                    var rock = Marker("RochaNegra", at + new Vector3(4f, 14f, 2f), new Color(.08f, .03f, .1f), 2.6f, false);
-                    SpellLight(rock, rock.position, Ink("B03AFF"), 9f, 5f);
+                    Sfx("hero_charge", .9f, 1.15f, 1.22f);
+                    var at = AimSpot(10f, 4f);
+                    float wide = b ? 3.8f : 2.6f;
+                    void Erupt()
+                    {
+                        for (int i = 0; i < 5; i++)
+                            FadeQuad(at + Vector3.up * (.5f + i * .8f), PocketFx.SoftDot(), Hdr("FF7A2A", 2.6f), 3.2f - i * .3f, .6f, .2f);
+                        Blast(at, wide, SpellPower * 2.4f, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 4f));
+                        for (int i = 0; i < 5; i++)
+                            FirePatch(i == 0 ? at : at + Quaternion.Euler(0, i * 90f, 0) * Vector3.forward * wide * .46f, SpellPower * .3f);
+                    }
+                    Ring(at, flame, wide, .5f, -.4f);
+                    Zone(.45f, 0, null, null, Erupt);
+                    if (a) Zone(1.2f, 0, null, null, Erupt);
+                    break;
+                }
+                case "meteoro":
+                {
+                    Sfx("hero_charge", 1f, .6f, .66f);
+                    var at = AimSpot(11f, 5f);
+                    Schedule(at, forward, 4.5f, 0, 1.1f, sp * (a ? 9f : 6f), true, false);
+                    var rock = Marker("Meteoro", at + new Vector3(3f, 12f, 1.5f), Ink("FF5A1E"), 2.4f);
                     var from = rock.position;
                     float t = 0, puff = 0;
-                    Zone(1.3f, 0, null, dt =>
+                    Zone(1.1f, 0, null, dt =>
                     {
                         t += dt; puff -= dt;
                         if (!rock) return;
-                        rock.position = Vector3.Lerp(from, at + Vector3.up, t / 1.3f);
+                        rock.position = Vector3.Lerp(from, at + Vector3.up, t / 1.1f);
                         if (puff > 0) return;
                         puff = .05f;
-                        FadeQuad(rock.position, PocketFx.SoftDot(), Hdr("7A1FA0"), 3.2f, .5f, -.4f);
+                        FadeQuad(rock.position, PocketFx.SoftDot(), flame, 3f, .5f, -.4f);
                     }, () =>
                     {
-                        SpellBurst(at, Ink("B03AFF"), 8f); Ring(at, Hdr("B03AFF"), 5f, .8f, 1.8f);
-                        FadeFlashLight(at + Vector3.up * 2f, Ink("B03AFF"), 14f, 7f, .6f);
+                        SpellBurst(at, Ink("FF7A2A"), 8f); Ring(at, flame, 5f, .8f, 1.8f);
+                        FadeFlashLight(at + Vector3.up * 2f, Ink("FF7A2A"), 14f, 7f, .6f);
                         shake = Mathf.Max(shake, .6f);
                         foreach (var foe in FoesNear(at, 4.5f)) ApplyFoeBurn(foe, 4f);
+                        if (b) Repeat(3, .35f, i => Meteor(at + Quaternion.Euler(0, i * 120f, 0) * forward * 2.8f, 2.4f, SpellPower * 1.8f));
                     }, rock);
                     break;
                 }
-                case "ge+fu": // Furacão de Gelo
-                    Barrage(3.4f, true, true, Hdr("9ADCFF"), foe => ApplyFoeSlow(foe, 2f));
-                    break;
-                case "el+cd": // Rajada Trovejante
-                    Repeat(4, .14f, i =>
-                    {
-                        var first = FoeNearest(hero.position, 10f);
-                        Sfx("hero_charge", .5f, 1.5f, 1.65f);
-                        if (first != null) Chain(hero.position, first, 4, SpellPower * .8f, Hdr("8FE6FF"), false);
-                        else Bolt(forward, SpellPower, Hdr("8FE6FF"));
-                    });
-                    break;
-                case "or+so": // Totem da Névoa
-                    Totem(Ink("8A78C8"), 9f, true, false, true);
-                    Cloud(Move(centre, forward * 2.2f), 3.2f, 9f, new Color(.42f, .38f, .6f, 1f), foe => ApplyFoeSlow(foe, 1f));
-                    break;
-                case "sg+ap": // Carnificina
-                    Repeat(3, .28f, i =>
-                    {
-                        Spin(3.3f, SpellPower * 1.25f, Hdr("E0525A"));
-                        foreach (var foe in FoesNear(hero.position, 3.3f)) Bleed(foe, 5f, SpellPower * .45f, Ink("E0525A"));
-                    });
-                    break;
-                case "vn+fg": // Pira Tóxica
+                case "nova":
                 {
-                    var at = Move(centre, forward * 3.2f);
-                    Cloud(at, 3.2f, 2.5f, Ink("8FCB4A"), foe => { Bleed(foe, 2f, SpellPower * .4f, Ink("8FCB4A")); ApplyFoeSlow(foe, 1f); }, null, () =>
+                    Sfx("status_stun", .9f, 1.15f, 1.22f);
+                    Ring(centre, ice, 4f, .6f, 2f); SpellBurst(centre, Ink("9ADCFF"), 4.5f);
+                    var frozen = FoesNear(centre, 4f);
+                    foreach (var foe in frozen) { Damage(foe, sp * .9f); ApplyFoeStun(foe, (foe.boss ? 1.2f : 2.6f) * (a ? 1.7f : 1f)); ApplyFoeSlow(foe, 4f); }
+                    Zone(a ? 4.4f : 2.6f, 0, null, null, () =>
                     {
-                        SpellBurst(at, Ink("FF7A2A"), 6f); Ring(at, Hdr("FF7A2A"), 4f, .6f);
-                        shake = Mathf.Max(shake, .35f);
-                        foreach (var foe in FoesNear(at, 4f)) { Damage(foe, SpellPower * 3f); ApplyFoeBurn(foe, 4f); }
+                        foreach (var foe in frozen.Where(f => f.hp > 0 && f.body))
+                        {
+                            var at = foe.body.position;
+                            SpellBurst(at, Ink("CFEFFF"), 2f);
+                            foreach (var other in FoesNear(at, 2f)) Damage(other, SpellPower * (b ? 3f : 1f));
+                        }
                     });
                     break;
                 }
-                case "so+ar": // Passo Fantasma
+                case "lanca":
+                {
+                    Sfx("hero_dodge", .9f, 1.25f, 1.35f);
+                    int count = a ? 3 : 1;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var way = Quaternion.Euler(0, (i - (count - 1) * .5f) * 20f, 0) * forward;
+                        var lance = Bolt(way, sp * 2f, ice, .36f, 22f, true);
+                        Beam(centre, centre + way * 10f, ice, .45f);
+                        lance.onHit = foe =>
+                        {
+                            if (foe.stun > 0 || foe.slow > 0) Damage(foe, SpellPower * 1.6f, false, true);
+                            ApplyFoeSlow(foe, 2.5f);
+                            if (b) ApplyFoeStun(foe, foe.boss ? .5f : 1.6f);
+                        };
+                    }
+                    break;
+                }
+                case "barreira":
+                    Sfx("status_stun", .8f, 1.3f, 1.38f);
+                    CastGrimoireBarrier(Ink("9ADCFF"));
+                    Shield(a ? .6f : .35f);
+                    glacialTime = 6f;
+                    Zone(6f, .4f, () =>
+                    {
+                        Ring(hero.position, ice, b ? 3.2f : 1.5f, .45f, .2f);
+                        foreach (var foe in FoesNear(hero.position, b ? 3.4f : 1.7f)) ApplyFoeStun(foe, foe.boss ? .4f : 1.4f);
+                    });
+                    break;
+                case "nevasca":
+                {
+                    Sfx("status_stun", 1f, .8f, .86f);
+                    var at = AimSpot(10f, 4f);
+                    float wide = a ? 6f : 4f;
+                    Zone(6f, .4f, () =>
+                    {
+                        Ring(at, ice, wide, .6f, .2f);
+                        for (int i = 0; i < 9; i++)
+                        {
+                            var p = at + Quaternion.Euler(0, UnityEngine.Random.value * 360f, 0) * Vector3.forward * UnityEngine.Random.Range(0, wide - .2f);
+                            FadeQuad(p + Vector3.up * UnityEngine.Random.Range(.3f, 2.8f), PocketFx.SoftDot(), ice, .36f, .45f, -.6f);
+                        }
+                        foreach (var foe in FoesNear(at, wide)) { Damage(foe, SpellPower * (b ? .8f : .4f), true); ApplyFoeSlow(foe, 1.5f); }
+                    });
+                    break;
+                }
+                case "misseis":
+                    Repeat(a ? 9 : 5, .1f, i =>
+                    {
+                        var missile = Bolt(Quaternion.Euler(0, (i - (a ? 4 : 2)) * (a ? 16f : 22f), 0) * forward, SpellPower * (b ? 1.05f : .6f), arc, .26f, 15f, false, true);
+                        missile.life = 1.4f;
+                        Sfx("hero_dodge", .5f, 1.45f, 1.6f);
+                    });
+                    break;
+                case "lampejo":
                 {
                     Sfx("hero_dodge", 1f, .9f, .96f);
                     var from = hero.position;
-                    hero.position = Move(hero.position, forward * 5f);
+                    Leap(5.5f);
                     invincible = Mathf.Max(invincible, .6f);
-                    Beam(from, hero.position, Hdr("6A3FD0"), 1.1f, .35f);
-                    var shade = Marker("Sombra", from + Vector3.up, Ink("3A2160"), .9f);
-                    Zone(.8f, 0, null, null, () =>
-                    {
-                        SpellBurst(from, Ink("8C5BFF"), 4f); Ring(from, Hdr("8C5BFF"), 3f);
-                        foreach (var foe in FoesNear(from, 3f)) Damage(foe, SpellPower * 2.6f);
-                    }, shade);
+                    Beam(from, hero.position, arc, 1.1f, .35f);
+                    Zone(.35f, 0, null, null, () => Blast(from, 3f, SpellPower * 1.5f, Ink("8C5BFF")));
+                    if (a) Blast(hero.position, 3f, SpellPower * 1.5f, Ink("8C5BFF"));
+                    if (b) Shield(.25f);
                     break;
                 }
-                case "md+pr": // Sentença do Carrasco
-                {
-                    var target = foes.Where(f => f.hp > 0 && f.body && Distance(f.body.position, centre) <= 11f)
-                        .OrderByDescending(f => f.hp).FirstOrDefault();
-                    if (target == null) break;
-                    target.mark = 6f; ApplyFoeStun(target, target.boss ? 1f : 1.6f);
-                    Ring(target.body.position, Hdr("E0525A"), 2f, .9f, -.3f);
-                    Zone(.9f, 0, null, null, () =>
+                case "explosao":
+                    Sfx("hero_charge", 1f, 1.25f, 1.32f);
+                    void Wave(float damage) => Blast(centre, 4f, damage, Ink("8C7BFF"),
+                        foe => { if (foe.hp > 0 && !foe.boss) foe.push = Flat(foe.body.position - centre).normalized * 12f; });
+                    if (a)
                     {
-                        if (target.hp <= 0 || !target.body) return;
-                        var at = target.body.position;
-                        FadeOrientedQuad("Martelo", at + Vector3.up * 2.2f, Quaternion.Euler(90f, 0, 0), new Vector3(1.4f, 1f, 4.5f),
-                            SpearLanceTexture(), true, Hdr("FFE57A", 2.8f), .35f, .2f);
-                        SpellBurst(at, Ink("FFD464"), 3.4f); shake = Mathf.Max(shake, .45f);
-                        // Abaixo de 30% de vida (fora chefes) o martelo executa.
-                        Damage(target, !target.boss && target.hp < target.max * .3f ? target.hp * 2f : SpellPower * 5f, false, true);
+                        Pull(centre, 7f, 14f);
+                        Ring(centre, arc, 6f, .4f, -.6f);
+                        Zone(.4f, 0, null, null, () => Wave(SpellPower * 2.2f));
+                    }
+                    else Wave(sp * 2.2f);
+                    if (b) Zone(.7f, 0, null, null, () => Wave(SpellPower * 1.6f));
+                    break;
+                case "orbe":
+                {
+                    Sfx("scene_bell_A", .85f, .75f, .8f);
+                    var orb = Bolt(forward, 0, arc, a ? 1.9f : 1.3f, 4f, true);
+                    orb.life = 2.8f;
+                    if (b) orb.onEnd = at => Blast(at, 4f, SpellPower * 2.5f, Ink("8C7BFF"));
+                    Zone(2.8f, .25f, () =>
+                    {
+                        if (!orb.body) return;
+                        var at = orb.body.position - Vector3.up * 1.05f;
+                        Ring(at, arc, 2.2f, .3f, .4f);
+                        Pull(at, a ? 4.5f : 3f, a ? 6f : 3f);
+                        foreach (var foe in FoesNear(at, a ? 3.2f : 2.2f)) Damage(foe, SpellPower * .55f);
                     });
                     break;
                 }
+
+                // ---------- Xamã ----------
+                case "raio":
+                {
+                    Sfx("hero_charge", .9f, 1.45f, 1.55f);
+                    var target = FoeNearest(centre, 10f);
+                    if (target == null) { Beam(centre, centre + forward * 7f, bolt, .6f); break; }
+                    Beam(centre, target.body.position, bolt, .8f);
+                    Lightning(target.body.position, bolt);
+                    Damage(target, sp * (a ? 3.7f : 2.3f));
+                    if (b)
+                    {
+                        var done = new HashSet<Opponent> { target };
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var other = FoeNearest(target.body.position, 6f, done);
+                            if (other == null) break;
+                            done.Add(other);
+                            Beam(target.body.position, other.body.position, bolt, .6f);
+                            Damage(other, sp * 1.4f);
+                        }
+                    }
+                    break;
+                }
+                case "cadeia":
+                {
+                    Sfx("hero_charge", .9f, 1.35f, 1.45f);
+                    var first = FoeNearest(centre, 10f);
+                    if (first == null) { Beam(centre, centre + forward * 6f, bolt, .6f); break; }
+                    Chain(centre, first, a ? 10 : 6, sp * 1.35f, bolt, b ? 1.4f : 0);
+                    break;
+                }
+                case "totemfogo":
+                    Sfx("scene_bell_A", .8f, .8f, .86f);
+                    if (a) { Totem(Ink("FF8A2A"), 10f, false, -60f); Totem(Ink("FF8A2A"), 10f, false, 60f); }
+                    else Totem(Ink("FF8A2A"), b ? 18f : 10f, false);
+                    break;
+                case "tempestade":
+                    Sfx("hero_charge", 1f, .7f, .76f);
+                    shake = Mathf.Max(shake, .3f);
+                    Zone(5f, a ? .12f : .22f, () =>
+                    {
+                        var near = FoesNear(hero.position, 10f);
+                        if (near.Count == 0)
+                        {
+                            Lightning(hero.position + Quaternion.Euler(0, UnityEngine.Random.value * 360f, 0) * Vector3.forward * UnityEngine.Random.Range(2f, 5f), bolt);
+                            return;
+                        }
+                        var foe = near[UnityEngine.Random.Range(0, near.Count)];
+                        Lightning(foe.body.position, bolt);
+                        Damage(foe, SpellPower * .9f);
+                        if (b) Restore(.012f);
+                        ApplyFoeStun(foe, .4f);
+                        Sfx("hero_charge", .3f, 1.5f, 1.7f);
+                    });
+                    break;
+                case "golpetempestade":
+                    Repeat(a ? 3 : 2, .18f, i =>
+                    {
+                        Sfx("hero_charge", .6f, 1.3f, 1.45f);
+                        foreach (var foe in Cone(3f, 140f, SpellPower * 1.2f, bolt))
+                            if (i == (a ? 2 : 1) && foe.body)
+                            {
+                                Lightning(foe.body.position, bolt); Damage(foe, SpellPower * .8f);
+                                if (b) Chain(hero.position, foe, 4, SpellPower * .6f, bolt);
+                            }
+                    });
+                    break;
+                case "lobo":
+                    Sfx("hero_dodge", 1f, .6f, .66f);
+                    SpiritWolf(a ? 16f : 10f, 90f, a ? .9f : .55f);
+                    if (b) { Ring(centre, bolt, 4f, .5f, 2f); foreach (var foe in FoesNear(centre, 4f)) ApplyFoeStun(foe, foe.boss ? .6f : 2f); }
+                    break;
+                case "ferais":
+                    Sfx("hero_charge", 1f, .6f, .66f);
+                    SpiritWolf(12f, 90f);
+                    SpiritWolf(12f, -90f);
+                    if (a) SpiritWolf(12f, 180f);
+                    if (b) Zone(12f, 1f, () => Restore(.012f));
+                    break;
+                case "choque":
+                    Sfx("status_stun", .9f, 1.05f, 1.12f);
+                    for (int i = b ? -5 : -2; i <= (b ? 5 : 2); i++)
+                        Beam(centre, centre + Quaternion.Euler(0, i * 20f, 0) * forward * 4.5f, ice, .5f, .35f);
+                    foreach (var foe in Cone(4.5f, b ? 220f : 100f, sp * 1.6f, ice)) { ApplyFoeStun(foe, (foe.boss ? .6f : 1.8f) * (a ? 1.8f : 1f)); ApplyFoeSlow(foe, 3f); }
+                    break;
+                case "onda":
+                    TreeHeal(a ? .4f : .25f);
+                    if (b) Blast(centre, 3.8f, sp * 1.2f, Ink("5FD8FF"),
+                        foe => { if (foe.hp > 0 && !foe.boss) foe.push = Flat(foe.body.position - centre).normalized * 11f; });
+                    Ring(centre, water, 2.2f, .6f, 1.2f);
+                    break;
+                case "totemcura":
+                    Sfx("hero_heal", 1f, .92f, 1f);
+                    Totem(Ink("5FE0A0"), 10f, true, 0, a ? 2f : 1f);
+                    if (b) Shield(.25f);
+                    break;
+                case "escudoterra":
+                    Sfx("hero_shield", .95f, .75f, .82f);
+                    CastGrimoireBarrier(Ink("8FCB4A"));
+                    Shield(a ? .5f : .25f);
+                    if (b) foreach (var foe in FoesNear(centre, 4f)) ApplyFoeStun(foe, foe.boss ? .7f : 2.4f);
+                    Zone(10f, 1f, () => { Restore(.02f); Ring(hero.position, Hdr("8FCB4A", 1.6f), 1.2f, .5f, .4f); });
+                    break;
+                case "curacadeia":
+                {
+                    Sfx("hero_heal", 1f, .85f, .92f);
+                    TreeHeal(a ? .45f : .30f);
+                    poison = chill = 0;
+                    var done = new HashSet<Opponent>();
+                    var from = centre;
+                    for (int i = 0; i < (b ? 8 : 4); i++)
+                    {
+                        var next = FoeNearest(from, i == 0 ? 10f : 6f, done);
+                        if (next == null) break;
+                        done.Add(next);
+                        var at = next.body.position;
+                        Beam(from, at, water, .8f, .4f);
+                        SpellBurst(at, Ink("5FD8FF"), 1.6f);
+                        Damage(next, SpellPower * (b ? 2.8f : 1.4f));
+                        from = at;
+                    }
+                    break;
+                }
+                default:
+                    Debug.LogWarning("Poder sem efeito: " + power);
+                    break;
             }
         }
 
         void UpdateTreePowers(float dt)
         {
-            guardTime = Mathf.Max(0, guardTime - dt); evadeTime = Mathf.Max(0, evadeTime - dt);
-            fireArmTime = Mathf.Max(0, fireArmTime - dt); profaneTime = Mathf.Max(0, profaneTime - dt);
-            slowSelfTime = Mathf.Max(0, slowSelfTime - dt); glacialTime = Mathf.Max(0, glacialTime - dt);
+            guardTime = Mathf.Max(0, guardTime - dt); glacialTime = Mathf.Max(0, glacialTime - dt);
+            if (avatarTime > 0 && (avatarTime -= dt) <= 0 && hero) hero.localScale = avatarScale;
+            var regen = TreeStats.regen;
+            if (regen > 0 && health > 0) Restore(regen * dt);
 
             for (int i = treeZones.Count - 1; i >= 0; i--)
             {
@@ -743,7 +799,6 @@ namespace PocketDungeon
                 if (b.tick > 0) continue;
                 b.tick = .5f;
                 FadeQuad(b.foe.body.position + Vector3.up, PocketFx.SoftDot(), b.color * 2f, .5f, .35f, .4f);
-                if (b.heals) health = Mathf.Min(MaxNow, health + b.perSecond * .2f);
                 DotDamage(b.foe, b.perSecond * .5f);
             }
         }
@@ -751,35 +806,67 @@ namespace PocketDungeon
         // Aplica a build ao golpe recebido; devolve true quando ele é desviado.
         bool TreeReceive(ref float amount, Opponent foe)
         {
-            float evade = (evadeTime > 0 ? evadeChance : 0) + PassiveEvade;
+            var stats = TreeStats;
+            float evade = stats.evade + PassiveEvade;
             if (evade > 0 && UnityEngine.Random.value < evade)
             {
                 PopNumber(hero.position + Vector3.up * 1.9f, 0, Ink("9FF0D0"), .12f, " esquivou");
                 invincible = .25f;
                 return true;
             }
-            amount *= PassiveArmor;
+            amount *= PassiveArmor * (1f - stats.armor);
+            if (stats.reflect > 0 && foe != null && foe.hp > 0) Damage(foe, amount * stats.reflect);
             if (guardTime > 0)
             {
                 if (guardReflect > 0 && foe != null && foe.hp > 0) Damage(foe, amount * guardReflect);
-                amount *= .6f;
+                amount *= 1f - guardReduce;
             }
             if (glacialTime > 0 && foe != null) ApplyFoeStun(foe, foe.boss ? .4f : 1.4f);
             PassiveStruck(foe);
             return false;
         }
 
-        // Teimosia (Segundo Fôlego nível 3): evita a morte uma vez por sala.
+        // Bônus que disparam no ataque básico.
+        void TreeStrike(Opponent foe)
+        {
+            if (foe.hp <= 0) return;
+            var stats = TreeStats;
+            bool Roll(float chance) => chance > 0 && UnityEngine.Random.value < chance;
+            if (Roll(stats.burnHit)) ApplyFoeBurn(foe, 3f);
+            if (Roll(stats.slowHit)) ApplyFoeSlow(foe, 2f);
+            if (Roll(stats.stunHit)) ApplyFoeStun(foe, foe.boss ? .4f : 1f);
+            if (Roll(stats.bleedHit)) Bleed(foe, 4f, SpellPower * .25f, Ink("E0525A"));
+            if (Roll(stats.chainHit)) Chain(hero.position, foe, 3, SpellPower * .7f, Hdr("8FE6FF"));
+        }
+
+        // Passivas que aumentam o dano conforme o estado do inimigo.
+        float TreeVersus(Opponent foe)
+        {
+            var stats = TreeStats;
+            float mult = 1f;
+            if (foe.burn > 0) mult += stats.vsBurn;
+            if (foe.slow > 0) mult += stats.vsSlow;
+            if (foe.stun > 0) mult += stats.vsStun;
+            if (foe.hp < foe.max * .3f) mult += stats.execute;
+            return mult;
+        }
+
+        void TreeKill()
+        {
+            float heal = TreeStats.killHeal;
+            if (heal > 0 && health > 0) Restore(heal);
+        }
+
+        // Bônus de quatro poderes de Guerreiro: evita a morte uma vez por sala.
         void TreeSecondWind()
         {
-            if (health > 0 || teimosiaArea == fighting) return;
-            var state = TreeState;
-            if (state.level[PocketTree.Index("vg")] < 3) return;
+            if (health > 0 || teimosiaArea == fighting || !TreeStats.secondWind) return;
             teimosiaArea = fighting;
-            health = 1;
-            TreeHeal(.3f);
+            health = MaxNow * .3f;
+            VfxHealBurst(hero.position);
+            Sfx("hero_heal", .9f, .98f, 1.05f);
             invincible = Mathf.Max(invincible, 1.2f);
-            Say("Teimosia!", 1.4f);
+            Say("Ainda de pé!", 1.4f);
         }
     }
 }

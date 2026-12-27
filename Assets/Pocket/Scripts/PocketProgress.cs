@@ -67,13 +67,16 @@ namespace PocketDungeon
             attributesFree += 2 * (PocketTree.MaxLevel - Mathf.Max(1, level));
             level = PocketTree.MaxLevel; xp = 0;
         }
-        // Saves da árvore antiga (escolas e talentos) zeram os talentos; a árvore nova começa vazia e os pontos vêm do nível.
+        // Saves de sistemas antigos zeram a build; a nova começa vazia e os botões abrem com o nível.
         public void UpgradeTree()
         {
-            if (treeVersion >= 1) return;
-            treeVersion = 1;
-            if (nodes != null) nodes = new int[nodes.Length];
-            talentsFree = weapon = skill = special = synergy = 0;
+            if (treeVersion >= 3) return;
+            if (treeVersion < 1)
+            {
+                if (nodes != null) nodes = new int[nodes.Length];
+                talentsFree = weapon = skill = special = synergy = 0;
+            }
+            treeVersion = 3;
             build = Array.Empty<string>();
         }
         public void Write()

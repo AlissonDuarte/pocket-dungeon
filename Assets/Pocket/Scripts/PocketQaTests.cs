@@ -303,7 +303,7 @@ namespace PocketDungeon
                 unlocked = 6, gold = 412, ink = 88, xp = 135, level = 7,
                 attributesFree = 2, talentsFree = 1, purchased = 5,
                 weapon = 2, skill = 4, special = 1, synergy = 5, skin = 1,
-                treeVersion = 1, build = new[] { "ap", "ap", "fg" }
+                treeVersion = 3, build = new[] { "mortal", "bola", "raio" }
             };
             src.best = new[] { 95, 142, 188, 210, 265, 0, 0, 0 };
             src.attributes = new[] { 6, 4, 5, 7, 3 };

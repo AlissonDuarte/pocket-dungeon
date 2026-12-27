@@ -46,17 +46,19 @@ namespace PocketDungeon
             var first = FoeNearest(hero.position, 8f);
             if (first == null) { passiveHits--; return; }
             Sfx("hero_charge", .5f, 1.5f, 1.65f);
-            Chain(hero.position, first, 3, SpellPower * .9f, Hdr("8FE6FF"), false);
+            Chain(hero.position, first, 3, SpellPower * .9f, Hdr("8FE6FF"));
         }
 
         void PassiveStrike(Opponent foe)
         {
-            if (foe.hp > 0 && (PassiveKey == "brasas" || fireArmTime > 0)) ApplyFoeBurn(foe, 3f);
+            if (foe.hp > 0 && PassiveKey == "brasas") ApplyFoeBurn(foe, 3f);
+            TreeStrike(foe);
         }
 
         void PassiveDamage(float amount)
         {
-            if (PassiveKey == "carmesim" && health > 0) health = Mathf.Min(MaxNow, health + amount * .05f);
+            float steal = TreeStats.lifesteal + (PassiveKey == "carmesim" ? .05f : 0f);
+            if (steal > 0 && health > 0) health = Mathf.Min(MaxNow, health + amount * steal);
         }
 
         void UpdatePassive(float dt)
@@ -136,7 +138,7 @@ namespace PocketDungeon
         {
             var ware = RunPassive;
             if (ware == null) return;
-            var art = SpellIconSprite(FindSpellEntry("t:11"));
+            var art = SpellIconSprite(new SpellEntry { iconKey = "spell_echo" });
             RoundButton("Grimório", new Vector2(486f + safeR, 342f + safeB), 36f, Ink(ware.tint), art ? art : HandIcon,
                 () => Say(ware.name + ": " + ware.text, 3f));
         }

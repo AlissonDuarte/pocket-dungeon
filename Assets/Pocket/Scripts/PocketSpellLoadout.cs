@@ -6,14 +6,14 @@ using UnityEngine.UI;
 
 namespace PocketDungeon
 {
-    // Os 4 botões de combate vêm da árvore de build; antes da dungeon há uma tela de conferência.
+    // Os 4 botões de combate vêm da build; antes da dungeon há uma tela de conferência.
     public sealed partial class PocketGame
     {
         sealed class SpellEntry
         {
             public string id, name, shortName, tag, desc, tint, iconKey;
             public float baseCd;
-            public int category; // 0 = poder, 2 = fusão
+            public int category;
         }
 
         const int SpellSlotCount = 4;
@@ -23,37 +23,20 @@ namespace PocketDungeon
         readonly bool[] touchSpell = new bool[SpellSlotCount];
         readonly Dictionary<string, Sprite> spellIconCache = new();
 
-        // Ícones por poder, na ordem da árvore (ap, es, vg, pr, cb, sc, ar, fg, ge, rs, el, or, pc, cd, fu, sg, vn, so, mn, md, mt).
-        static readonly string[] PowerIcons =
-        {
-            "spell_sk6", "spell_guard", "spell_sp3", "spell_sk4", "spell_charge", "spell_flowers", "spell_sk2",
-            "spell_sp1", "spell_chains", "spell_lance", "spell_sp2", "spell_echo", "spell_sp7", "spell_sk1",
-            "spell_feather", "spell_sp5", "spell_sk3", "spell_sk5", "spell_barrier", "spell_sp6", "spell_sp1"
-        };
-
         static SpellEntry FindSpellEntry(string id)
         {
-            if (string.IsNullOrEmpty(id) || id.Length < 3 || !int.TryParse(id.Substring(2), out int n)) return null;
-            if (id.StartsWith("t:") && n >= 0 && n < PocketTree.Powers)
-            {
-                var p = PocketTree.All[n];
-                return new SpellEntry { id = id, name = p.name, shortName = p.name, tag = p.branch, desc = p.desc,
-                    tint = PocketTree.Fathers[p.father].color, iconKey = PowerIcons[n], baseCd = p.cooldown };
-            }
-            if (id.StartsWith("f:") && n >= 0 && n < PocketTree.Fusions.Length)
-            {
-                var f = PocketTree.Fusions[n];
-                return new SpellEntry { id = id, name = f.name, shortName = f.name, tag = "Fusão", desc = f.desc,
-                    tint = "E6BD62", iconKey = PowerIcons[f.a], baseCd = f.cooldown, category = 2 };
-            }
-            return null;
+            if (string.IsNullOrEmpty(id) || !id.StartsWith("t:") || !int.TryParse(id.Substring(2), out int n)) return null;
+            if (n < 0 || n >= PocketTree.All.Length) return null;
+            var p = PocketTree.All[n];
+            return new SpellEntry { id = id, name = p.name, shortName = p.name, tag = p.tag, desc = p.desc,
+                tint = PocketTree.Classes[p.Class].color, iconKey = p.icon, baseCd = p.cooldown };
         }
 
         void SyncRunSpellSlots()
         {
             var bar = TreeState.bar;
             for (int i = 0; i < SpellSlotCount; i++)
-                runSpellSlots[i] = i < bar.Count ? bar[i].Id : "";
+                runSpellSlots[i] = i < bar.Count ? "t:" + bar[i] : "";
         }
 
         void ResetSpellSlotCooldowns()
@@ -83,9 +66,7 @@ namespace PocketDungeon
                 return spellIconCache[entry.iconKey] = sp;
             }
             // Fallback procedural limpo quando Assets/AssetStoreLocal não está presente.
-            return entry.id == "t:1" ? ShieldIcon
-                : entry.category == 2 ? ChargeIcon
-                : SwordIcon;
+            return SwordIcon;
         }
 
         bool HasExternalSpellIcon(SpellEntry entry)
@@ -116,7 +97,7 @@ namespace PocketDungeon
             var state = TreeState;
             var body = Panel(1120, 560);
             Label("Sua build", body, 36, 18, 640, 50, 36, parchment, true);
-            Label(string.IsNullOrEmpty(subtitle) ? "Os 4 botões de combate vêm da árvore de build." : subtitle,
+            Label(string.IsNullOrEmpty(subtitle) ? "Os 4 botões de combate vêm da tela de build." : subtitle,
                 body, 38, 68, 1040, 28, 17, golden);
 
             for (int i = 0; i < SpellSlotCount; i++)
@@ -142,8 +123,8 @@ namespace PocketDungeon
                     ? $"Grimório: {grimoire.name} · {grimoire.text} Será gasto ao entrar."
                     : "Sem grimório. Compre um no Arsenal: cada um vale para uma dungeon.",
                 body, 38, 356, 1040, 56, 17, golden);
-            int free = BuildPoints - state.chosen;
-            if (free > 0) Label($"Você tem {free} {(free == 1 ? "ponto" : "pontos")} de build sem usar.", body, 38, 416, 1040, 28, 17, Ink("FFE082"), true);
+            int free = PocketTree.Open(PocketTree.SlotLevel, journal.level) - state.bar.Count;
+            if (free > 0) Label($"Você tem {free} {(free == 1 ? "botão" : "botões")} sem poder.", body, 38, 416, 1040, 28, 17, Ink("FFE082"), true);
 
             UI("Voltar", body, 38, 480, 190, 52, onBack ?? DrawHub, size: 18);
             UI("Editar build", body, 244, 480, 220, 52, DrawBuild, size: 18);

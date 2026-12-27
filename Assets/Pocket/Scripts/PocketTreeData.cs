@@ -1,132 +1,211 @@
+using System;
 using System.Collections.Generic;
 
 namespace PocketDungeon
 {
-    // Árvore de build: 21 poderes (3 níveis), 15 fusões, 4 botões. Cada nível do herói vale uma escolha.
-    // Sem dependência de cena: os testes usam direto.
+    // Build: até 4 poderes de qualquer classe, cada um com 1 de 2 melhorias,
+    // e um bônus para quem leva 2 ou 4 poderes da mesma classe.
     public static class PocketTree
     {
-        public const int MaxLevel = 15, MaxButtons = 4, Powers = 21;
+        public const int MaxLevel = 15, MaxButtons = 4, ClassCount = 3, SpecsPerClass = 3, PowersPerSpec = 4;
+        public const int PerClass = SpecsPerClass * PowersPerSpec;
 
-        public sealed class Father { public string name, color; }
+        // Nível que abre cada botão de combate e cada melhoria.
+        public static readonly int[] SlotLevel = { 1, 2, 4, 6 };
+        public static readonly int[] UpgradeLevel = { 8, 10, 12, 14 };
+
+        public sealed class Class { public string name, color, pair, full; }
+        public sealed class Spec { public string name; public int cls; }
+
+        // Bônus somados das classes. Frações: .08f = 8%.
+        public struct Bonus
+        {
+            public float damage, attack, magic, crit, critDamage, health, armor, evade, move, rate, cooldown;
+            public float lifesteal, regen, reflect, healing, killHeal, castBarrier, castHeal;
+            public float burnHit, slowHit, stunHit, bleedHit, chainHit;
+            public float vsBurn, vsSlow, vsStun, execute;
+            public bool secondWind;
+        }
+
         public sealed class Power
         {
-            public string id, branch, name, desc, more, last;
-            public int father;
+            public string id, name, desc, icon, tag;
+            public string[] pathName, pathDesc;
+            public int index, spec;
             public float cooldown;
-            public string Line(int level) => level == 1 ? desc : level == 2 ? more : last;
+            public int Class => index / PerClass;
         }
-        public sealed class Fusion { public int a, b; public string name, desc; public float cooldown; }
 
-        public static readonly Father[] Fathers =
+        public static readonly Class[] Classes =
         {
-            new() { name = "Guerreiro", color = "E8743B" }, new() { name = "Paladino", color = "E8C75A" },
-            new() { name = "Mago", color = "8C7BFF" }, new() { name = "Shaman", color = "35B8E8" },
-            new() { name = "Caçador", color = "8FCB4A" }, new() { name = "Ladino", color = "3FC9A0" },
-            new() { name = "Bruxo", color = "D1459A" }
+            new() { name = "Guerreiro", color = "C79C6E", pair = "+15% de vida máxima", full = "-10% de dano recebido e escapa da morte uma vez por sala" },
+            new() { name = "Mago", color = "40C7EB", pair = "+15% de poder mágico", full = "poderes recarregam 15% mais rápido" },
+            new() { name = "Xamã", color = "3D8BFF", pair = "regenera vida e cura 20% mais", full = "ataques podem soltar raios em cadeia" }
         };
 
-        static Power P(string id, string branch, string name, float cd, string desc, string more, string last)
-            => new() { id = id, branch = branch, name = name, cooldown = cd, desc = desc, more = more, last = last };
-
-        public static readonly Power[] All = Build(
-            P("ap", "Armas Pesadas", "Corte Giratório", 6f, "Gira e atinge todos ao redor.", "Giro Duplo: segunda volta, mais fraca.", "Puxão: arrasta os inimigos para você."),
-            P("es", "Escudo", "Muralha", 12f, "Reduz 40% do dano por 5 s.", "Devolve parte do dano.", "Anda sem perder o bloqueio."),
-            P("vg", "Vigor", "Segundo Fôlego", 16f, "Recupera vida quando ferido.", "Continua curando por 8 s.", "Teimosia: se for morrer, usa sozinho uma vez por sala."),
-            P("pr", "Protetor", "Martelo da Justiça", 8f, "Arremessa um martelo que atordoa.", "Salta para um segundo alvo.", "Atordoa por mais tempo."),
-            P("cb", "Combatente", "Golpe Sagrado", 6f, "Golpe que cura um pouco.", "Acerta em arco.", "Cura muito mais."),
-            P("sc", "Sacerdócio", "Toque Curativo", 10f, "Cura rápida.", "Pode curar em dobro.", "Deixa um pequeno escudo."),
-            P("ar", "Arcano", "Míssil Arcano", 3f, "Rápido e barato.", "Três de uma vez.", "Os mísseis seguem o alvo."),
-            P("fg", "Fogo", "Bola de Fogo", 7f, "Explode e queima.", "Duas bolas menores.", "Explosão Maior: pega o dobro da área."),
-            P("ge", "Gelo", "Nova Congelante", 10f, "Congela quem está perto.", "Congela por mais tempo.", "Os congelados explodem."),
-            P("rs", "Restauração", "Chuva Restauradora", 15f, "Cura quem está na área por 6 s.", "Remove veneno.", "A chuva segue você."),
-            P("el", "Elementais", "Raio Encadeado", 8f, "Salta até 3 inimigos.", "Salta até 6.", "Atordoa no último salto."),
-            P("or", "Orbes", "Orbe de Fogo", 14f, "Totem flutuante que queima quem chega perto.", "O orbe persegue.", "Cresce a cada morte."),
-            P("pc", "Precisão", "Tiro Perfurante", 6f, "Atravessa em linha.", "Faz sangrar.", "Ignora armadura."),
-            P("cd", "Cadência", "Rajada", 7f, "4 disparos.", "7 disparos.", "Atira andando."),
-            P("fu", "Furacão", "Furacão", 14f, "Gira disparando e perfura.", "Puxa os inimigos.", "Move-se com você."),
-            P("sg", "Sangramento", "Dança de Lâminas", 9f, "Cortes que fazem sangrar.", "Mais cortes.", "Cura com o sangramento."),
-            P("vn", "Veneno", "Frasco Tóxico", 11f, "Nuvem que envenena e deixa lento.", "Os inimigos quase param.", "Reduz a armadura."),
-            P("so", "Sombras", "Bomba de Fumaça", 14f, "Você some e ganha esquiva.", "Cega quem está dentro.", "Recarrega muito mais rápido."),
-            P("mn", "Magia Negra", "Raio Negro", 7f, "Dano direto alto.", "Devolve vida.", "Atinge dois alvos."),
-            P("md", "Maldições", "Terror", 12f, "Atordoa por 2 s.", "Atinge o grupo.", "Atordoa por mais tempo."),
-            P("mt", "Meteoros", "Chuva de Meteoros", 18f, "Meteoros caem por 5 s.", "Mais meteoros.", "A chuva segue o inimigo."));
-
-        static Power[] Build(params Power[] list)
+        public static readonly Spec[] Specs =
         {
-            for (int i = 0; i < list.Length; i++) list[i].father = i / 3;
-            return list;
+            new() { name = "Armas", cls = 0 }, new() { name = "Fúria", cls = 0 }, new() { name = "Proteção", cls = 0 },
+            new() { name = "Fogo", cls = 1 }, new() { name = "Gelo", cls = 1 }, new() { name = "Arcano", cls = 1 },
+            new() { name = "Elemental", cls = 2 }, new() { name = "Aperfeiçoamento", cls = 2 }, new() { name = "Restauração", cls = 2 }
+        };
+
+        static Power P(string id, string name, float cooldown, string icon, string desc,
+            string pathA, string descA, string pathB, string descB)
+            => new() { id = id, name = name, cooldown = cooldown, icon = icon, desc = desc,
+                pathName = new[] { pathA, pathB }, pathDesc = new[] { descA, descB } };
+
+        public static readonly Power[] All = Build();
+
+        static Power[] Build()
+        {
+            var all = new[]
+            {
+                // ---------- Guerreiro · Armas ----------
+                P("mortal", "Golpe Mortal", 6f, "spell_sk6", "Um golpe pesado à frente, sempre crítico, que deixa sangrando.",
+                    "Sangria", "O sangramento dura mais e fere o dobro.", "Colheita", "Cada inimigo atingido cura 6% da vida."),
+                P("investida", "Investida", 9f, "spell_charge", "Corre para a frente, fere e atordoa quem estiver no caminho.",
+                    "Impacto", "Termina com uma onda de choque em volta.", "Couraça", "Ganha um escudo ao correr."),
+                P("golpeamplo", "Golpe Amplo", 6f, "spell_sp5", "Corte largo que atinge vários inimigos e os empurra.",
+                    "Volta Completa", "Acerta tudo em volta do herói.", "Quebra-Guarda", "Atordoa em vez de só empurrar."),
+                P("laminas", "Tempestade de Lâminas", 18f, "spell_sk1", "Gira por alguns segundos, cortando tudo ao redor.",
+                    "Vendaval", "Puxa os inimigos para dentro do giro.", "Sem Fim", "Gira por muito mais tempo."),
+                // ---------- Guerreiro · Fúria ----------
+                P("sede", "Sede de Sangue", 7f, "spell_sk5", "Golpe selvagem à frente que devolve 15% da sua vida.",
+                    "Banquete", "Devolve 30% da vida.", "Ira", "O golpe fere muito mais."),
+                P("redemoinho", "Redemoinho", 10f, "spell_feather", "Roda com a arma enquanto anda, atingindo várias vezes.",
+                    "Ciclone", "Alcance bem maior.", "Rasgar", "Cada giro deixa sangrando."),
+                P("salto", "Salto Heroico", 10f, "spell_sk4", "Salta para a frente e esmaga o chão onde cair.",
+                    "Cratera", "Área e atordoamento maiores.", "Tremor", "O chão estoura uma segunda vez."),
+                P("avatar", "Avatar", 26f, "spell_sp3", "Fica gigante por 12 s: bate mais forte e ganha um escudo.",
+                    "Colosso", "Dura 18 s e o escudo é maior.", "Rugido", "Ao crescer, atordoa todos em volta."),
+                // ---------- Guerreiro · Proteção ----------
+                P("pancada", "Pancada de Escudo", 8f, "spell_guard", "Golpe de escudo que atordoa os inimigos à frente.",
+                    "Concussão", "Atordoa por muito mais tempo.", "Escudo Erguido", "Ganha um escudo ao bater."),
+                P("trovoada", "Trovoada", 9f, "spell_sp2", "Bate no chão: fere e deixa lentos todos em volta.",
+                    "Abalo", "Área bem maior.", "Réplica", "Um segundo trovão logo depois."),
+                P("refletir", "Refletir", 14f, "spell_barrier", "Por 5 s recebe menos dano e devolve os golpes.",
+                    "Espelho", "Devolve o dobro do dano.", "Persistência", "Dura 8 s."),
+                P("muralha", "Muralha", 22f, "spell_guard", "Por 6 s resiste a quase tudo e ganha um grande escudo.",
+                    "Inabalável", "Dura 9 s.", "Espinhos", "Quem bater leva o golpe de volta."),
+                // ---------- Mago · Fogo ----------
+                P("bola", "Bola de Fogo", 5f, "spell_sp1", "Esfera em chamas que explode e queima.",
+                    "Gigante", "Uma bola maior e muito mais forte.", "Trio", "Três bolas menores em leque."),
+                P("pirobola", "Pirobola", 10f, "spell_sk2", "Uma bola enorme e lenta, com o dobro da força.",
+                    "Supernova", "Explosão bem maior.", "Brasas", "Deixa o chão em chamas."),
+                P("coluna", "Coluna de Chamas", 9f, "spell_sp6", "Uma coluna de fogo sobe sob o alvo e deixa o chão ardendo.",
+                    "Vulcão", "A coluna sobe duas vezes.", "Base Larga", "Área bem maior."),
+                P("meteoro", "Meteoro", 20f, "spell_sk3", "Uma rocha em brasa cai do céu sobre o alvo.",
+                    "Cataclismo", "Um impacto muito mais forte.", "Chuva", "Três meteoros menores caem depois."),
+                // ---------- Mago · Gelo ----------
+                P("nova", "Nova Congelante", 10f, "spell_chains", "Congela quem está perto; o gelo estilhaça depois.",
+                    "Zero Absoluto", "O gelo prende por muito mais tempo.", "Estilhaços", "A quebra do gelo fere o triplo."),
+                P("lanca", "Lança de Gelo", 5f, "spell_lance", "Lança que atravessa e fere muito mais quem está preso ou lento.",
+                    "Trio", "Três lanças em leque.", "Ponta Glacial", "Congela quem for atingido."),
+                P("barreira", "Barreira de Gelo", 16f, "spell_barrier", "Escudo de gelo que congela quem encostar.",
+                    "Geleira", "Escudo muito mais forte.", "Aura Fria", "Congela numa área bem maior."),
+                P("nevasca", "Nevasca", 18f, "spell_echo", "Tempestade de gelo sobre uma área, ferindo e freando.",
+                    "Grande Inverno", "Área bem maior.", "Granizo", "Fere o dobro."),
+                // ---------- Mago · Arcano ----------
+                P("misseis", "Mísseis Arcanos", 6f, "spell_sk2", "Cinco mísseis que perseguem os inimigos.",
+                    "Enxame", "Nove mísseis.", "Carregados", "Cada míssil fere muito mais."),
+                P("lampejo", "Lampejo", 8f, "spell_sp7", "Teletransporta-se para a frente e deixa uma explosão para trás.",
+                    "Duplo Estouro", "Explode também na chegada.", "Véu", "Ganha um escudo ao reaparecer."),
+                P("explosao", "Explosão Arcana", 8f, "spell_sp4", "Onda de energia que fere e empurra tudo em volta.",
+                    "Singularidade", "Puxa os inimigos antes de explodir.", "Eco", "Uma segunda onda logo depois."),
+                P("orbe", "Orbe Arcano", 17f, "spell_echo", "Um orbe gigante avança devagar, moendo tudo no caminho.",
+                    "Voraz", "Mais largo e puxa com mais força.", "Colapso", "Explode no fim do caminho."),
+                // ---------- Xamã · Elemental ----------
+                P("raio", "Raio", 4f, "spell_sp2", "Um relâmpago no inimigo mais próximo.",
+                    "Sobrecarga", "O raio fere muito mais.", "Bifurcado", "O raio salta para mais dois inimigos."),
+                P("cadeia", "Cadeia de Raios", 8f, "spell_sk7", "O raio salta por até seis inimigos.",
+                    "Sem Fim", "Salta por até dez inimigos.", "Estática", "Atordoa todos os atingidos."),
+                P("totemfogo", "Totem Ígneo", 14f, "spell_sp6", "Planta um totem que queima quem chega perto.",
+                    "Gêmeos", "Planta dois totens.", "Ancestral", "O totem dura 18 s."),
+                P("tempestade", "Trovão e Tempestade", 22f, "spell_sk7", "Relâmpagos caem na sala inteira por 5 s.",
+                    "Fúria do Céu", "Muito mais relâmpagos.", "Olho da Tempestade", "Cada relâmpago cura um pouco."),
+                // ---------- Xamã · Aperfeiçoamento ----------
+                P("golpetempestade", "Golpe da Tempestade", 6f, "spell_sk6", "Dois golpes rápidos que descarregam um raio.",
+                    "Três Golpes", "Um golpe a mais.", "Descarga", "O raio salta entre inimigos."),
+                P("lobo", "Lobo Espiritual", 16f, "spell_feather", "Um lobo espiritual caça ao seu lado por 10 s.",
+                    "Alfa", "Morde mais forte e fica 16 s.", "Uivo", "Ao surgir, atordoa quem está perto."),
+                P("choque", "Choque Gélido", 7f, "spell_chains", "Onda de gelo à frente que prende os inimigos.",
+                    "Geada Funda", "Prende por muito mais tempo.", "Leque", "Onda bem mais aberta."),
+                P("ferais", "Espíritos Ferais", 24f, "spell_sp5", "Dois lobos espirituais atacam juntos por 12 s.",
+                    "Matilha", "Três lobos.", "Elo", "Os lobos curam você enquanto caçam."),
+                // ---------- Xamã · Restauração ----------
+                P("onda", "Onda Curativa", 10f, "spell_flowers", "Recupera 25% da vida.",
+                    "Maré Cheia", "Recupera 40% da vida.", "Ressaca", "A água fere e empurra em volta."),
+                P("totemcura", "Totem de Cura", 18f, "spell_flowers", "Planta um totem que cura quem fica perto por 10 s.",
+                    "Fonte", "Cura o dobro.", "Abrigo", "Ao plantar, dá um escudo."),
+                P("escudoterra", "Escudo de Terra", 16f, "spell_barrier", "Escudo de pedra que também regenera a vida.",
+                    "Rocha", "Escudo muito mais forte.", "Raízes", "Prende quem está perto."),
+                P("curacadeia", "Cura em Cadeia", 14f, "spell_sk7", "Cura muito, limpa veneno e frio e a água salta nos inimigos.",
+                    "Transbordar", "Recupera 45% da vida.", "Tromba d'Água", "Salta mais longe e fere o dobro.")
+            };
+            for (int i = 0; i < all.Length; i++)
+            {
+                all[i].index = i;
+                all[i].spec = i / PowersPerSpec;
+                all[i].tag = Specs[all[i].spec].name;
+            }
+            return all;
         }
 
         public static int Index(string id)
         {
-            for (int i = 0; i < All.Length; i++) if (All[i].id == id) return i;
+            for (int i = 0; i < All.Length; i++)
+                if (All[i].id == id) return i;
             return -1;
         }
 
-        static Fusion F(string a, string b, string name, float cd, string desc)
-            => new() { a = Index(a), b = Index(b), name = name, cooldown = cd, desc = desc };
-
-        // A ordem importa: ao completar o nível 3, vale a primeira fusão possível.
-        public static readonly Fusion[] Fusions =
-        {
-            F("ap", "fg", "Fúria em Chamas", 16f, "Luta envolto em fogo e a arma incendeia."),
-            F("es", "ge", "Muralha Glacial", 15f, "Escudo de gelo que congela quem encostar."),
-            F("es", "pr", "Falange Sagrada", 12f, "Avança com um escudo de luz e atordoa."),
-            F("cb", "mn", "Lâmina Profana", 15f, "A arma une luz e trevas e ignora armadura."),
-            F("sc", "rs", "Maré da Alvorada", 14f, "Onda de luz e água que fere e cura."),
-            F("vg", "rs", "Coração da Montanha", 18f, "Fica enorme e regenera parado."),
-            F("ar", "pc", "Flecha Arcana", 8f, "Disparo que atravessa tudo e explode."),
-            F("fg", "mt", "Fim dos Tempos", 20f, "Uma rocha em chamas negras cai na sala."),
-            F("ge", "fu", "Furacão de Gelo", 15f, "Gira disparando lâminas de gelo."),
-            F("el", "cd", "Rajada Trovejante", 9f, "Quatro disparos que saltam como raio."),
-            F("or", "so", "Totem da Névoa", 17f, "Um orbe solta névoa e esconde você."),
-            F("sg", "ap", "Carnificina", 11f, "Giro pesado que faz todos sangrarem."),
-            F("vn", "fg", "Pira Tóxica", 13f, "A nuvem de veneno explode em fogo."),
-            F("so", "ar", "Passo Fantasma", 8f, "Teletransporte que deixa uma sombra explosiva."),
-            F("md", "pr", "Sentença do Carrasco", 14f, "Marca o alvo e o martelo o derruba.")
-        };
-
-        public struct Slot { public bool fusion; public int index; public string Id => (fusion ? "f:" : "t:") + index; }
-
         public sealed class State
         {
-            public readonly int[] level = new int[Powers];
-            public readonly int[] fusedIn = new int[Powers];
-            public readonly List<Slot> bar = new();
-            public int chosen;
-            public bool Fused(int fusion) => fusedIn[Fusions[fusion].a] == fusion;
-            public bool CanChoose(int power, int heroLevel)
-                => power >= 0 && power < Powers && chosen < Points(heroLevel) && level[power] < 3
-                   && (level[power] > 0 || bar.Count < MaxButtons);
+            public readonly List<int> bar = new(); // índices dos poderes, na ordem dos botões
+            public readonly int[] path = new int[All.Length]; // 0 sem melhoria, 1 ou 2
+            public int upgrades;
+            public Bonus bonus;
+            public bool Has(int power) => bar.Contains(power);
+            public int ClassCountOf(int cls)
+            {
+                int n = 0;
+                foreach (int p in bar) if (All[p].Class == cls) n++;
+                return n;
+            }
         }
 
-        public static int Points(int heroLevel) => heroLevel < 1 ? 1 : heroLevel > MaxLevel ? MaxLevel : heroLevel;
+        public static int Open(int[] levels, int heroLevel)
+        {
+            int n = 0;
+            while (n < levels.Length && heroLevel >= levels[n]) n++;
+            return n;
+        }
 
+        // O save guarda "poder" (equipar) e "poder:1" / "poder:2" (melhoria); reler valida botões e níveis.
         public static State Read(IList<string> history, int heroLevel = MaxLevel)
         {
             var s = new State();
-            for (int i = 0; i < Powers; i++) s.fusedIn[i] = -1;
             if (history == null) return s;
-            foreach (var id in history)
+            int slots = Open(SlotLevel, heroLevel), upgrades = Open(UpgradeLevel, heroLevel);
+            foreach (var entry in history)
             {
-                int p = Index(id);
-                if (!s.CanChoose(p, heroLevel)) continue;
-                s.chosen++;
-                if (++s.level[p] == 1) s.bar.Add(new Slot { index = p });
-                if (s.level[p] != 3) continue;
-                for (int f = 0; f < Fusions.Length; f++)
-                {
-                    var fusion = Fusions[f];
-                    int other = fusion.a == p ? fusion.b : fusion.b == p ? fusion.a : -1;
-                    if (other < 0 || s.level[other] < 3 || s.fusedIn[other] >= 0 || s.fusedIn[p] >= 0) continue;
-                    s.fusedIn[p] = s.fusedIn[other] = f;
-                    int first = s.bar.FindIndex(x => !x.fusion && (x.index == p || x.index == other));
-                    s.bar.RemoveAll(x => !x.fusion && (x.index == p || x.index == other));
-                    s.bar.Insert(first, new Slot { fusion = true, index = f });
-                    break;
-                }
+                if (string.IsNullOrEmpty(entry)) continue;
+                int colon = entry.IndexOf(':');
+                int power = Index(colon < 0 ? entry : entry.Substring(0, colon));
+                if (power < 0) continue;
+                if (colon < 0) { if (!s.Has(power) && s.bar.Count < slots) s.bar.Add(power); continue; }
+                int path = entry.EndsWith(":2") ? 2 : 1;
+                if (!s.Has(power) || (s.path[power] == 0 && s.upgrades >= upgrades)) continue;
+                if (s.path[power] == 0) s.upgrades++;
+                s.path[power] = path;
             }
+            int war = s.ClassCountOf(0), mage = s.ClassCountOf(1), shaman = s.ClassCountOf(2);
+            if (war >= 2) s.bonus.health = .15f;
+            if (war >= 4) { s.bonus.armor = .10f; s.bonus.secondWind = true; }
+            if (mage >= 2) s.bonus.magic = .15f;
+            if (mage >= 4) s.bonus.cooldown = .15f;
+            if (shaman >= 2) { s.bonus.regen = .005f; s.bonus.healing = .20f; }
+            if (shaman >= 4) s.bonus.chainHit = .15f;
             return s;
         }
     }

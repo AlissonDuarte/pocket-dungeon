@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using UnityEngine;
@@ -201,8 +202,9 @@ namespace PocketDungeon
             check(journal.grimoire == "" && !OwnsWare(grimList[0]) && runGrimoire == grimList[0].id,
                 "Grimório é gasto ao entrar e continua ativo até o fim da dungeon");
 
-            // Árvore de build: os 21 poderes (3 níveis) e as 15 fusões conjuram sem erro
-            check(PocketTree.All.Length == 21 && PocketTree.Fusions.Length == 15, "Árvore com 21 poderes e 15 fusões");
+            // Build: os 36 poderes conjuram sem melhoria e com cada uma das duas
+            check(PocketTree.All.Length == 36 && PocketTree.All.Select(x => x.id).Distinct().Count() == 36
+                && PocketTree.All.All(x => x.pathName.Length == 2), "36 poderes com 2 melhorias cada");
             var oldBuild = journal.build; int oldLevel = journal.level;
             void Settle() { for (int k = 0; k < 40; k++) { UpdateTreePowers(.25f); UpdatePassive(.25f); } }
             journal.level = PocketTree.MaxLevel;
@@ -213,29 +215,35 @@ namespace PocketDungeon
                 for (int k = 0; k < 4; k++) PassiveAttack();
             }
             runGrimoire = ""; ResetPassive();
-            for (int n = 0; n < PocketTree.Powers; n++)
-                for (int lv = 1; lv <= 3; lv++)
+            foreach (var power in PocketTree.All)
+                for (int path = 0; path <= 2; path++)
                 {
-                    journal.build = Enumerable.Repeat(PocketTree.All[n].id, lv).ToArray();
+                    journal.build = path == 0 ? new[] { power.id } : new[] { power.id, power.id + ":" + path };
                     SyncRunSpellSlots();
                     ResetTreePowers();
                     dummy.hp = dummy.max = 100000f; dummy.body.position = hero.position + forward * 2.5f;
                     health = maxHealth * .5f;
                     ResetSpellSlotCooldowns();
                     CastSpellSlot(0, Vector3.zero);
-                    check(slotCd[0] > 0f, $"{PocketTree.All[n].name} nv{lv} conjura e entra em recarga");
-                    Settle();
+                    check(runSpellSlots[0] == "t:" + power.index && slotCd[0] > 0f, $"{power.name} ({path}) conjura e entra em recarga");
+                    Settle(); Settle();
+                    check(treeShots.Count == 0 && treeZones.Count == 0, $"{power.name} ({path}) termina sem deixar efeito preso");
                 }
-            for (int n = 0; n < PocketTree.Fusions.Length; n++)
-            {
-                ResetTreePowers();
-                dummy.hp = dummy.max = 100000f; dummy.body.position = hero.position + forward * 2.5f;
-                CastFusion(n, Color.white);
-                Settle();
-                check(treeShots.Count == 0 && treeZones.Count == 0, $"Fusão {PocketTree.Fusions[n].name} conjura e termina");
-            }
             ResetTreePowers();
-            journal.build = new[] { "ap", "es", "vg", "pr" };
+            PocketTree.State Read(params string[] ids) => PocketTree.Read(ids, PocketTree.MaxLevel);
+            check(Read("mortal", "bola", "raio", "sede", "pancada").bar.Count == 4, "No máximo 4 poderes, misturando classes");
+            check(PocketTree.Read(new[] { "mortal", "bola", "raio" }, 2).bar.Count == 2, "Botões abrem com o nível");
+            check(PocketTree.Read(new[] { "mortal", "mortal:1" }, 7).upgrades == 0 && Read("mortal", "mortal:1", "mortal:2").path[0] == 2,
+                "Melhoria abre com o nível e pode ser trocada");
+            journal.build = new[] { "mortal", "sede" };
+            float tough = EffMaxHealth();
+            journal.build = Array.Empty<string>();
+            check(tough > EffMaxHealth() * 1.1f, "Dois poderes de Guerreiro aumentam a vida máxima");
+            journal.build = new[] { "bola" };
+            check(EquipPower(PocketTree.Index("raio")) && UpgradePower(PocketTree.Index("raio"), 1) && TreeState.upgrades == 1, "Equipar e melhorar pela tela");
+            RemovePower(PocketTree.Index("raio"));
+            check(TreeState.bar.Count == 1 && TreeState.upgrades == 0, "Remover devolve o botão e a melhoria");
+            journal.build = new[] { "mortal", "bola", "raio", "sede" };
             SyncRunSpellSlots();
             ResetSpellSlotCooldowns();
             missionPrompt = "";

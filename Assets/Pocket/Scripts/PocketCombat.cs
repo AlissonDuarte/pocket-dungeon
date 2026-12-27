@@ -322,7 +322,7 @@ namespace PocketDungeon
         {
             if(foe.hp<=0)return;
             foe.hurtAt=time;
-            amount*=MissionDamage(foe);
+            amount*=MissionDamage(foe)*TreeVersus(foe);
             if(foe.broken>0)amount*=1.25f;
             PassiveDamage(Mathf.Min(foe.hp,amount));
             foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+EffAttr(4)*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
@@ -343,6 +343,7 @@ namespace PocketDungeon
             if(foe.hp>0)return;
             TryPlayEnemyAudioHook(foe, EnemyAudioEvent.Death);
             Fell(foe);
+            if(!foe.summoned)TreeKill();
             VfxDramaticDeath(foe);
             Vector3 p=foe.body.position;
             if(!foe.summoned)

@@ -23,14 +23,18 @@ namespace PocketDungeon
                 for (int i = 0; i < 3; i++) yield return null;
                 Still(folder, $"arsenal_loja_{tab:00}");
             }
-            journal.level = PocketTree.MaxLevel; journal.build = new[] { "ap", "ap", "fg", "fg", "es", "ar" }; treeSelected = "t:0";
-            DrawBuild();
-            for (int i = 0; i < 3; i++) yield return null;
-            Still(folder, "arsenal_build");
+            journal.level = PocketTree.MaxLevel; journal.build = new[] { "mortal", "mortal:1", "bola", "bola:2", "raio", "sede" };
+            for (int c = 0; c < PocketTree.ClassCount; c++)
+            {
+                treeClass = c; treeSelected = c == 0 ? "t:0" : c == 1 ? "t:12" : "t:28";
+                DrawBuild();
+                for (int i = 0; i < 3; i++) yield return null;
+                Still(folder, c == 0 ? "arsenal_build" : $"arsenal_build_{c}");
+            }
 
             // Captura dedicada v27: Tela de escolha das 4 magias antes de entrar na dungeon
             journal.level = PocketTree.MaxLevel;
-            journal.build = new[] { "ap", "es", "fg", "vg", "ap", "fg" };
+            journal.build = new[] { "mortal", "bola", "raio", "sede" };
             DrawSpellLoadout("Livro: A Cripta dos Ossos — confira sua build antes de entrar.", "Entrar na Dungeon", DrawHub, DrawHub);
             for (int i = 0; i < 3; i++) yield return null;
             Still(folder, "loadout_build");
