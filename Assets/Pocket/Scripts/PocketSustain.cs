@@ -56,8 +56,10 @@ namespace PocketDungeon
                 lastOrbTime = time;
                 return;
             }
-            if (time - lastOrbTime < OrbGap) return;
-            int kind = RollSustain(LifeRatio, roll >= 0 ? roll : forcedOrbRoll >= 0 ? forcedOrbRoll : Random.value);
+            bool garden = Grimoire("Grimório do Jardineiro");
+            if (time - lastOrbTime < (garden ? OrbGap * .5f : OrbGap)) return;
+            // O Jardineiro faz a sorte render 60% mais.
+            int kind = RollSustain(garden ? Mathf.Min(LifeRatio, OrbPityLine - .01f) : LifeRatio, roll >= 0 ? roll : forcedOrbRoll >= 0 ? forcedOrbRoll : Random.value);
             if (kind == 0) return;
             DropOrb(point, kind == 2, Toss(point, 0));
             lastOrbTime = time;

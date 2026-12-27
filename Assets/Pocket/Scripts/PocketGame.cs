@@ -219,6 +219,7 @@ namespace PocketDungeon
             costume=NativeModel("models/guardian",hero.position,hero,1f,0)?.transform;
             if(!costume)costume=Box("Viajante",hero.position+Vector3.up*.86f,new Vector3(.65f,1.72f,.55f),Ink("DFBA76"),hero).transform;
             else { SetupCharacterAnim(costume.gameObject,true); PlayHero("Idle_A", 1f, true); }
+            runArm=journal.arm; runShield=journal.shield; runGrimoire=journal.grimoire;
             RefreshHeroWeapons();
             if(journal.skin>0 && new MockPocketStore(false).Unlocked("dlc.skin.capas_biblioteca"))
             {
@@ -249,6 +250,7 @@ namespace PocketDungeon
             combo=0; touchMove=Vector2.zero; touchAttack=touchSkill=touchDodge=touchSpecial=touchUse=false;
             notice="";
             ResetSpells();
+            ResetArsenal();
         }
 
         void Update()
@@ -280,6 +282,7 @@ namespace PocketDungeon
             UpdateV16Vfx(dt);
             UpdateStatusVfx(dt);
             UpdateSpells(dt);
+            UpdateArsenal(dt);
             UpdateV17AmbientFauna(dt);
             UpdateMissions(dt);
             CameraFollow(false);

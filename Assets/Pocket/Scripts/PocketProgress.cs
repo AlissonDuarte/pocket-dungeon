@@ -11,6 +11,8 @@ namespace PocketDungeon
         public int[] best = new int[8], attributes = new int[5], nodes = new int[20], forge = new int[3];
         public int weapon, skill, special, synergy, skin;
         public int earnedCrystals;
+        public string arm = "", shield = "", grimoire = "";
+        public string[] armory = Array.Empty<string>();
         public string equippedOutfit;
         public string[] ownedOutfits = Array.Empty<string>();
         public string[] missionsDone = Array.Empty<string>(), unlockedCosmetics = Array.Empty<string>(), wornCosmetics = Array.Empty<string>();

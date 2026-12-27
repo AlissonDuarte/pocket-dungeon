@@ -59,7 +59,9 @@ namespace PocketDungeon
             var tile=board.Tiles[Board.Key(hero.position)];
             if(tile.area>=0&&tile.area!=currentArea)
             {
-                currentArea=tile.area;visited.Add(currentArea);areaClock=0;
+                currentArea=tile.area;
+                if(visited.Add(currentArea)&&Grimoire("Grimório do Vigia")){barrier=Mathf.Max(barrier,maxHealth*.12f);VfxShieldAbsorb(hero.position,perfectBlock:false);}
+                areaClock=0;
                 Say(book.areas[currentArea].name);
             }
             areaClock+=dt;
@@ -209,7 +211,8 @@ namespace PocketDungeon
         void Bless(int index)
         {
             blessings.Add(Blessings[index]);
-            if(Blessings[index]=="pedra"){maxHealth+=25;health=Mathf.Min(MaxNow,health+40);}
+            if(blessings.Count==1&&string.IsNullOrEmpty(doubledBlessing)&&Grimoire("Grimório da Margem"))doubledBlessing=Blessings[index];
+            if(Blessings[index]=="pedra"){float extra=doubledBlessing=="pedra"?2:1;maxHealth+=25*extra;health=Mathf.Min(MaxNow,health+40*extra);}
             mode=1;BuildPlayUI();Sfx("ui_upgrade_choice");
         }
     }

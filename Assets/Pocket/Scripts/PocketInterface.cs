@@ -138,11 +138,12 @@ namespace PocketDungeon
                 Label(meta,card.transform,28,43,446,26,16,ready?golden:new Color(.64f,.60f,.70f));
                 if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>{Sfx("ui_page");ChooseBook(id);});}
             }
-            UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,248,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:18);
-            UI("Build",body,300,592,166,62,DrawBuild);
-            UI("Forja",body,478,592,166,62,DrawForge);
-            UI("Edições especiais",body,656,592,216,62,DrawExtras,size:18);
-            UI("Sair",body,884,592,156,62,()=>Application.Quit());
+            UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,220,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:17);
+            UI("Arsenal",body,272,592,160,62,DrawArsenal);
+            UI("Build",body,444,592,130,62,DrawBuild);
+            UI("Forja",body,586,592,130,62,DrawForge);
+            UI("Edições especiais",body,728,592,190,62,DrawExtras,size:17);
+            UI("Sair",body,930,592,110,62,()=>Application.Quit());
         }
         void DrawForge()
         {
@@ -199,7 +200,8 @@ namespace PocketDungeon
                 int slot=row;
                 int level=journal.nodes[selectedSchool*4+row];
                 float y=240+row*54;
-                Label($"{Talents[selectedSchool,row]}   {level}/{(row==0?2:1)}",body,434,y,500,44,21,parchment);
+                Label($"{Talents[selectedSchool,row]}   {level}/{(row==0?2:1)}",body,434,y-2,560,28,20,parchment);
+                Label(TalentTexts[selectedSchool,row],body,434,y+24,560,24,15,new Color(.78f,.74f,.88f));
                 UI(row==3?"2 PT":"1 PT",body,1002,y,118,42,()=>{journal.BuyNode(selectedSchool,slot);DrawBuild();},size:16)
                     .interactable=journal.talentsFree>=(row==3?2:1)&&level<(row==0?2:1)&&journal.School(selectedSchool)>=(row==3?3:row==0?0:1);
             }

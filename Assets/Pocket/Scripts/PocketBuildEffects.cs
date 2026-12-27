@@ -51,8 +51,12 @@ namespace PocketDungeon
         {
             switch(journal.synergy)
             {
-                case 1 when third: barrier=Mathf.Max(barrier,10);if(foe.hp>0)ApplyFoeStun(foe,.8f);break;
-                case 2 when third: if(foe.hp>0)ApplyFoeStun(foe,1.4f);health=Mathf.Min(MaxNow,health+2);break;
+                case 1 when third:
+                    barrier=Mathf.Max(barrier,10);if(foe.hp>0)ApplyFoeStun(foe,.8f);
+                    SpellBurst(foe.body.position,new Color(1f,.8f,.25f),3f);
+                    foreach(var other in foes.ToArray())if(other!=foe&&other.hp>0&&Distance(other.body.position,foe.body.position)<3f)Damage(other,damage*.4f);
+                    break;
+                case 2 when third: if(foe.hp>0){ApplyFoeStun(foe,1.4f);Roots(foe,1.4f,new Color(.95f,.75f,.25f));}health=Mathf.Min(MaxNow,health+2);break;
                 case 3 when critical&&foe.hp<foe.max*.35f: Damage(foe,damage*.35f);cooldown-=1.2f;break;
                 case 6 when foe.slow>0&&foe.burn>0: Damage(foe,damage*1.7f);foe.slow=0;break;
                 case 7 when third: foe.mark=4;break;
@@ -70,6 +74,7 @@ namespace PocketDungeon
                 case 1:
                     glacial=!glacial;
                     Schedule(target,aim,ultimate?3.5f:2.4f,3,.45f,damage,true,false,glacial?StrikeStyle.Ice:StrikeStyle.Fire);
+                    if(ultimate)Vortex(target,1.3f);
                     if(ultimate)Schedule(target,aim,3,3,1.3f,damage*.45f,true,false,glacial?StrikeStyle.Ice:StrikeStyle.Fire);
                     foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3))
                     {
@@ -91,7 +96,7 @@ namespace PocketDungeon
                     break;
                 case 3:
                     foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3))
-                    {if(f.hp>0){ApplyFoeStun(f,1.8f);ApplyFoeBurn(f,3);}}
+                    {if(f.hp>0){ApplyFoeStun(f,1.8f);ApplyFoeBurn(f,3);Roots(f,1.8f,new Color(.36f,.5f,.2f));}}
                     if(ultimate)
                     {
                         for(int i=0;i<6;i++)Schedule(position,Quaternion.Euler(0,i*60,0)*aim,.7f,9,.35f,damage*.72f,true,true,StrikeStyle.Poison);
@@ -107,7 +112,11 @@ namespace PocketDungeon
                     if(ultimate)
                     {
                         invincible=.8f;
-                        for(int i=0;i<4;i++)Schedule(position,aim,4.5f,4,.15f+i*.18f,damage*.46f,true,false);
+                        for(int i=0;i<12;i++)
+                        {
+                            Schedule(position,aim,4.5f,4,.12f+i*.07f,damage*.155f,true,false);
+                            SpawnSwoosh(position+Vector3.up*(i%3*.3f),Quaternion.Euler(0,i*97,0)*aim,2.4f+i%3*.8f,110f,new Color(.75f,.55f,1f,.8f));
+                        }
                     }
                     else
                     {
@@ -126,10 +135,17 @@ namespace PocketDungeon
                     break;
                 case 6:
                     Schedule(target,aim,ultimate?4.7f:3.2f,3,.30f,damage,true,false);
-                    foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3.2f))if(f.hp>0)ApplyFoeStun(f,1.2f);
+                    foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3.2f))if(f.hp>0)
+                    {
+                        ApplyFoeStun(f,1.2f);
+                        if(!ultimate){f.broken=5;SpellBurst(f.body.position,new Color(1f,.45f,.3f),1.2f);}
+                    }
                     break;
                 case 7:
-                    for(int i=-2;i<=2;i++)Schedule(position,Quaternion.Euler(0,i*13,0)*aim,.46f,7,.13f,damage*.46f,true,true);
+                    for(int i=-2;i<=2;i++)Schedule(position,Quaternion.Euler(0,i*13,0)*aim,.46f,7,.13f,damage*(ultimate?.62f:.46f),true,true);
+                    if(ultimate)
+                        foreach(var f in foes.Where(f=>Distance(f.body.position,position)<7&&Vector3.Dot(Flat(f.body.position-position).normalized,aim)>.75f))
+                            f.push=aim*(f.boss?2f:14f);
                     break;
             }
             if(!ultimate&&journal.nodes[6]>0&&++skillsCast%3==0)

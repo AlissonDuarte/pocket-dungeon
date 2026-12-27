@@ -42,12 +42,131 @@ namespace PocketDungeon
         Transform HoldWeapon(Transform character, Transform previous)
         {
             if (previous) { previous.gameObject.SetActive(false); Destroy(previous.gameObject); }
-            var hand = character.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "handslot.r");
+            var bones = character.GetComponentsInChildren<Transform>();
+            var hand = bones.FirstOrDefault(t => t.name == "handslot.r");
+            var off = bones.FirstOrDefault(t => t.name == "handslot.l");
             if (!hand) return null;
+            if (off)
+                foreach (Transform child in off)
+                    if (child.name == "ArmaEsq") { child.name = "Velha"; child.gameObject.SetActive(false); Destroy(child.gameObject); }
+
+            bool hub = character == hubHero;
+            var ware = FindWare(hub ? journal.arm : runArm);
+            var kind = ware != null ? (ArmKind)ware.kind : ArmKind.Sword;
+            var shield = ArmTypes[(int)kind].oneHand ? FindWare(hub ? journal.shield : runShield) : null;
             HideBakedSword(character);
-            int book = journal.equippedBook[0];
-            // Sem peça equipada o herói leva a espada inicial.
-            return BuildHeldWeapon(book < 0 ? 0 : book * 3 + Mathf.Clamp(journal.equippedTier[0], 0, 2), hand);
+            ShowBakedShield(character, ArmTypes[(int)kind].oneHand && shield == null);
+            if (off && shield != null) Hold(BuildWare(shield, off));
+
+            if (ware == null)
+            {
+                int book = journal.equippedBook[0];
+                // Sem peça equipada o herói leva a espada inicial.
+                return BuildHeldWeapon(book < 0 ? 0 : book * 3 + Mathf.Clamp(journal.equippedTier[0], 0, 2), hand);
+            }
+            if (kind == ArmKind.Bow && off) return Hold(BuildWare(ware, off));
+            if ((kind == ArmKind.Daggers || kind == ArmKind.Fists) && off) Hold(BuildWare(ware, off));
+            var held = BuildWare(ware, hand);
+            if (held) held.localScale = Vector3.one * .01f;
+            return held;
+
+            Transform Hold(Transform item)
+            {
+                if (item) { item.name = "ArmaEsq"; item.localScale = Vector3.one * .01f; }
+                return item;
+            }
+        }
+
+        // Arma ou escudo da loja, com o punho na origem.
+        Transform BuildWare(Ware ware, Transform parent)
+        {
+            var asset = Resources.Load<GameObject>("Pocket/Models/weapons/" + ware.model);
+            if (!asset) return null;
+            var root = new GameObject("Arma").transform;
+            root.SetParent(parent, false);
+            var body = Instantiate(asset, root, false).transform;
+            var texture = Resources.Load<Texture2D>("Pocket/Models/weapons/weapons_bits_texture");
+            // Os arcos vêm com esqueleto para a corda; aqui a malha parada basta e tem limites confiáveis.
+            foreach (var skinned in body.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var holder = skinned.gameObject;
+                var mesh = skinned.sharedMesh;
+                var materials = skinned.sharedMaterials;
+                DestroyImmediate(skinned);
+                holder.AddComponent<MeshFilter>().sharedMesh = mesh;
+                holder.AddComponent<MeshRenderer>().sharedMaterials = materials;
+            }
+            var tint = Color.Lerp(Color.white, Ink(ware.tint), .75f);
+            foreach (var renderer in body.GetComponentsInChildren<Renderer>())
+                renderer.sharedMaterials = renderer.sharedMaterials.Select(_ => WeaponMaterial("kk" + ware.tint, texture, tint, null)).ToArray();
+            return root;
+        }
+
+        // O escudo que vem soldado no herói é a maior peça solta presa ao antebraço esquerdo.
+        Mesh shieldlessHero;
+
+        void ShowBakedShield(Transform character, bool show)
+        {
+            var skin = character.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (!skin || !swordlessHero) return;
+            if (!shieldlessHero) shieldlessHero = RemoveShield(skin, swordlessHero);
+            skin.sharedMesh = show ? swordlessHero : shieldlessHero;
+        }
+
+        Mesh RemoveShield(SkinnedMeshRenderer skin, Mesh source)
+        {
+            int arm = Array.FindIndex(skin.bones, bone => bone.name == "lowerarm.l");
+            var weights = source.boneWeights;
+            var vertices = source.vertices;
+            var weld = new System.Collections.Generic.Dictionary<Vector3, int>();
+            var id = new int[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                if (!weld.TryGetValue(vertices[i], out id[i])) weld[vertices[i]] = id[i] = weld.Count;
+            }
+            var group = Enumerable.Range(0, weld.Count).ToArray();
+            int Root(int v) { while (group[v] != v) v = group[v] = group[group[v]]; return v; }
+            bool OnArm(int[] t, int i) => weights[t[i]].boneIndex0 == arm && weights[t[i + 1]].boneIndex0 == arm && weights[t[i + 2]].boneIndex0 == arm;
+            for (int sub = 0; sub < source.subMeshCount; sub++)
+            {
+                var t = source.GetTriangles(sub);
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    if (!OnArm(t, i)) continue;
+                    group[Root(id[t[i]])] = Root(id[t[i + 1]]);
+                    group[Root(id[t[i + 1]])] = Root(id[t[i + 2]]);
+                }
+            }
+            var boxes = new System.Collections.Generic.Dictionary<int, Bounds>();
+            for (int sub = 0; sub < source.subMeshCount; sub++)
+            {
+                var t = source.GetTriangles(sub);
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    if (!OnArm(t, i)) continue;
+                    int key = Root(id[t[i]]);
+                    var box = boxes.TryGetValue(key, out var b) ? b : new Bounds(vertices[t[i]], Vector3.zero);
+                    for (int k = 0; k < 3; k++) box.Encapsulate(vertices[t[i + k]]);
+                    boxes[key] = box;
+                }
+            }
+            var result = Instantiate(source);
+            result.name = "Herói sem escudo";
+            if (boxes.Count == 0) return result;
+            float Volume(Bounds b) => b.size.x * b.size.y + b.size.y * b.size.z + b.size.x * b.size.z;
+            float biggest = boxes.Values.Max(Volume);
+            var plate = boxes.First(p => Volume(p.Value) >= biggest).Value;
+            for (int sub = 0; sub < source.subMeshCount; sub++)
+            {
+                var t = source.GetTriangles(sub);
+                var kept = new System.Collections.Generic.List<int>(t.Length);
+                for (int i = 0; i < t.Length; i += 3)
+                    // Saem a placa e tudo preso ao antebraço do lado de fora dela (face, cruz, umbo); o braço fica.
+                    if (!(OnArm(t, i) && boxes[Root(id[t[i]])].center.z > plate.center.z - plate.size.z))
+                    { kept.Add(t[i]); kept.Add(t[i + 1]); kept.Add(t[i + 2]); }
+                result.SetTriangles(kept, sub);
+            }
+            return result;
         }
 
         Transform BuildHeldWeapon(int index, Transform hand)
@@ -64,7 +183,7 @@ namespace PocketDungeon
         void HideBakedSword(Transform character)
         {
             var skin = character.GetComponentInChildren<SkinnedMeshRenderer>();
-            if (!skin || !skin.sharedMesh || skin.sharedMesh == swordlessHero || !skin.sharedMesh.isReadable) return;
+            if (!skin || !skin.sharedMesh || skin.sharedMesh == swordlessHero || (shieldlessHero && skin.sharedMesh == shieldlessHero) || !skin.sharedMesh.isReadable) return;
             if (!swordlessHero)
             {
                 int slot = Array.FindIndex(skin.bones, bone => bone.name == "handslot.r");

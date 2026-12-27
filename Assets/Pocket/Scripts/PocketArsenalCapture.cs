@@ -1,0 +1,80 @@
+using System.Collections;
+using UnityEngine;
+
+namespace PocketDungeon
+{
+    // Capturas da loja e de cada tipo de arma atacando: --capture-fidelity <pasta> --arsenal
+    public sealed partial class PocketGame
+    {
+        IEnumerator ArsenalFilm(string folder)
+        {
+            const float dt = 1f / 30f;
+            journal.gold = 5000; journal.arm = journal.shield = journal.grimoire = "";
+            journal.armory = System.Array.Empty<string>();
+            // Loja: uma foto por aba, com uma peça comprada para mostrar os três estados.
+            OpenHub();
+            for (int i = 0; i < 4; i++) yield return null;
+            Still(folder, "arsenal_0_biblioteca");
+            journal.arm = "1:Machado de Brasa"; journal.shield = "10:Escudo de Torre";
+            journal.armory = new[] { journal.arm, journal.shield };
+            foreach (int tab in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 })
+            {
+                arsenalTab = tab; DrawArsenal();
+                for (int i = 0; i < 3; i++) yield return null;
+                Still(folder, $"arsenal_loja_{tab:00}");
+            }
+            DrawBuild();
+            for (int i = 0; i < 3; i++) yield return null;
+            Still(folder, "arsenal_build");
+
+            for (int kind = 0; kind < 10; kind++)
+            {
+                var ware = Wares.Find(w => w.kind == kind && w.tier == 1);
+                journal.arm = ware.id;
+                journal.shield = "10:" + (kind % 2 == 0 ? "Broquel" : "Égide Espelhada");
+                SpellScene(0);
+                spellClock = 0;
+                if (Arm.ranged) { hero.rotation = Quaternion.LookRotation(forward = Vector3.right); }
+                else { forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward); }
+                foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
+                foes.Clear();
+                float far = Arm.ranged ? 4.2f : Arm.reach * .72f;
+                var at = hero.position;
+                foreach (var spot in new[] { new Vector3(far, 0, 0), new Vector3(far + .5f, 0, 1.3f), new Vector3(far + .3f, 0, -1.3f) })
+                {
+                    Spawn("guerreiro", at + spot);
+                    var f = foes[foes.Count - 1];
+                    f.stun = 9; f.rest = 99; f.emerge = 0; f.hp = f.max = 9999;
+                    f.body.rotation = Quaternion.LookRotation(Vector3.left);
+                }
+                combo = 2;
+                for (int i = 0; i < 6; i++) { SpellFrame(dt); yield return null; }
+                PlayHero("Attack_C", 1.35f, true);
+                for (int i = 0; i < 6; i++) { SpellFrame(dt); yield return null; }
+                forward = Vector3.right;
+                HeroHit(); hitStop = 0;
+                for (int i = 0; i < (Arm.ranged ? 6 : 2); i++) { SpellFrame(dt); yield return null; }
+                var home = view.transform.position;
+                view.transform.position += view.transform.forward * Vector3.Distance(home, hero.position) * .2f;
+                Still(folder, $"arsenal_golpe_{kind}");
+                view.transform.position = home;
+            }
+            // O herói da Biblioteca de perto, com cada tipo na mão.
+            for (int kind = 0; kind < 10; kind++)
+            {
+                journal.arm = Wares.Find(w => w.kind == kind && w.tier == 1).id;
+                journal.shield = "10:Escudo de Torre";
+                OpenHub(); ClearUI();
+                for (int i = 0; i < 3; i++) yield return null;
+                var at = hubHero.position + Vector3.up * .95f;
+                view.fieldOfView = 30;
+                view.transform.position = at + hubHero.rotation * new Vector3(-.7f, 2.3f, -3.6f);
+                view.transform.LookAt(at);
+                Still(folder, $"arsenal_mao_{kind}");
+            }
+            view.targetTexture = null;
+            Debug.Log("POCKET ARSENAL OK");
+            Application.Quit();
+        }
+    }
+}

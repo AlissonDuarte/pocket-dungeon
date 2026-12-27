@@ -9,7 +9,7 @@ namespace PocketDungeon
         void SpellFrame(float dt)
         {
             UpdateProgress(0); UpdateFoes(dt); AnimateFoes(dt); UpdateHazards(dt);
-            UpdateV16Vfx(dt); UpdateStatusVfx(dt); UpdateSpells(dt); AnimatePresentation(dt);
+            UpdateV16Vfx(dt); UpdateStatusVfx(dt); UpdateSpells(dt); UpdateArsenal(dt); AnimatePresentation(dt);
             CameraFollow(false); DrawPlayStatus();
         }
 

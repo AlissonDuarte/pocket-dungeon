@@ -37,6 +37,7 @@ namespace PocketDungeon
             "lanternGuard","acidFlask","mapRevealed","sandHits","grimoireSkill","grimoireRooms","squireGift","missionDamageTaken","doubledBlessing",
             "mudFish","riddleAnswer","chirps","coreQuest","pageQuest","coreGear","scribePage",
             "spell","spellClock","solarLeft",
+            "runArm","runShield","runGrimoire",
             "radiant","steelWindow","shadowCrit","healClock","skillsCast","steelStacks","glacial" };
 
         class NodeState { public Transform node; public bool active; public Vector3 position, scale; public Quaternion rotation; public Renderer renderer; public Material material; }

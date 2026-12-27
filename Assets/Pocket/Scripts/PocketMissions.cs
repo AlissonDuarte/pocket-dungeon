@@ -337,7 +337,7 @@ namespace PocketDungeon
 
         void HitMissionProp()
         {
-            NearestTarget(journal.weapon == 2 ? 6f : 2.7f, .1f)?.hit();
+            NearestTarget(Arm.ranged ? 6f : Arm.reach + .2f, .1f)?.hit();
         }
 
         void BlastMissionProps(Strike strike)

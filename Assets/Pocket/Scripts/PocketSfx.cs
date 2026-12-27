@@ -311,6 +311,7 @@ namespace PocketDungeon
         void ApplyFoeBurn(Opponent foe, float seconds)
         {
             if (foe == null || seconds <= 0f) return;
+            if (Grimoire("Grimório das Brasas")) seconds *= 2;
             bool onset = foe.burn <= 0.001f;
             foe.burn = Mathf.Max(foe.burn, seconds);
             if (onset) PlaySfx("status_burn", 0.88f, 0.97f, 1.03f);
@@ -320,6 +321,8 @@ namespace PocketDungeon
         {
             if (foe == null || seconds <= 0f) return;
             bool onset = foe.stun <= 0.001f;
+            // Chefe fica alguns segundos imune depois de um atordoamento.
+            if (foe.boss) { if (foe.stunGuard > 0) return; foe.stunGuard = seconds + 5f; }
             foe.stun = Mathf.Max(foe.stun, seconds);
             if (onset) PlaySfx("status_stun", 0.88f, 0.97f, 1.03f);
         }
