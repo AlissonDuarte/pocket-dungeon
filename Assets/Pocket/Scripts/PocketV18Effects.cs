@@ -361,24 +361,35 @@ namespace PocketDungeon
                 fillQuad.transform.localScale = new Vector3(s.width * 1.45f, 0.15f, 1f);
                 s.fill = fillQuad.transform;
 
-                // Origin muzzle rune
+                // Origin muzzle: só usa runa mágica em golpes arcanos/gelo/herói; bichos e golpes físicos usam clarão orgânico/poeira
+                bool arcaneOrigin = s.style is StrikeStyle.Arcane or StrikeStyle.EnemyMagic or StrikeStyle.HeroSkill or StrikeStyle.Ice;
+                string originTex = arcaneOrigin ? "magic_04" : s.style == StrikeStyle.Poison ? "smoke_04" : "scorch_02";
                 MakeGroundQuad("RunaOrigem", root.transform,
                     root.transform.TransformPoint(new Vector3(0f, 0.075f, 0.35f)),
-                    s.width * 1.9f, s.width * 1.9f, VfxPackTex("magic_04"), new Color(c.r * 1.2f, c.g * 1.2f, c.b * 1.2f, 0.72f), true)
+                    s.width * 1.9f, s.width * 1.9f, VfxPackTex(originTex), new Color(c.r * 1.2f, c.g * 1.2f, c.b * 1.2f, 0.72f), true)
                     .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             }
             else
             {
-                // Styled magic rune / fissure / shock ring (not a solid red cylinder/sphere!)
+                // Telegrafia condizente com a natureza do ataque (sem símbolo arcano em gosmas, sapos, bichos ou pancadas físicas!)
+                bool isMagicStyle = s.style is StrikeStyle.Arcane or StrikeStyle.EnemyMagic or StrikeStyle.HeroSkill or StrikeStyle.Ice;
                 string baseName = s.style switch
                 {
                     StrikeStyle.Spike => "scorch_02",
                     StrikeStyle.Rock => "scorch_01",
                     StrikeStyle.Poison => "smoke_04",
+                    StrikeStyle.Fire => "scorch_02",
                     StrikeStyle.Ice => "magic_02",
                     StrikeStyle.Arcane => "magic_05",
+                    StrikeStyle.Shockwave => "scorch_01",
+                    StrikeStyle.EnemyMelee => "circle_02",
                     _ => "circle_02"
                 };
+                Texture2D fillTex = isMagicStyle
+                    ? RuneTexture()
+                    : s.style == StrikeStyle.Poison ? VfxPackTex("circle_02")
+                    : s.style == StrikeStyle.Fire ? VfxPackTex("fire_01")
+                    : VfxPackTex("circle_03");
                 float dia = s.width * 2.05f;
                 // Disco escuro de contraste ("black twin") para destacar o aviso mesmo em areia/neve
                 MakeGroundQuad("ContrasteChao", root.transform, s.center + Vector3.up * 0.025f,
@@ -388,7 +399,7 @@ namespace PocketDungeon
                     dia, dia, VfxPackTex(baseName), new Color(c.r * 1.1f, c.g * 1.1f, c.b * 1.1f, 0.56f), true);
 
                 var fillQuad = MakeGroundQuad("RunaCarga", root.transform, s.center + Vector3.up * 0.07f,
-                    dia, dia, s.style == StrikeStyle.Spike ? VfxPackTex("circle_03") : RuneTexture(),
+                    dia, dia, fillTex,
                     new Color(c.r * 1.25f, c.g * 1.2f, c.b * 1.15f, 0.84f), true);
                 fillQuad.transform.localScale = new Vector3(0.15f, 0.15f, 1f);
                 s.fill = fillQuad.transform;

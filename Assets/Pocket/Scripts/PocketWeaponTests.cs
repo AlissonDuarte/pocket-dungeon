@@ -29,6 +29,16 @@ namespace PocketDungeon
             {
                 runArm = ware.id; RefreshHeroWeapons();
                 check((RunShield != null) == ArmTypes[ware.kind].oneHand, $"Loja: {ware.name}, escudo coerente");
+                check(runWeapon != null && runWeapon.gameObject.activeInHierarchy, $"Loja: {ware.name} montada na mão");
+                var wrs = runWeapon ? runWeapon.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
+                bool validVisual = wrs.Length > 0 && wrs.Any(r => r.enabled && r.sharedMaterial && r.sharedMaterial.shader && r.sharedMaterial.shader.name != "Hidden/InternalErrorShader");
+                check(validVisual && LocalBounds(runWeapon, runWeapon).size.magnitude > .05f, $"Loja: {ware.name} visível com malha e material válidos");
+            }
+            foreach (var sh in Wares.Where(w => w.kind == ShieldTab))
+            {
+                runArm = "1:Machado de Lenha"; runShield = sh.id; RefreshHeroWeapons();
+                var left = costume.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "ArmaEsq");
+                check(left != null && left.GetComponentsInChildren<Renderer>().Length > 0, $"Escudo {sh.name} visível na mão esquerda com machado");
             }
             for (int index = 0; index < WeaponLooks.Length; index++)
             {
@@ -37,6 +47,15 @@ namespace PocketDungeon
                     $"Arma {index}: modelo presente sem Asset Store");
                 if (fallback) Destroy(fallback.gameObject);
             }
+            // Regressão iPhone: equipar machado no Arsenal e retomar partida salva mantém o machado visível na mão.
+            journal.arm = ""; journal.shield = "";
+            runArm = ""; runShield = ""; RefreshHeroWeapons();
+            var savedBeforeAxe = Capture();
+            journal.arm = "1:Machado de Lenha";
+            Restore(savedBeforeAxe);
+            check(runArm == "1:Machado de Lenha" && Kind == ArmKind.Axe && runWeapon != null && runWeapon.GetComponentsInChildren<Renderer>().Length > 0,
+                "Retomar partida após equipar machado no Arsenal mantém machado na mão");
+            journal.arm = ""; runArm = ""; RefreshHeroWeapons();
 
             // Números de dano contidos na tela (inclusive de perto) + Espada de Brasa com arco, explosão e queimadura visível.
             runArm = ""; runShield = ""; RefreshHeroWeapons();

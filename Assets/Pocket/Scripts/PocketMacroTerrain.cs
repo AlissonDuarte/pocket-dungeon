@@ -43,26 +43,105 @@ namespace PocketDungeon
 
         void BuildMacroWards()
         {
+            var rng = new System.Random(6200 + selectedBook * 53);
             foreach (var group in book.joins.Where(link => link.locks is { Length: > 0 })
                 .GroupBy(link => string.Join(",", link.locks)))
             {
+                var holder = new GameObject("Barricada_" + group.Key);
+                holder.transform.SetParent(world, false);
                 var strips = new MacroMesh();
                 foreach (var link in group)
                 {
                     Vector3 a = board.Center(link.a), b = board.Center(link.b);
                     Vector3 midpoint = (a + b) * .5f;
+                    Vector3 dir = Flat(b - a).normalized;
+                    if (dir.sqrMagnitude < .01f) dir = Vector3.forward;
+                    midpoint.y = Mathf.Max(board.Height(a.x, a.z), board.Height(b.x, b.z));
+                    if (board.Tiles.TryGetValue(link.a.Key, out var ta) && ta.bridge) midpoint.y = Mathf.Max(midpoint.y, BridgeHeightAt(midpoint));
+                    else if (board.Tiles.TryGetValue(link.b.Key, out var tb) && tb.bridge) midpoint.y = Mathf.Max(midpoint.y, BridgeHeightAt(midpoint));
+
+                    PlaceBiomeBarricade(midpoint, dir, holder.transform, rng, isTemporaryLock: true);
+
                     for (int i = -1; i <= 1; i++)
                     {
                         Vector3 rune = midpoint + new Vector3(a.z != b.z ? i : 0, 0, a.x != b.x ? i : 0);
-                        rune.y = board.Height(rune.x,rune.z) + .038f;
+                        rune.y = midpoint.y + .042f;
                         strips.Quad(rune, .17f, .17f);
                     }
                 }
-                var model = PublishMacro(strips, "Marcas do selo", MaterialFor(Ink("E7AA69")), world);
-                macroWards.Add((model, group.First().locks));
+                var runes = PublishMacro(strips, "Marcas do selo", MaterialFor(Ink("E7AA69")), holder.transform);
+                if (runes) runes.transform.SetParent(holder.transform, true);
+                macroWards.Add((holder, group.First().locks));
             }
             BuildBossWard();
             UpdateMacroWards();
+        }
+
+        // Barricada física condizente com o bioma (zero bloqueio invisível em pontes, caminhos ou divisórias).
+        void PlaceBiomeBarricade(Vector3 pos, Vector3 normalDir, Transform parent, System.Random rng, bool isTemporaryLock)
+        {
+            Vector3 tangent = new Vector3(-normalDir.z, 0f, normalDir.x);
+            float yaw = Mathf.Atan2(normalDir.x, normalDir.z) * Mathf.Rad2Deg;
+            float jitter = ((float)rng.NextDouble() - .5f) * 16f;
+            switch (selectedBook)
+            {
+                case 1: // Pântano: raízes retorcidas, tronco caído e baús/caixotes velhos empilhados
+                {
+                    var log = Model("bits/tree_dead_large", pos + tangent * -.35f + Vector3.up * .38f, parent, 2.55f, yaw + 90f, maxFootprint: 3.4f);
+                    if (log) log.transform.rotation = Quaternion.LookRotation(tangent) * Quaternion.Euler(78f, 0f, 12f);
+                    Model(rng.NextDouble() < .55 ? "dungeon/crates_stacked" : "dungeon/barrel_large",
+                        pos + tangent * .95f, parent, 1.35f, yaw + jitter, maxFootprint: 1.55f);
+                    Model("swamp/swamp_reeds", pos - tangent * 1.15f, parent, 1.45f, rng.Next(360), maxFootprint: 1.5f);
+                    if (isTemporaryLock)
+                        Model("dungeon/chest", pos + tangent * -.15f + Vector3.up * .12f, parent, 1.05f, yaw + 18f, maxFootprint: 1.25f);
+                    break;
+                }
+                case 2: // Minas: barricada de madeira, caixotes de minério e entulho de pedra
+                {
+                    Model("dungeon/crates_stacked", pos - tangent * .95f, parent, 1.45f, yaw + jitter, maxFootprint: 1.65f);
+                    Model("bits/Stone_Chunks_Large", pos + tangent * .85f, parent, 1.25f, rng.Next(360), maxFootprint: 1.75f);
+                    Model("worlds/fence", pos, parent, 1.25f, yaw, fitFootprint: true, maxFootprint: 3.7f);
+                    break;
+                }
+                case 3: // Areias: coluna tombada, urnas antigas e barreira de pedra
+                {
+                    var col = Model("worlds/ruin_column", pos + Vector3.up * .48f, parent, 2.8f, yaw + 90f, maxFootprint: 3.4f);
+                    if (col) col.transform.rotation = Quaternion.LookRotation(tangent) * Quaternion.Euler(84f, 0f, 0f);
+                    Model("worlds/sand_urn", pos + tangent * 1.2f, parent, 1.1f, rng.Next(360), maxFootprint: 1.2f);
+                    Model("worlds/sand_urn", pos - tangent * 1.1f, parent, .95f, rng.Next(360), maxFootprint: 1.1f);
+                    break;
+                }
+                case 4: // Gelo: cristais de gelo e blocos congelados
+                {
+                    Model("worlds/ice_spire", pos - tangent * .8f, parent, 2.3f, rng.Next(360), maxFootprint: 1.7f);
+                    Model("worlds/ice_spire", pos + tangent * .85f, parent, 1.95f, rng.Next(360), maxFootprint: 1.5f);
+                    Model("polytope/PT_Generic_Rock_01", pos, parent, 1.15f, rng.Next(360), maxFootprint: 1.6f);
+                    break;
+                }
+                case 5: // Floresta: tronco caído e sebe fechada de arbustos/raízes
+                {
+                    var trunk = Model("bits/tree_dead_large", pos + Vector3.up * .42f, parent, 2.7f, yaw + 90f, maxFootprint: 3.5f);
+                    if (trunk) trunk.transform.rotation = Quaternion.LookRotation(tangent) * Quaternion.Euler(82f, 0f, 0f);
+                    Model("polytope/PT_Generic_Shrub_01_green", pos - tangent * 1.15f, parent, 1.55f, rng.Next(360), maxFootprint: 1.9f);
+                    Model("polytope/PT_Generic_Shrub_01_green", pos + tangent * 1.15f, parent, 1.45f, rng.Next(360), maxFootprint: 1.8f);
+                    break;
+                }
+                case 6: // Vulcão: espinhos de basalto/lava e grade de ferro
+                {
+                    Model("worlds/lava_spire", pos - tangent * .95f, parent, 2.2f, rng.Next(360), maxFootprint: 1.6f);
+                    Model("worlds/lava_spire", pos + tangent * .95f, parent, 2.0f, rng.Next(360), maxFootprint: 1.5f);
+                    var bar = NativeModel("dungeon/barrier", pos, parent, 1.0f, yaw);
+                    if (bar) TintRenderers(bar, Ink("3B2828"));
+                    break;
+                }
+                default: // Torre (7): estantes tombadas e barreira arcana
+                {
+                    var bar = NativeModel("dungeon/barrier", pos, parent, 1.0f, yaw);
+                    if (bar) TintRenderers(bar, Ink("7B68B8"));
+                    Model("dungeon/crates_stacked", pos + tangent * 1.1f, parent, 1.25f, yaw + 15f, maxFootprint: 1.4f);
+                    break;
+                }
+            }
         }
 
         void UpdateMacroWards()
@@ -218,6 +297,8 @@ namespace PocketDungeon
             if (selectedBook == 2) outer = Shaded(outer, .5f); // gallery mesh reads against the rock
             PublishMacro(landscape, "Geografia fora das rotas", outer, root);
             BuildMacroBanks(root);
+            if (selectedBook == 1) BuildSwampDepthBanksAndDeepWater(left, right, bottom, top, marginX, root);
+            BuildBiomeLandmarks(random, root);
 
             int step = selectedBook == 5 ? 2 : 3;
             for (int x = left - 8; x <= right + 8; x += step)
@@ -315,6 +396,155 @@ namespace PocketDungeon
                 }
             }
             PublishMacro(banks, "Cortes e paredões do terreno", selectedBook == 2 ? secondarySurface : primarySurface, root);
+        }
+
+        // Pântano: curvas de declive nas margens + lâmina de água profunda mais escura fora das rotas caminháveis.
+        void BuildSwampDepthBanksAndDeepWater(int left, int right, int bottom, int top, int marginX, Transform root)
+        {
+            // 1) Curva de declive em 3 degraus suaves (margem úmida -> talude escuro -> leito submerso)
+            var upperBank = new MacroMesh();
+            var lowerBank = new MacroMesh();
+            foreach (var tile in book.cells)
+            {
+                if (tile.bridge) continue;
+                Vector3 center = board.Center(tile);
+                foreach (var side in Board.Directions)
+                {
+                    if (board.Tiles.ContainsKey(tile.Key + side)) continue;
+                    Vector3 outDir = new Vector3(side.x, 0f, side.y);
+                    Vector3 edgeMid = center + outDir * 2.0f;
+                    Vector3 half = new Vector3(side.y, 0f, -side.x) * 2.02f;
+                    Vector3 a0 = edgeMid - half + Vector3.up * 0.01f;
+                    Vector3 b0 = edgeMid + half + Vector3.up * 0.01f;
+                    Vector3 a1 = a0 + outDir * 0.85f + Vector3.down * 0.28f;
+                    Vector3 b1 = b0 + outDir * 0.85f + Vector3.down * 0.28f;
+                    Vector3 a2 = a0 + outDir * 2.15f + Vector3.down * 0.92f;
+                    Vector3 b2 = b0 + outDir * 2.15f + Vector3.down * 0.92f;
+                    upperBank.Face(a1, a0, b0, b1);
+                    lowerBank.Face(a2, a1, b1, b2);
+                }
+            }
+            PublishMacro(upperBank, "Margem inclinada do pantano", Shaded(primarySurface ? primarySurface : MaterialFor(Ink("4E4234")), .68f), root);
+            PublishMacro(lowerBank, "Talude submerso do pantano", MaterialFor(Ink("192A26")), root);
+
+            // 2) Água não atravessável com gradiente real de profundidade (clara na rasura, escura no fundo)
+            var verts = new List<Vector3>();
+            var colors = new List<Color32>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            Color32 shallowCol = new Color32(46, 92, 74, 190);
+            Color32 midCol     = new Color32(18, 52, 48, 232);
+            Color32 deepCol    = new Color32(8, 25, 24, 248);
+
+            float DistToWalkable(int gx, int gz)
+            {
+                if (board.Tiles.ContainsKey(new Vector2Int(gx, gz))) return 0f;
+                int best = 4;
+                for (int dz = -3; dz <= 3; dz++)
+                    for (int dx = -3; dx <= 3; dx++)
+                    {
+                        int d = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz));
+                        if (d < best && board.Tiles.ContainsKey(new Vector2Int(gx + dx, gz + dz))) best = d;
+                    }
+                return best;
+            }
+
+            Color32 DepthColor(float d) => d <= 1f ? shallowCol : d <= 2f ? midCol : deepCol;
+
+            int minX = left - marginX, maxX = right + marginX;
+            int minZ = bottom - 10, maxZ = top + 10;
+            for (int x = minX; x < maxX; x++)
+                for (int z = minZ; z < maxZ; z++)
+                {
+                    if (board.Tiles.ContainsKey(new Vector2Int(x, z))) continue;
+                    int idx = verts.Count;
+                    float y = -0.15f;
+                    Vector3[] pts = {
+                        new Vector3((x - .5f) * Board.Cell, y, (z - .5f) * Board.Cell),
+                        new Vector3((x - .5f) * Board.Cell, y, (z + .5f) * Board.Cell),
+                        new Vector3((x + .5f) * Board.Cell, y, (z + .5f) * Board.Cell),
+                        new Vector3((x + .5f) * Board.Cell, y, (z - .5f) * Board.Cell),
+                    };
+                    float d0 = DistToWalkable(x, z);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        verts.Add(pts[k]);
+                        uvs.Add(new Vector2(pts[k].x, pts[k].z) * 0.12f);
+                        colors.Add(DepthColor(d0));
+                    }
+                    tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+                    tris.Add(idx); tris.Add(idx + 2); tris.Add(idx + 3);
+                }
+
+            if (verts.Count == 0) return;
+            var mesh = new Mesh { name = "AguaProfundaPantano", indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(verts);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            macroMeshes.Add(mesh);
+
+            var mat = new Material(PocketFx.Mat(false, null, "DeepSwampWater")) { name = "AguaProfundaPantanoMat" };
+            mat.SetColor("_BaseColor", Color.white);
+            macroMaterials.Add(mat);
+
+            var go = new GameObject("Agua profunda do pantano", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(root, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // Marcos geográficos e cenários próprios por ecossistema (quebra áreas vazias sem bloquear rotas).
+        void BuildBiomeLandmarks(System.Random random, Transform root)
+        {
+            var holder = new GameObject("MarcosDoEcossistema").transform;
+            holder.SetParent(root, false);
+            for (int areaId = 0; areaId < book.areas.Length; areaId++)
+            {
+                var area = book.areas[areaId];
+                if (area == null) continue;
+                var edgeTiles = book.cells.Where(t => t.area == areaId && !t.bridge && t.c == "." &&
+                    Board.Directions.Any(d => !board.Tiles.ContainsKey(t.Key + d)) &&
+                    !Board.Directions.Any(d => board.Tiles.ContainsKey(t.Key + d) && !board.Connected(t.Key, t.Key + d))).ToList();
+                int quota = Mathf.Min(4, Mathf.Max(1, edgeTiles.Count / 6));
+                for (int q = 0; q < quota && edgeTiles.Count > 0; q++)
+                {
+                    var t = edgeTiles[random.Next(edgeTiles.Count)];
+                    edgeTiles.Remove(t);
+                    Vector2Int outDir = Board.Directions.FirstOrDefault(d => !board.Tiles.ContainsKey(t.Key + d) && d != South);
+                    if (outDir == Vector2Int.zero) continue;
+                    Vector3 outVec = new Vector3(outDir.x, 0f, outDir.y);
+                    Vector3 spot = board.Center(t) + outVec * 1.65f;
+                    float yaw = Mathf.Atan2(-outVec.x, -outVec.z) * Mathf.Rad2Deg;
+                    switch (selectedBook)
+                    {
+                        case 1: // Pântano: raízes, barris encalhados e lanternas de brejo
+                            Model(q % 2 == 0 ? "dungeon/barrel_large" : "swamp/swamp_reeds", spot, holder, 1.3f, random.Next(360), maxFootprint: 1.5f);
+                            break;
+                        case 2: // Minas: pilhas de caixotes de minério e escoras de madeira
+                            Model(q % 2 == 0 ? "dungeon/crates_stacked" : "bits/Wood_Plank_A", spot, holder, 1.35f, yaw, maxFootprint: 1.6f);
+                            break;
+                        case 3: // Areias: obeliscos de borda, palmeiras e urnas do templo
+                            Model(q % 2 == 0 ? "worlds/sand_obelisk" : "worlds/sand_palm", spot + outVec * 0.9f, holder, 3.8f, yaw, maxFootprint: 2.2f);
+                            break;
+                        case 4: // Gelo: aglomerados de gelo e braseiros aquecendo o trajeto
+                            Model(q % 2 == 0 ? "worlds/ice_spire" : "worlds/brazier", spot + outVec * 0.5f, holder, q % 2 == 0 ? 3.2f : 1.7f, yaw, maxFootprint: 1.9f);
+                            break;
+                        case 5: // Floresta: pedras musgosas e arbustos densos nas clareiras
+                            Model(q % 2 == 0 ? "polytope/PT_Generic_Rock_01" : "polytope/PT_Generic_Shrub_01_green", spot + outVec * 0.4f, holder, 1.55f, random.Next(360), maxFootprint: 1.9f);
+                            break;
+                        case 6: // Vulcão: braseiros de ferro e espirais vulcânicas
+                            Model(q % 2 == 0 ? "worlds/brazier" : "worlds/lava_spire", spot + outVec * 0.6f, holder, q % 2 == 0 ? 1.85f : 3.4f, yaw, maxFootprint: 2.0f);
+                            break;
+                        case 7: // Torre: estantes e pedestais arcanos nas bordas da espiral
+                            Model(q % 2 == 0 ? "dungeon/shelf_small_candles" : "worlds/pedestal", spot + outVec * 0.3f, holder, 1.55f, yaw, maxFootprint: 1.5f);
+                            break;
+                    }
+                }
+            }
         }
 
         // Large surfaces are cut into 24 m pieces: in Forward each renderer takes only its

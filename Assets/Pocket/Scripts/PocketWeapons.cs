@@ -49,6 +49,8 @@ namespace PocketDungeon
             var hand = bones.FirstOrDefault(t => t.name == "handslot.r");
             var off = bones.FirstOrDefault(t => t.name == "handslot.l");
             if (!hand) return null;
+            foreach (Transform child in hand)
+                if (child.name == "Arma") { child.name = "Velha"; child.gameObject.SetActive(false); Destroy(child.gameObject); }
             if (off)
                 foreach (Transform child in off)
                     if (child.name == "ArmaEsq") { child.name = "Velha"; child.gameObject.SetActive(false); Destroy(child.gameObject); }
@@ -274,9 +276,16 @@ namespace PocketDungeon
         Material WeaponMaterial(string key, Texture texture, Color color, Texture emission)
         {
             if (weaponMats.TryGetValue(key, out var cached) && cached) return cached;
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Arma " + key, color = color };
-            if (texture) mat.SetTexture("_BaseMap", texture);
-            mat.SetFloat("_Smoothness", .35f);
+            var mat = new Material(MaterialFor(color));
+            mat.name = "Arma " + key;
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (texture)
+            {
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", texture);
+                mat.mainTexture = texture;
+            }
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", .35f);
             if (emission)
             {
                 mat.EnableKeyword("_EMISSION");

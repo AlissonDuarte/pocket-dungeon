@@ -441,18 +441,32 @@ namespace PocketDungeon
             // Atualiza a cor do aviso já criado em BuildStyledStrike para casar com a paleta do inimigo
             TintStrikeMark(s, pal);
 
-            // Disparo + projétil com núcleo e rastro para golpes à distância / lob / rajada / queda
+            // Disparo + projétil com núcleo e rastro para golpes à distância / lob / rajada / língua / baforada / ácido
+            if (s.powerKind == "tongue_lash")
+            {
+                Vector3 mouth = s.origin + Vector3.up * 0.72f + (s.axis.sqrMagnitude > 0.01f ? s.axis.normalized : Vector3.forward) * 0.45f;
+                Vector3 tip = s.center + (s.axis.sqrMagnitude > 0.01f ? s.axis.normalized : Vector3.forward) * s.length + Vector3.up * 0.65f;
+                SpawnToadTongueVfx(mouth, tip, Mathf.Max(0.24f, s.delay + 0.06f));
+                return;
+            }
+            if (s.powerKind == "flame_breath")
+            {
+                Vector3 mouth = s.origin + Vector3.up * 0.65f + (s.axis.sqrMagnitude > 0.01f ? s.axis.normalized : Vector3.forward) * 0.4f;
+                SpawnFlameBreathVfx(mouth, s.axis.sqrMagnitude > 0.01f ? s.axis.normalized : Vector3.forward, s.length, Mathf.Max(0.28f, s.delay));
+                return;
+            }
             bool isRanged = s.line
-                || s.powerKind is "shoot" or "lob" or "bones" or "volley" or "tongue" or "rain" or "rocks" or "roots" or "line";
+                || s.powerKind is "shoot" or "lob" or "bones" or "volley" or "tongue" or "rain" or "rocks" or "roots" or "line" or "acid_spit" or "poison_spit";
             if (!isRanged) return;
 
-            Vector3 from = s.origin + Vector3.up * Mathf.Clamp((caster.data.scale > 0f ? caster.data.scale : 1f) * 1.15f, 0.9f, 2.3f);
+            Vector3 from = s.origin + Vector3.up * Mathf.Clamp((caster.data.scale > 0f ? caster.data.scale : 1f) * 1.15f, 0.75f, 2.3f);
             Vector3 to = s.line
                 ? s.center + (s.axis.sqrMagnitude > 0.01f ? s.axis.normalized : Vector3.forward) * s.length + Vector3.up * 0.85f
                 : s.center + Vector3.up * 0.35f;
 
             float arc = 0.25f;
             if (s.powerKind is "lob") arc = 3.2f;
+            else if (s.powerKind is "acid_spit" or "poison_spit") arc = 2.15f;
             else if (s.powerKind is "rain" or "rocks")
             {
                 from = s.center + Vector3.up * 9.5f + new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), 0f, UnityEngine.Random.Range(-1.2f, 1.2f));
@@ -462,7 +476,8 @@ namespace PocketDungeon
             // Clarão de disparo no conjurador (quando não cai do céu)
             if (s.powerKind is not ("rain" or "rocks"))
             {
-                var muzzle = OneShotFx("VFX_DisparoInimigo", from, true, VfxPackTex("muzzle_04"), 0.32f);
+                string mTex = s.powerKind is "acid_spit" or "poison_spit" ? "smoke_04" : "muzzle_04";
+                var muzzle = OneShotFx("VFX_DisparoInimigo", from, true, VfxPackTex(mTex), 0.32f);
                 if (muzzle)
                 {
                     var m = muzzle.main;
@@ -475,7 +490,66 @@ namespace PocketDungeon
                 }
             }
 
+            if (s.powerKind is "acid_spit" or "poison_spit")
+            {
+                var acidPal = s.powerKind == "poison_spit"
+                    ? new EnemyPalette { primary = new Color(0.55f, 0.95f, 0.28f), secondary = new Color(0.82f, 0.45f, 1.0f), dark = new Color(0.06f, 0.14f, 0.06f, 0.85f) }
+                    : new EnemyPalette { primary = new Color(0.38f, 0.96f, 0.26f), secondary = new Color(0.84f, 1.0f, 0.42f), dark = new Color(0.05f, 0.16f, 0.05f, 0.85f) };
+                SpawnEnemyBolt(from, to, Mathf.Max(0.22f, s.delay), arc, acidPal, s.heavyImpact ? 0.52f : 0.42f);
+                return;
+            }
+
             SpawnEnemyBolt(from, to, Mathf.Max(0.18f, s.delay), arc, pal, s.heavyImpact ? 0.56f : 0.38f);
+        }
+
+        // Língua elástica de sapo (3D com ponta viscosa e respingo de veneno)
+        void SpawnToadTongueVfx(Vector3 mouth, Vector3 target, float duration)
+        {
+            if (!world) return;
+            var root = new GameObject("VFX_LinguaSapo");
+            root.transform.SetParent(world, false);
+            root.transform.position = mouth;
+            Vector3 dir = target - mouth;
+            float dist = Mathf.Max(0.6f, dir.magnitude);
+            root.transform.rotation = Quaternion.LookRotation(dir.normalized);
+
+            var shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            shaft.name = "Lingua";
+            Destroy(shaft.GetComponent<Collider>());
+            shaft.transform.SetParent(root.transform, false);
+            shaft.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            shaft.transform.localPosition = new Vector3(0f, 0f, dist * 0.5f);
+            shaft.transform.localScale = new Vector3(0.24f, dist * 0.5f, 0.24f);
+            var tongueMat = MaterialFor(new Color(0.92f, 0.34f, 0.52f, 1f));
+            shaft.GetComponent<Renderer>().sharedMaterial = tongueMat;
+
+            var tip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            tip.name = "PontaLingua";
+            Destroy(tip.GetComponent<Collider>());
+            tip.transform.SetParent(root.transform, false);
+            tip.transform.localPosition = new Vector3(0f, 0f, dist);
+            tip.transform.localScale = new Vector3(0.42f, 0.34f, 0.52f);
+            tip.GetComponent<Renderer>().sharedMaterial = MaterialFor(new Color(0.98f, 0.48f, 0.62f, 1f));
+
+            fades.Add(new Fading { body = root, life = duration });
+            VfxDustBurst(target, new Color(0.42f, 0.94f, 0.34f, 0.85f), 0.95f, 10);
+        }
+
+        // Baforada de fogo da salamandra em camadas (núcleo quente + chamas + fagulhas)
+        void SpawnFlameBreathVfx(Vector3 mouth, Vector3 axis, float length, float duration)
+        {
+            if (!world) return;
+            var ps = OneShotFx("VFX_BaforadaFogo", mouth, true, VfxPackTex("fire_01"), duration + 0.35f);
+            if (!ps) return;
+            ps.transform.rotation = Quaternion.LookRotation(axis);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.42f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(length * 1.6f, length * 2.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.55f, 1.35f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.92f, 0.45f, 1f), new Color(1f, 0.34f, 0.08f, 0.95f));
+            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 14f; shape.radius = 0.18f;
+            var col = ps.colorOverLifetime; col.enabled = true; col.color = PocketFx.Fade(Color.white, 1f, 0.05f, 0.4f);
+            ps.Emit(22);
         }
 
         void TintStrikeMark(Strike s, EnemyPalette pal)

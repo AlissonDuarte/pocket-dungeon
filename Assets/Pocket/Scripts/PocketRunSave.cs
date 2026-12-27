@@ -362,6 +362,12 @@ namespace PocketDungeon
                 var field = typeof(PocketGame).GetField(x.field, BindingFlags.Instance | BindingFlags.NonPublic);
                 if (field != null) Unpack(this, field, x.value);
             }
+            // Sincroniza o equipamento atual do Arsenal da Biblioteca ao retomar a partida salva,
+            // garantindo que trocar para machado/arma/escudo no Hub apareça imediatamente na mão.
+            runArm = journal.arm ?? "";
+            runShield = journal.shield ?? "";
+            runGrimoire = journal.grimoire ?? "";
+            RefreshHeroWeapons();
 
             foreach (var foe in foes) if (foe.body) Destroy(foe.body.gameObject);
             foes.Clear(); foreach (var m in missions) m.foes.Clear();

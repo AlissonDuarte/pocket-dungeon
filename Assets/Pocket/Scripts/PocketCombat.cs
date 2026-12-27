@@ -15,7 +15,7 @@ namespace PocketDungeon
             public float hp, max, windup, rest, stun, burn, slow, mark, poison, broken, stunGuard;
             public Vector3 aim, detour;
             public float nextDetour;
-            public int phase;
+            public int phase, attackCount;
             public string previous;
             public Vector3 jumpFrom,jumpTo;
             public float jumpTime,jumpDuration,jumpArc;
@@ -135,7 +135,7 @@ namespace PocketDungeon
                     attackTime=(combo==2 ? .34f:.18f)/rate;
                     actionTime=(combo==2 ? .62f:.40f)/rate;
                     float animSpeed=(combo==2?1.55f:1.35f)*rate;
-                    PlayHero(combo==0?"Attack_A":combo==1?"Attack_B":"Attack_C",animSpeed,true);SfxSwordSwing();
+                    PlayHero(combo==0?"Attack_A":combo==1?"Attack_B":"Attack_C",animSpeed,true);SfxHeroAttack(Kind, combo==2);
                 }
             }
             if(action==0&&move.sqrMagnitude>.02f)forward=move.normalized;
@@ -388,7 +388,12 @@ namespace PocketDungeon
                     continue;
                 }
                 e.rest-=dt;
-                float reach=e.boss?8:Mathf.Max(1.6f,e.data.reach);
+                float naturalReach = e.data.id is "lodo" or "lodinho" ? 5.6f
+                    : e.data.id == "lodao" ? 6.2f
+                    : e.data.id == "salamandra" ? 4.8f
+                    : e.data.id == "livro" ? 6.4f
+                    : e.data.reach;
+                float reach=e.boss?8:Mathf.Max(1.6f,naturalReach);
                 if(range<reach&&e.rest<=0 && !ConstructionBlocks(p, Vector3.Lerp(p, hero.position, .94f)))
                 {
                     e.aim=hero.position; e.windup=e.boss ? .48f:Mathf.Max(.34f,e.data.windup);
@@ -446,20 +451,110 @@ namespace PocketDungeon
 
                 int before=strikes.Count;
                 var eStyle=StrikeStyleForEnemy(e);
-                if(e.data.attack is "shoot" or "lob")Schedule(e.data.attack=="lob"?e.aim:p,axis,1.1f,e.data.reach,.50f,dmg,false,e.data.attack=="shoot",eStyle);
+                string eid = e.data.id;
+                int turn = e.attackCount++;
+                string usedPower = e.data.attack;
+
+                // Ataques conforme a natureza de cada espécie (sem pulo genérico em tudo!):
+                if (eid == "lodinho")
+                {
+                    // Gosma pequena cospe bolinha de ácido
+                    usedPower = "acid_spit";
+                    Schedule(e.aim, axis, 1.15f, 6f, .46f, dmg, false, false, StrikeStyle.Poison);
+                }
+                else if (eid == "lodo")
+                {
+                    // Gosma cospe bolinhas de ácido (1 direta + 1 desviada para pressionar)
+                    usedPower = "acid_spit";
+                    Schedule(e.aim, axis, 1.25f, 6f, .50f, dmg, false, false, StrikeStyle.Poison);
+                    Vector3 side = Vector3.Cross(Vector3.up, axis) * ((turn % 2 == 0 ? 1f : -1f) * 1.35f);
+                    Schedule(Move(e.aim, side), axis, 1.05f, 6f, .58f, dmg * .75f, false, false, StrikeStyle.Poison);
+                }
+                else if (eid == "lodao")
+                {
+                    // Lodão: cospe rajada de 3 bolinhas de ácido; pula para esmagar só como exceção (1 a cada 3 golpes)
+                    if (turn % 3 != 2)
+                    {
+                        usedPower = "acid_spit";
+                        for (int k = -1; k <= 1; k++)
+                        {
+                            Vector3 dir = Quaternion.Euler(0, k * 20f, 0) * axis;
+                            Vector3 spot = Move(p, dir * Mathf.Clamp(Distance(p, e.aim), 2.4f, 6.2f));
+                            Schedule(spot, dir, 1.25f, 6.5f, .52f + Mathf.Abs(k) * .08f, dmg * .85f, false, false, StrikeStyle.Poison);
+                        }
+                    }
+                    else
+                    {
+                        usedPower = "crush_leap";
+                        e.jumpFrom = p; e.jumpTo = Move(p, axis * Mathf.Min(2.4f, Distance(p, e.aim) * .72f));
+                        e.jumpTime = e.jumpDuration = .38f; e.jumpArc = 1.65f;
+                        Schedule(e.jumpTo, axis, 2.25f, 2f, .38f, dmg * 1.15f, false, false, StrikeStyle.Poison);
+                    }
+                }
+                else if (eid == "sapo")
+                {
+                    // Sapo: chicote de língua em média distância, cuspe de veneno de longe; pulo esmagador só como exceção (1 em 4)
+                    float dist = Distance(p, e.aim);
+                    if (turn % 4 == 3 && dist <= 5.2f)
+                    {
+                        usedPower = "crush_leap";
+                        e.jumpFrom = p; e.jumpTo = Move(p, axis * Mathf.Min(2.3f, dist * .7f));
+                        e.jumpTime = e.jumpDuration = .36f; e.jumpArc = 1.65f;
+                        Schedule(e.jumpTo, axis, 2.0f, 2f, .36f, dmg * 1.1f, false, false, StrikeStyle.Poison);
+                    }
+                    else if (dist <= 5.4f)
+                    {
+                        usedPower = "tongue_lash";
+                        Schedule(p, axis, 0.85f, 5.5f, .34f, dmg, false, true, StrikeStyle.Poison);
+                    }
+                    else
+                    {
+                        usedPower = "poison_spit";
+                        Schedule(e.aim, axis, 1.35f, 7f, .52f, dmg, false, false, StrikeStyle.Poison);
+                    }
+                }
+                else if (eid == "salamandra")
+                {
+                    // Salamandra: baforada de fogo em linha (não pula)
+                    usedPower = "flame_breath";
+                    Schedule(p, axis, 1.05f, 4.8f, .40f, dmg, false, true, StrikeStyle.Fire);
+                }
+                else if (eid == "escorpiao")
+                {
+                    // Escorpião: ferroada rápida de cauda venenosa (não pula)
+                    usedPower = "tail_sting";
+                    Schedule(p + axis * 1.35f, axis, 1.35f, 2.8f, .30f, dmg, false, false, StrikeStyle.Poison);
+                }
+                else if (eid == "livro")
+                {
+                    // Livro amaldiçoado: rajada de páginas cortantes arcanas (não pula)
+                    usedPower = "shoot";
+                    Schedule(p, axis, 0.95f, 6.5f, .44f, dmg, false, true, StrikeStyle.Arcane);
+                }
+                else if (eid is "rato" or "lobo" or "fantasma")
+                {
+                    // Investida rasteira/espectral rápida (arco mínimo, sem pulo de sapo)
+                    usedPower = eid == "fantasma" ? "spectral_rush" : "bite_lunge";
+                    e.jumpFrom = p; e.jumpTo = Move(p, axis * Mathf.Min(2.1f, Distance(p, e.aim) * .72f));
+                    e.jumpTime = e.jumpDuration = .26f;
+                    e.jumpArc = eid == "fantasma" ? 0f : eid == "rato" ? 0.08f : 0.16f;
+                    Schedule(e.jumpTo, axis, 1.35f, 2f, .26f, dmg, false, false, eStyle);
+                }
+                else if(e.data.attack is "shoot" or "lob")
+                    Schedule(e.data.attack=="lob"?e.aim:p,axis,1.1f,e.data.reach,.50f,dmg,false,e.data.attack=="shoot",eStyle);
                 else if(e.data.attack is "leap" or "jump")
                 {
-                    // Same landing spot as before, now reached through the air.
+                    // Morcego/Mutuca mergulha no rasante
                     e.jumpFrom=p;e.jumpTo=Move(p,axis*Mathf.Min(2,Distance(p,e.aim)*.7f));
-                    e.jumpTime=e.jumpDuration=.33f;e.jumpArc=e.data.attack=="jump"?1.8f:.9f;
-                    Schedule(e.jumpTo,axis,e.data.attack=="jump"?2.2f:1.45f,2,.33f,dmg,false,false,eStyle);
+                    e.jumpTime=e.jumpDuration=.32f;e.jumpArc=e.data.id=="morcego"?0.48f:(e.data.attack=="jump"?1.6f:.8f);
+                    Schedule(e.jumpTo,axis,e.data.attack=="jump"?2.1f:1.45f,2,.32f,dmg,false,false,eStyle);
                 }
                 else Schedule(p+axis*.85f,axis,e.data.attack=="slam"?2.65f:1.4f,2,.27f,dmg,false,false,eStyle);
                 string imp=ImpactSfxForEnemy(e);
                 for(int si=before;si<strikes.Count;si++)
                 {
                     if(!string.IsNullOrEmpty(imp))strikes[si].impactSfx=imp;
-                    OnEnemyStrikeScheduled(strikes[si], e, e.data.attack, e.data.attack=="slam" || IsMiniBoss(e));
+                    OnEnemyStrikeScheduled(strikes[si], e, usedPower, usedPower=="slam" || usedPower=="crush_leap" || IsMiniBoss(e));
                 }
                 return;
             }

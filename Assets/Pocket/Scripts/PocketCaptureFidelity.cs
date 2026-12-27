@@ -39,6 +39,7 @@ namespace PocketDungeon
             if (Environment.CommandLine.Contains("--v20")) { yield return V20Film(folder); yield break; }
             if (Environment.CommandLine.Contains("--v23")) { yield return V23Film(folder); yield break; }
             if (Environment.CommandLine.Contains("--v24")) { yield return V24Film(folder); yield break; }
+            if (Environment.CommandLine.Contains("--v25")) { yield return V25Film(folder); yield break; }
             OpenBook(0); yield return Film(40);
             Still(folder, "idle");
             touchMove = Vector2.right; yield return Film(15);
@@ -90,6 +91,82 @@ namespace PocketDungeon
             view.targetTexture = null;
             Debug.Log("POCKET FIDELITY OK");
             Application.Quit();
+        }
+
+        // Capturas v25: barricadas + água profunda no Pântano, ataques naturais (ácido/língua),
+        // geografia + minimapa de cada zona (livros 2-8) e machado na mão após retomar save.
+        IEnumerator V25Film(string folder)
+        {
+            const float dt = 1f / 30f;
+            journal = new Journal();
+            journal.gold = 5000;
+            journal.arm = "1:Machado de Lenha";
+            journal.shield = "10:Escudo de Torre";
+            journal.armory = new[] { journal.arm, journal.shield };
+
+            // 1) Pântano: barricada visível em caminho bloqueado + curvas de declive + água profunda + minimapa
+            OpenBook(1);
+            var lockedLink = book.joins.FirstOrDefault(l => l.locks is { Length: > 0 });
+            if (lockedLink != null)
+            {
+                hero.position = board.Center(lockedLink.a) + Vector3.back * 1.4f;
+                forward = Flat(board.Center(lockedLink.b) - hero.position).normalized;
+                if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
+                hero.rotation = Quaternion.LookRotation(forward);
+            }
+            mapRevealed = true; mapVisited = -1; RefreshMinimap();
+            CameraFollow(true);
+            for (int i = 0; i < 6; i++) { SpellFrame(dt); yield return null; }
+            Still(folder, "v25_pantano_barricada_agua");
+
+            // 2) Pântano: ataques naturais — gosma cuspindo bolinha de ácido + sapo usando língua (sem runa arcana!)
+            var openTile = book.cells.FirstOrDefault(t => t.area == 0 && t.c == "." && !t.bridge) ?? book.cells[0];
+            hero.position = board.Center(openTile);
+            forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
+            foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
+            foes.Clear();
+            Spawn("lodo", Move(hero.position, new Vector3(3.4f, 0f, 1.2f)));
+            var slime = foes[^1]; slime.emerge = 0; slime.stun = 0; slime.rest = 0; slime.aim = hero.position;
+            Spawn("sapo", Move(hero.position, new Vector3(3.8f, 0f, -1.2f)));
+            var toad = foes[^1]; toad.emerge = 0; toad.stun = 0; toad.rest = 0; toad.aim = hero.position;
+            CameraFollow(true);
+            Attack(slime);
+            Attack(toad);
+            for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
+            Still(folder, "v25_pantano_ataques_naturais");
+
+            // 3) Demais zonas (Minas, Areias, Gelo, Floresta, Vulcão, Torre): geografia, barricadas e minimapa fiel
+            for (int b = 2; b < atlas.books.Length; b++)
+            {
+                OpenBook(b);
+                var lk = book.joins.FirstOrDefault(l => l.locks is { Length: > 0 });
+                if (lk != null)
+                {
+                    hero.position = board.Center(lk.a) + Vector3.back * 1.2f;
+                    forward = Vector3.forward; hero.rotation = Quaternion.LookRotation(forward);
+                }
+                mapRevealed = true; mapVisited = -1; RefreshMinimap();
+                CameraFollow(true);
+                for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
+                Still(folder, $"v25_zona_{b}_{book.theme}");
+            }
+
+            // 4) Machado na mão após retomar save (regressão iPhone)
+            OpenBook(0);
+            journal.arm = ""; runArm = ""; RefreshHeroWeapons();
+            var saved = Capture();
+            journal.arm = "1:Machado de Lenha";
+            journal.shield = "10:Escudo de Torre";
+            Restore(saved);
+            mode = 1; ClearUI(); BuildPlayUI();
+            hero.rotation = Quaternion.Euler(0, 155f, 0);
+            CameraFollow(true);
+            for (int i = 0; i < 5; i++) { SpellFrame(dt); yield return null; }
+            Still(folder, "v25_machado_retomado");
+
+            view.targetTexture = null;
+            Debug.Log("POCKET V25 CAPTURE OK");
+            Application.Quit(0);
         }
 
         // A look at each of the other books, in motion.

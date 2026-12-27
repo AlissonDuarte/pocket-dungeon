@@ -14,15 +14,39 @@ namespace PocketDungeon
             var rng = new System.Random(9100 + selectedBook * 37); // own dice: other scenery keeps its places
             var border = new GameObject("Bordas altas do bioma").transform;
             border.SetParent(root, false);
+            var blockedPairs = new System.Collections.Generic.HashSet<(Vector2Int, Vector2Int)>();
             foreach (var t in book.cells)
             {
-                if (t.bridge) continue;
                 var center = board.Center(t);
                 var rise = Board.Rise(t);
                 foreach (var d in Board.Directions)
                 {
-                    if (board.Tiles.ContainsKey(t.Key + d)) continue;
+                    var nextKey = t.Key + d;
                     var outward = new Vector3(d.x, 0, d.y);
+                    if (board.Tiles.ContainsKey(nextKey))
+                    {
+                        // Dois tiles vizinhos sem passagem (ex.: divisórias de área na Floresta/Areias/Torre):
+                        // nunca deixar bloqueio invisível — coloca barricada/divisória do bioma uma única vez por aresta.
+                        if (!board.Connected(t.Key, nextKey, null))
+                        {
+                            var a = t.Key.x < nextKey.x || (t.Key.x == nextKey.x && t.Key.y < nextKey.y) ? t.Key : nextKey;
+                            var b = a == t.Key ? nextKey : t.Key;
+                            if (blockedPairs.Add((a, b)))
+                            {
+                                Vector3 mid = (center + board.Center(board.Tiles[nextKey])) * 0.5f;
+                                mid.y = Mathf.Max(center.y, board.Center(board.Tiles[nextKey]).y);
+                                PlaceBiomeBarricade(mid, outward, border, rng, isTemporaryLock: false);
+                            }
+                        }
+                        continue;
+                    }
+                    if (t.bridge)
+                    {
+                        // Ponte com extremidade/lateral sem passagem fora dos vãos v16: guarda-corpo/barricada visível.
+                        if (selectedBook != 1 && selectedBook != 6)
+                            Model("worlds/fence", center + outward * 1.92f, border, 1.15f, Facing(outward), fitFootprint: true, maxFootprint: 3.7f);
+                        continue;
+                    }
                     if (rise != Vector2Int.zero)
                     {
                         if (d == rise || d == -rise) continue;

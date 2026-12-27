@@ -363,21 +363,71 @@ namespace PocketDungeon
             float span=Mathf.Max(mapBounds[1].x-mapBounds[0].x,mapBounds[1].z-mapBounds[0].z)+10;
             return new Vector2((p.x-(mapBounds[0].x+mapBounds[1].x)/2)/span+.5f,(p.z-(mapBounds[0].z+mapBounds[1].z)/2)/span+.5f);
         }
+        int mapGateSignature = -1;
+        int ComputeMapGateSignature()
+        {
+            int sig = 17;
+            if (book?.areas != null)
+                for (int i = 0; i < book.areas.Length; i++)
+                    if (GateOpen(i)) sig = sig * 31 + i + 1;
+            return sig;
+        }
         void RefreshMinimap()
         {
-            if(mapVisited!=visited.Count)
+            int gateSig = ComputeMapGateSignature();
+            if(mapVisited!=visited.Count || mapGateSignature!=gateSig)
             {
                 mapVisited=visited.Count;
+                mapGateSignature=gateSig;
                 var pixels=new Color32[MapSize*MapSize];
                 float across=Mathf.Max(mapBounds[1].x-mapBounds[0].x,mapBounds[1].z-mapBounds[0].z)+10;
-                int half=Mathf.Max(1,Mathf.CeilToInt(2f/across*MapSize));
+                int half=Mathf.Max(2,Mathf.CeilToInt(2f/across*MapSize));
+                Color32 wallInk = Ink("17111C");
+                Color32 gateInk = Ink("E88C38");
+                Color32 obstacleInk = Ink("221A28");
                 foreach(var tile in book.cells)
                 {
                     var uv=MapUv(board.Center(tile))*(MapSize-1);
-                    Color32 tint=tile.area<0?Ink("614D63"):(mapRevealed||revealedAreas.Contains(tile.area)||visited.Contains(tile.area))?Ink("C9B396"):Ink("443647");
+                    bool seen = mapRevealed || revealedAreas.Contains(tile.area) || visited.Contains(tile.area);
+                    bool blockedTile = tile.c == "o" || terrainObstacles.ContainsKey(tile.Key);
+                    Color32 tint;
+                    if (blockedTile) tint = obstacleInk;
+                    else if (!seen && tile.area >= 0) tint = Ink("3D3142");
+                    else if (tile.bridge) tint = Ink("A87E52");
+                    else if (tile.c == "m") tint = Ink("4E7366");
+                    else if (tile.c == "i") tint = Ink("7CB3CE");
+                    else if (tile.c == "q") tint = Ink("BC8E55");
+                    else if (tile.c is "a" or "b") tint = Ink("A84528");
+                    else tint = tile.area < 0 ? Ink("614D63") : Ink("D2BC9A");
+
                     int u=Mathf.RoundToInt(uv.x),v=Mathf.RoundToInt(uv.y);
-                    for(int y=Mathf.Max(0,v-half);y<=Mathf.Min(MapSize-1,v+half);y++)
-                    for(int x=Mathf.Max(0,u-half);x<=Mathf.Min(MapSize-1,u+half);x++)pixels[y*MapSize+x]=tint;
+                    int x0=Mathf.Max(0,u-half), x1=Mathf.Min(MapSize-1,u+half);
+                    int y0=Mathf.Max(0,v-half), y1=Mathf.Min(MapSize-1,v+half);
+                    for(int y=y0;y<=y1;y++)
+                    for(int x=x0;x<=x1;x++) pixels[y*MapSize+x]=tint;
+                }
+                // Bordas exatas de tudo que não é caminhável (paredes, barricadas e portões trancados)
+                int edgeThick = Mathf.Max(1, half / 3);
+                foreach(var tile in book.cells)
+                {
+                    var uv=MapUv(board.Center(tile))*(MapSize-1);
+                    int u=Mathf.RoundToInt(uv.x),v=Mathf.RoundToInt(uv.y);
+                    int x0=Mathf.Max(0,u-half), x1=Mathf.Min(MapSize-1,u+half);
+                    int y0=Mathf.Max(0,v-half), y1=Mathf.Min(MapSize-1,v+half);
+                    foreach(var d in Board.Directions)
+                    {
+                        if (board.Connected(tile.Key, tile.Key + d, GateOpen)) continue;
+                        bool isLockedGate = board.Connected(tile.Key, tile.Key + d, null);
+                        Color32 edgeCol = isLockedGate ? gateInk : wallInk;
+                        if (d.x < 0)
+                            for (int y=y0;y<=y1;y++) for (int x=x0;x<=Mathf.Min(x1,x0+edgeThick-1);x++) pixels[y*MapSize+x]=edgeCol;
+                        else if (d.x > 0)
+                            for (int y=y0;y<=y1;y++) for (int x=Mathf.Max(x0,x1-edgeThick+1);x<=x1;x++) pixels[y*MapSize+x]=edgeCol;
+                        else if (d.y < 0)
+                            for (int y=y0;y<=Mathf.Min(y1,y0+edgeThick-1);y++) for (int x=x0;x<=x1;x++) pixels[y*MapSize+x]=edgeCol;
+                        else if (d.y > 0)
+                            for (int y=Mathf.Max(y0,y1-edgeThick+1);y<=y1;y++) for (int x=x0;x<=x1;x++) pixels[y*MapSize+x]=edgeCol;
+                    }
                 }
                 mapTexture.SetPixels32(pixels);mapTexture.Apply();
             }
