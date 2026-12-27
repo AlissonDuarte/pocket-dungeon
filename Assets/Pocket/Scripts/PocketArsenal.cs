@@ -45,15 +45,7 @@ namespace PocketDungeon
         static List<Ware> wares;
         static List<Ware> Wares => wares ??= BuildWares();
 
-        static readonly Dictionary<string, string> LegacyGrimoireMap = new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["11:Grimório das Brasas"] = "11:Lança do Alvorecer",
-            ["11:Grimório do Inverno"] = "11:Correntes do Selo",
-            ["11:Grimório do Jardineiro"] = "11:Jardim das Flores",
-            ["11:Grimório do Vigia"] = "11:Muralha de Prisma",
-            ["11:Grimório do Ladrão"] = "11:Eco de Luz",
-            ["11:Grimório da Margem"] = "11:Passo de Pluma",
-        };
+        static readonly Dictionary<string, string> LegacyGrimoireMap = new(StringComparer.OrdinalIgnoreCase);
 
         internal static string MigrateGrimoireId(string id)
         {
@@ -134,13 +126,15 @@ namespace PocketDungeon
             Add(ShieldTab, "Broquel", "shield_A", "FFFFFF", 80, "5% menos dano. Guarda dá 8 de barreira.", vit: 1);
             Add(ShieldTab, "Escudo de Torre", "shield_B", "FFFFFF", 200, "8% menos dano. Guarda dá 14 de barreira e atordoa mais.", vit: 2);
             Add(ShieldTab, "Égide Espelhada", "shield_C", "FFFFFF", 340, "10% menos dano. Guarda dá 20 de barreira e devolve golpe.", vit: 3);
-            // 11: Grimórios (magias ativas estilo Frieren, 1 equipado por vez, botão próprio em combate)
-            Add(GrimoireTab, "Lança do Alvorecer", null, "8FE8FF", 250, "Raio perfurante de luz que atravessa e empurra inimigos.", gKey: "lance", gTag: "ATAQUE", gCd: 9f);
-            Add(GrimoireTab, "Muralha de Prisma", null, "7CC4FF", 250, "Barreira hexagonal por 6 s: absorve e devolve dano.", gKey: "barrier", gTag: "DEFESA", gCd: 12f);
-            Add(GrimoireTab, "Jardim das Flores", null, "88E89A", 250, "Campo de flores por 5 s: cura contínua e limpa veneno/gelo.", gKey: "flowers", gTag: "SUPORTE", gCd: 14f);
-            Add(GrimoireTab, "Correntes do Selo", null, "C79BEA", 250, "Correntes arcanas prendem inimigos por 2,8 s (+25% dano).", gKey: "chains", gTag: "CONTROLE", gCd: 11f);
-            Add(GrimoireTab, "Eco de Luz", null, "FFE07D", 250, "Clone luminoso por 5 s que atrai inimigos e dispara raios.", gKey: "echo", gTag: "UTILIDADE", gCd: 12f);
-            Add(GrimoireTab, "Passo de Pluma", null, "7CF2D4", 250, "Vento prateado por 5 s: +35% vel., +30% ataque e esquiva.", gKey: "feather", gTag: "UTILIDADE", gCd: 10f);
+            // 11: Grimórios (passivas; um por dungeon, gasto ao entrar)
+            Add(GrimoireTab, "Grimório da Aurora", null, "FFE07D", 300, "Cura 8% da vida a cada 10 s.", gKey: "aurora", gTag: "PASSIVA");
+            Add(GrimoireTab, "Grimório do Trovão", null, "8FE6FF", 600, "A cada 4 ataques, um raio salta entre 3 inimigos.", gKey: "trovao", gTag: "PASSIVA");
+            Add(GrimoireTab, "Grimório do Carvalho", null, "8FCB4A", 450, "Você recebe 15% menos dano.", gKey: "carvalho", gTag: "PASSIVA");
+            Add(GrimoireTab, "Grimório do Pacto", null, "7FD6A0", 900, "Um monstro aliado luta ao seu lado. Volta 20 s após cair.", gKey: "pacto", gTag: "PASSIVA");
+            Add(GrimoireTab, "Grimório do Vento", null, "7CF2D4", 450, "15% de chance de esquivar de um golpe.", gKey: "vento", gTag: "PASSIVA");
+            Add(GrimoireTab, "Grimório das Brasas", null, "FF8A3D", 300, "Seus ataques queimam o inimigo por 3 s.", gKey: "brasas", gTag: "PASSIVA");
+            Add(GrimoireTab, "Grimório da Geada", null, "9ADCFF", 300, "Quem acerta você fica lento por 2 s.", gKey: "geada", gTag: "PASSIVA");
+            Add(GrimoireTab, "Grimório Carmesim", null, "E0525A", 750, "5% do dano causado volta como vida.", gKey: "carmesim", gTag: "PASSIVA");
             return list;
         }
 
@@ -178,10 +172,10 @@ namespace PocketDungeon
         {
             if (journal == null) return 12f;
             float baseDmg = 12f + journal.forge[0] * 1.44f + (journal.equippedBook[0] >= 0 ? 1.3f + journal.equippedTier[0] * .45f : 0f);
-            return baseDmg * (1f + EffAttr(0, hub) * .08f);
+            return baseDmg * (1f + EffAttr(0, hub) * .08f) * (hub ? 1f : TreeDamageMult);
         }
         float EffMagic(bool hub = false) => 1f + EffAttr(4, hub) * .09f;
-        float EffMove => Mathf.Clamp(5.2f * (1f + EffAttr(2) * .035f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f);
+        float EffMove => Mathf.Clamp(5.2f * (1f + EffAttr(2) * .035f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f) * TreeMoveMult;
         float EffRate => Mathf.Min(1.75f, 1f + EffAttr(2) * .05f);
         float EffArmor => Mathf.Min(.55f, EffAttr(3) * .035f);
         float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + EquipAttr(1, hub) * .035f);
@@ -189,7 +183,7 @@ namespace PocketDungeon
         static string WareStatsSummary(Ware w)
         {
             if (w == null) return "Segue o visual da peça equipada.";
-            if (w.kind == GrimoireTab) return $"[{w.grimoireTag} · {w.grimoireCd:0}s] {w.text}";
+            if (w.kind == GrimoireTab) return $"[PASSIVA · vale 1 dungeon] {w.text}";
             var parts = new List<string>();
             if (w.kind < ShieldTab && w.tier > 0) parts.Add($"+{w.tier * 5}% Dano");
             if (w.str > 0) parts.Add($"+{w.str} Força");
@@ -232,6 +226,7 @@ namespace PocketDungeon
         void HeroHit()
         {
             HitMissionProp();
+            PassiveAttack();
             var type = Arm;
             var kind = Kind;
             int weapon = journal.weapon;
@@ -330,6 +325,7 @@ namespace PocketDungeon
             float damage = strength * (crit ? 1.5f + EffAttr(1) * .06f : 1);
             Vector3 hitAt = foe.body ? foe.body.position : hero.position + direction * 1.5f;
             Damage(foe, damage, false, crit);
+            PassiveStrike(foe);
             if (spell == SpellBlade && kind != ArmKind.Bow) VfxFireBladeHit(hitAt, third || crit);
             float weight = kind == ArmKind.Hammer || kind == ArmKind.Axe ? 1.4f : kind == ArmKind.Daggers || kind == ArmKind.Fists ? .6f : 1f;
             hitStop = Mathf.Max(hitStop, (crit ? .11f : third ? .08f : .045f) * weight);

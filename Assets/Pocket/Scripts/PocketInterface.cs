@@ -142,8 +142,7 @@ namespace PocketDungeon
             }
             UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,200,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:16);
             UI("Arsenal",body,250,592,125,62,DrawArsenal,size:18);
-            UI("Magias (4)",body,385,592,140,62,()=>DrawSpellLoadout("Escolha as 4 magias do arco de combate.","Salvar e voltar",DrawHub,DrawHub),new Color(1f,.90f,.62f,1f),18);
-            UI("Build",body,535,592,105,62,DrawBuild,size:18);
+            UI("Build",body,385,592,255,62,DrawBuild,new Color(1f,.90f,.62f,1f),20);
             UI("Forja",body,650,592,105,62,DrawForge,size:18);
             UI("Extras",body,765,592,155,62,DrawExtras,size:17);
             UI("Sair",body,930,592,110,62,()=>Application.Quit(),size:18);
@@ -162,6 +161,7 @@ namespace PocketDungeon
         void ResetProgress()
         {
             journal=new Journal{saveRunOff=journal.saveRunOff};
+            journal.UpgradeTree();journal.ApplyTestLevel();
             journal.Write();
             difficulty=0; selectedSchool=0;
             DrawHub();
@@ -192,64 +192,6 @@ namespace PocketDungeon
                 b.interactable=journal.gold>=cost&&journal.forge[id]<5;
             }
             UI("Voltar",body,34,410,190,54,DrawHub);
-        }
-        public void DrawBuild()
-        {
-            ClearUI(); var body=Panel(1160,726);
-            Label("Build do Viajante",body,36,20,760,56,38,parchment,true);
-            Label($"{journal.attributesFree} PA    {journal.talentsFree} PT    {journal.ink} Tinta",body,38,82,820,34,22,golden);
-            Label("Atributos do herói",body,38,132,390,38,25,parchment,true);
-            for(int i=0;i<5;i++)
-            {
-                int id=i;float y=182+i*56;
-                int bonus=EquipAttr(i, hub:true);
-                string statText=bonus>0?$"{Attributes[i]}  {journal.attributes[i]}/10  (+{bonus})":$"{Attributes[i]}  {journal.attributes[i]}/10";
-                Label(statText,body,38,y,280,44,20,bonus>0?golden:parchment,true);
-                var add=UI("+",body,324,y,68,44,()=>{
-                    if(journal.attributesFree<=0||journal.attributes[id]>=10)return;
-                    journal.attributesFree--;journal.attributes[id]++;journal.Write();DrawBuild();
-                },size:24);
-                add.interactable=journal.attributesFree>0&&journal.attributes[i]<10;
-            }
-            Label($"Vida {EffMaxHealth(true):0}   Dano {EffDamage(true):0.0}   Crít {EffCrit(true):P0}   Magia {EffMagic(true):0.00}x",body,38,468,390,34,16,golden);
-            // 4 espaços de magia ativos: resumo e atalho direto para a tela de escolha.
-            EnsureSpellLoadout(journal);
-            string slotSummary = string.Join(" · ", journal.spellSlots.Select(s => FindSpellEntry(s)?.shortName ?? "?"));
-            UI("Escolher 4 Magias", body, 38, 506, 354, 42,
-                () => DrawSpellLoadout("Monte os 4 espaços de magia para a próxima dungeon.", "Confirmar", DrawBuild, DrawBuild),
-                new Color(1f, .90f, .62f, 1f), 17);
-            Label("Arco atual: " + slotSummary, body, 38, 548, 380, 32, 13, new Color(.84f, .80f, .92f));
-            Label("Escolas de magia",body,432,130,688,38,25,parchment,true);
-            for(int i=0;i<5;i++)
-            {
-                int id=i;
-                Color? tabCol = selectedSchool==i ? new Color(1.22f, 1.05f, 1.18f, 1f) : new Color(.78f, .74f, .84f, .92f);
-                UI(Schools[i],body,432+i*139,178,132,44,()=>{selectedSchool=id;DrawBuild();},tabCol,17);
-            }
-            for(int row=0;row<4;row++)
-            {
-                int slot=row;
-                int level=journal.nodes[selectedSchool*4+row];
-                float y=240+row*54;
-                Label($"{Talents[selectedSchool,row]}   {level}/{(row==0?2:1)}",body,434,y-2,560,28,20,parchment);
-                Label(TalentTexts[selectedSchool,row],body,434,y+24,560,24,15,new Color(.78f,.74f,.88f));
-                UI(row==3?"2 PT":"1 PT",body,1002,y,118,42,()=>{journal.BuyNode(selectedSchool,slot);DrawBuild();},size:16)
-                    .interactable=journal.talentsFree>=(row==3?2:1)&&level<(row==0?2:1)&&journal.School(selectedSchool)>=(row==3?3:row==0?0:1);
-            }
-            if(journal.purchased<Journal.Prices.Length)
-            {
-                int cost=Journal.Prices[journal.purchased];
-                UI($"Comprar PT · {cost} Tinta",body,432,462,688,42,()=>{
-                    if(journal.ink<cost)return;
-                    journal.ink-=cost;journal.purchased++;journal.talentsFree++;journal.Write();DrawBuild();
-                },size:17).interactable=journal.ink>=cost;
-            }
-            UI("Arma · "+SlotName(0,journal.weapon),body,38,582,350,48,()=>CycleSlot(0),size:15);
-            UI("Skill · "+SlotName(1,journal.skill),body,404,582,350,48,()=>CycleSlot(1),size:15);
-            UI("Especial · "+SlotName(3,journal.special),body,770,582,350,48,()=>CycleSlot(3),size:15);
-            UI("Voltar",body,38,652,168,44,DrawHub,size:18);
-            UI("Lavar página",body,220,652,226,44,()=>{journal.Respec();DrawBuild();},size:17);
-            UI("Selo ativo · "+Seals[journal.synergy],body,460,652,410,44,CycleSeal,size:17);
         }
         static string SlotName(int row,int id)
         {

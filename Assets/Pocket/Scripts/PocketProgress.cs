@@ -14,6 +14,8 @@ namespace PocketDungeon
         public string arm = "", shield = "", grimoire = "";
         public string[] armory = Array.Empty<string>();
         public string[] spellSlots = Array.Empty<string>();
+        public string[] build = Array.Empty<string>();
+        public int treeVersion;
         public string equippedOutfit;
         public string[] ownedOutfits = Array.Empty<string>();
         public string[] missionsDone = Array.Empty<string>(), unlockedCosmetics = Array.Empty<string>(), wornCosmetics = Array.Empty<string>();
@@ -48,8 +50,31 @@ namespace PocketDungeon
         static string FilePath => !string.IsNullOrEmpty(OverrideFilePath) ? OverrideFilePath : Path.Combine(Application.persistentDataPath,"journal.json");
         public static Journal Read()
         {
-            try { return File.Exists(FilePath) ? JsonUtility.FromJson<Journal>(File.ReadAllText(FilePath)) ?? new() : new(); }
-            catch (Exception error) { Debug.LogWarning(error.Message); return new(); }
+            try
+            {
+                var read = File.Exists(FilePath) ? JsonUtility.FromJson<Journal>(File.ReadAllText(FilePath)) ?? new() : new();
+                read.UpgradeTree();
+                read.ApplyTestLevel();
+                return read;
+            }
+            catch (Exception error) { Debug.LogWarning(error.Message); var fresh = new Journal(); fresh.UpgradeTree(); fresh.ApplyTestLevel(); return fresh; }
+        }
+        // TESTE: herói no nível máximo para provar todas as combinações. Voltar para false antes do lançamento.
+        static readonly bool MaxLevelTest = true;
+        public void ApplyTestLevel()
+        {
+            if (!MaxLevelTest || !string.IsNullOrEmpty(OverrideFilePath) || level >= PocketTree.MaxLevel) return;
+            attributesFree += 2 * (PocketTree.MaxLevel - Mathf.Max(1, level));
+            level = PocketTree.MaxLevel; xp = 0;
+        }
+        // Saves da árvore antiga (escolas e talentos) zeram os talentos; a árvore nova começa vazia e os pontos vêm do nível.
+        public void UpgradeTree()
+        {
+            if (treeVersion >= 1) return;
+            treeVersion = 1;
+            if (nodes != null) nodes = new int[nodes.Length];
+            talentsFree = weapon = skill = special = synergy = 0;
+            build = Array.Empty<string>();
         }
         public void Write()
         {
@@ -63,7 +88,7 @@ namespace PocketDungeon
         public void GainExperience(int amount)
         {
             xp += amount;
-            while (level < 12 && xp >= level * 90) { xp -= level * 90; level++; attributesFree += 2; }
+            while (level < PocketTree.MaxLevel && xp >= level * 90) { xp -= level * 90; level++; attributesFree += 2; }
         }
         public float MaxHealth => 100 + attributes[3]*14 + attributes[0]*2 + forge[1]*12+(equippedBook[1]>=0?8+equippedTier[1]*5:0);
         public float Damage => (12 + forge[0]*1.44f+(equippedBook[0]>=0?1.3f+equippedTier[0]*.45f:0)) * (1 + attributes[0]*.08f);
@@ -90,7 +115,7 @@ namespace PocketDungeon
             for(int i=0;i<5;i++){attributesFree+=attributes[i];attributes[i]=0;}
             for(int i=0;i<purchased;i++)ink+=Prices[i];
             Array.Clear(nodes,0,nodes.Length);
-            purchased=talentsFree=weapon=skill=special=synergy=0; spellSlots=Array.Empty<string>(); Write(); return true;
+            purchased=talentsFree=weapon=skill=special=synergy=0; spellSlots=Array.Empty<string>(); build=Array.Empty<string>(); Write(); return true;
         }
     }
 }

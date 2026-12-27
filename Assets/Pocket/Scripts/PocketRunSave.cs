@@ -363,11 +363,10 @@ namespace PocketDungeon
                 if (field != null) Unpack(this, field, x.value);
             }
             // Sincroniza o equipamento atual do Arsenal da Biblioteca ao retomar a partida salva,
-            // garantindo que trocar para machado/arma/escudo/grimório no Hub apareça imediatamente.
+            // (o grimório não: ele foi gasto ao entrar e vem do próprio save da dungeon).
             MigrateJournalGrimoires(journal);
             runArm = journal.arm ?? "";
             runShield = journal.shield ?? "";
-            runGrimoire = MigrateGrimoireId(journal.grimoire ?? "");
             SyncRunSpellSlots();
             ResetSpellSlotCooldowns();
             RefreshHeroWeapons();
@@ -421,7 +420,7 @@ namespace PocketDungeon
         {
             var run = StoredRun();
             Action openLoadout = () => DrawSpellLoadout(
-                $"Livro: {atlas.books[index].title} — escolha suas 4 magias antes de entrar.",
+                $"Livro: {atlas.books[index].title} — confira sua build antes de entrar.",
                 "Entrar na Dungeon",
                 () => { OpenBook(index); OfferSpells(); },
                 DrawHub);

@@ -289,6 +289,7 @@ namespace PocketDungeon
             // Interagir: fora do arco e só aparece quando há algo interagível por perto.
             useButton = RoundButton("Interagir", new Vector2(486f + safeR, 246f + safeB), 52f, Ink("9B6FE0"), HandIcon, () => touchUse = true);
             useButton.root.gameObject.SetActive(false);
+            BuildPassiveChip(safeR, safeB);
         }
 
         void StickDown(PointerEventData e)

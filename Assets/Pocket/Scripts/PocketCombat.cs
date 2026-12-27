@@ -76,16 +76,15 @@ namespace PocketDungeon
             bool dodge=touchDodge||(kb!=null&&(kb.spaceKey.wasPressedThisFrame||kb.lKey.wasPressedThisFrame))||(pad!=null&&pad.buttonSouth.wasPressedThisFrame);
             bool charge=touchSpecial||(kb!=null&&kb.iKey.wasPressedThisFrame)||(pad!=null&&pad.buttonNorth.wasPressedThisFrame);
             bool use=touchUse||(kb!=null&&kb.eKey.wasPressedThisFrame)||(pad!=null&&pad.rightShoulder.wasPressedThisFrame);
-            bool castGrim=touchGrimoire||(kb!=null&&(kb.rKey.wasPressedThisFrame||kb.uKey.wasPressedThisFrame))||(pad!=null&&pad.leftShoulder.wasPressedThisFrame);
             int pressedSpellSlot = -1;
             if (touchSpell[0] || (kb != null && kb.digit1Key.wasPressedThisFrame)) pressedSpellSlot = 0;
             else if (touchSpell[1] || (kb != null && kb.digit2Key.wasPressedThisFrame)) pressedSpellSlot = 1;
             else if (touchSpell[2] || (kb != null && kb.digit3Key.wasPressedThisFrame)) pressedSpellSlot = 2;
             else if (touchSpell[3] || (kb != null && kb.digit4Key.wasPressedThisFrame)) pressedSpellSlot = 3;
-            touchSkill=touchDodge=touchSpecial=touchUse=touchGrimoire=false;
+            touchSkill=touchDodge=touchSpecial=touchUse=false;
             for (int i = 0; i < SpellSlotCount; i++) touchSpell[i] = false;
             // The toad cannot fight, but keeps the dodge and its invincibility.
-            if(toadTime>0){attackHeld=skill=charge=castGrim=false; pressedSpellSlot=-1;}
+            if(toadTime>0){attackHeld=skill=charge=false; pressedSpellSlot=-1;}
             cooldown-=dt; dodgeDelay-=dt;invincible-=dt;comboTime-=dt;poison-=dt;chill-=dt;
             TickSpellSlotCooldowns(dt);
             if(poisonProof>0)poison=0;
@@ -126,10 +125,6 @@ namespace PocketDungeon
                         landed=false;PlayHero("Charge",1.6f,true);Sfx("hero_charge",1f,.97f,1.03f);
                         VfxSpecialBurst(hero.position,new Color(1f,.85f,.30f),new Color(1f,.45f,.12f),2.3f);
                     }
-                }
-                else if(castGrim&&CanCastGrimoire())
-                {
-                    CastActiveGrimoire();
                 }
                 else if(skill&&cooldown<=0)
                 {
@@ -258,6 +253,7 @@ namespace PocketDungeon
         void Receive(float amount,Vector3 from,Opponent foe=null)
         {
             if(invincible>0||AbsorbMissionHit())return;
+            if(TreeReceive(ref amount,foe))return;
             if(journal.synergy==4&&foes.Any(f=>f.stun>0||f.burn>0))amount*=.85f;
             if(journal.synergy==5){steelWindow=4;steelStacks=Mathf.Min(3,steelStacks+1);}
             if(action==2&&Vector3.Dot(Flat(from-hero.position).normalized,forward)>.04f)
@@ -284,6 +280,7 @@ namespace PocketDungeon
             absorbed+=AbsorbOrbShield(amount-absorbed);
             if(absorbed>.01f)VfxShieldAbsorb(hero.position,perfectBlock:false);
             health-=amount-absorbed;invincible=.35f;
+            TreeSecondWind();
             FlashModel(costume,new Color(2.4f,.55f,.45f),.2f);
             PopNumber(hero.position+Vector3.up*2.35f,amount-absorbed,Ink("FF6B5E"),.115f);
             shake=Mathf.Max(shake,.2f);
@@ -327,6 +324,7 @@ namespace PocketDungeon
             foe.hurtAt=time;
             amount*=MissionDamage(foe);
             if(foe.broken>0)amount*=1.25f;
+            PassiveDamage(Mathf.Min(foe.hp,amount));
             foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+EffAttr(4)*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
             if(!tick)
             {

@@ -192,59 +192,50 @@ namespace PocketDungeon
             runArm = "2:Martelo Solar"; runShield = "10:Égide Espelhada";
             check(RunShield == null && EquipAttr(3) == 2, "Arma de 2 mãos ignora bônus de Vigor do escudo");
 
-            // Grimórios ativos estilo Frieren + migração de saves antigos
-            check(MigrateGrimoireId("11:Grimório das Brasas") == "11:Lança do Alvorecer"
-                && MigrateGrimoireId("11:Grimório do Inverno") == "11:Correntes do Selo"
-                && MigrateGrimoireId("11:Grimório do Jardineiro") == "11:Jardim das Flores"
-                && MigrateGrimoireId("11:Grimório do Vigia") == "11:Muralha de Prisma"
-                && MigrateGrimoireId("11:Grimório do Ladrão") == "11:Eco de Luz"
-                && MigrateGrimoireId("11:Grimório da Margem") == "11:Passo de Pluma",
-                "Migração de todos os 6 grimórios antigos preservada");
-
+            // Grimórios: passivas de uso único, gastas ao entrar numa dungeon
             var grimList = Wares.Where(w => w.kind == GrimoireTab).ToList();
-            check(grimList.Count >= 6, $"Pelo menos 6 grimórios ativos disponíveis ({grimList.Count})");
+            check(grimList.Count == 8 && grimList.All(w => !string.IsNullOrEmpty(w.grimoireKey)), $"8 grimórios passivos na loja ({grimList.Count})");
+            journal.armory = new[] { grimList[0].id }; journal.grimoire = grimList[0].id;
+            runGrimoire = grimList[0].id;
+            SpendGrimoire();
+            check(journal.grimoire == "" && !OwnsWare(grimList[0]) && runGrimoire == grimList[0].id,
+                "Grimório é gasto ao entrar e continua ativo até o fim da dungeon");
+
+            // Árvore de build: os 21 poderes (3 níveis) e as 15 fusões conjuram sem erro
+            check(PocketTree.All.Length == 21 && PocketTree.Fusions.Length == 15, "Árvore com 21 poderes e 15 fusões");
+            var oldBuild = journal.build; int oldLevel = journal.level;
+            void Settle() { for (int k = 0; k < 40; k++) { UpdateTreePowers(.25f); UpdatePassive(.25f); } }
+            journal.level = PocketTree.MaxLevel;
             foreach (var g in grimList)
             {
-                ResetActiveGrimoires();
-                runGrimoire = g.id;
-                BuildPlayUI();
-                check(spellButtons.All(sb => sb != null && sb.root && sb.root.gameObject.activeSelf), $"4 botões de magia em arco visíveis no HUD ({g.name})");
-                dummy.hp = dummy.max = 500f; dummy.stun = 0f;
-                dummy.body.position = hero.position + forward * 2.5f;
-                health = maxHealth * .5f;
-                CastActiveGrimoire();
-                check(grimoireCd > 0f, $"Grimório {g.name} entra em recarga ({grimoireCd:0.0}s) ao conjurar");
-                if (g.grimoireKey == "lance") check(dummy.hp < 500f, "Lança do Alvorecer causa dano perfurante");
-                else if (g.grimoireKey == "barrier") check(barrier >= 28f && grimoireBarrierTime > 0f && prismBarrierRoot != null, "Muralha de Prisma ergue barreira hexagonal");
-                else if (g.grimoireKey == "flowers") { UpdateActiveGrimoires(.2f); check(flowerFields.Count > 0 && health > maxHealth * .5f, "Jardim das Flores cria campo e cura o herói"); }
-                else if (g.grimoireKey == "chains") check(dummy.stun > 0f && chainBinds.Count > 0, "Correntes do Selo prendem e atordoam o inimigo");
-                else if (g.grimoireKey == "echo") check(lightEchoes.Count > 0, "Eco de Luz cria clone luminoso");
-                else if (g.grimoireKey == "feather") check(grimoireBuffTime > 0f && EffMove > 6.5f, "Passo de Pluma aumenta velocidade");
+                runGrimoire = g.id; ResetPassive(); Settle();
+                dummy.hp = dummy.max = 100000f;
+                for (int k = 0; k < 4; k++) PassiveAttack();
             }
-
-            // ---------- v27: 4 espaços de magia em arco, migração de save, sem repetição, Interagir condicional ----------
-            var legacy = new Journal
+            runGrimoire = ""; ResetPassive();
+            for (int n = 0; n < PocketTree.Powers; n++)
+                for (int lv = 1; lv <= 3; lv++)
+                {
+                    journal.build = Enumerable.Repeat(PocketTree.All[n].id, lv).ToArray();
+                    SyncRunSpellSlots();
+                    ResetTreePowers();
+                    dummy.hp = dummy.max = 100000f; dummy.body.position = hero.position + forward * 2.5f;
+                    health = maxHealth * .5f;
+                    ResetSpellSlotCooldowns();
+                    CastSpellSlot(0, Vector3.zero);
+                    check(slotCd[0] > 0f, $"{PocketTree.All[n].name} nv{lv} conjura e entra em recarga");
+                    Settle();
+                }
+            for (int n = 0; n < PocketTree.Fusions.Length; n++)
             {
-                grimoire = "11:Grimório do Jardineiro", // antigo -> Jardim das Flores (g:flowers)
-                skill = 0,
-                special = 6, // Explosão Arcana (desbloqueada com Força >= 7)
-                attributes = new[] { 7, 0, 0, 0, 0 },
-                spellSlots = Array.Empty<string>()
-            };
-            EnsureSpellLoadout(legacy);
-            check(legacy.spellSlots.Length == 4 && legacy.spellSlots.Distinct().Count() == 4,
-                $"Migração preenche 4 espaços sem repetição ({string.Join(", ", legacy.spellSlots)})");
-            check(legacy.spellSlots.Contains("g:flowers") && legacy.spellSlots.Contains("sk:0") && legacy.spellSlots.Contains("sp:6"),
-                "Migração preserva grimório antigo (Jardim das Flores), skill (Guarda de Escudo) e especial (Explosão Arcana)");
-
-            // Escolha sem repetir: colocar uma magia já equipada em outro slot troca os dois sem duplicar
-            string s0Before = legacy.spellSlots[0], s2Before = legacy.spellSlots[2];
-            SetSpellSlot(legacy, 0, s2Before);
-            check(legacy.spellSlots[0] == s2Before && legacy.spellSlots[2] == s0Before && legacy.spellSlots.Distinct().Count() == 4,
-                "Trocar magia já equipada permuta os slots sem duplicar");
-
-            // Em combate: os 4 slots conjuram com recarga própria e Interagir só aparece perto de interagível
-            journal.spellSlots = new[] { "g:lance", "g:flowers", "sk:0", "sp:0" };
+                ResetTreePowers();
+                dummy.hp = dummy.max = 100000f; dummy.body.position = hero.position + forward * 2.5f;
+                CastFusion(n, Color.white);
+                Settle();
+                check(treeShots.Count == 0 && treeZones.Count == 0, $"Fusão {PocketTree.Fusions[n].name} conjura e termina");
+            }
+            ResetTreePowers();
+            journal.build = new[] { "ap", "es", "vg", "pr" };
             SyncRunSpellSlots();
             ResetSpellSlotCooldowns();
             missionPrompt = "";
@@ -255,14 +246,10 @@ namespace PocketDungeon
             DrawTouchControls();
             check(useButton != null && useButton.root.gameObject.activeSelf, "Botão Interagir aparece quando há interagível perto");
             missionPrompt = "";
-
             for (int i = 0; i < SpellSlotCount; i++)
-            {
                 check(spellButtons[i] != null && spellButtons[i].icon != null && spellButtons[i].icon.sprite != null,
                     $"Botão do arco {i + 1} tem ícone próprio legível");
-                CastSpellSlot(i, Vector3.zero);
-                check(slotCd[i] > 0f, $"Espaço {i + 1} ({runSpellSlots[i]}) conjura e entra em recarga ({slotCd[i]:0.0}s)");
-            }
+            journal.build = oldBuild; journal.level = oldLevel;
             // Geometria do arco: nenhum botão do arco sobrepõe o botão grande de ataque nem a Esquiva
             Canvas.ForceUpdateCanvases();
             bool arcClean = true;

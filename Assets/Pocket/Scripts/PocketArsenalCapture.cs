@@ -15,7 +15,7 @@ namespace PocketDungeon
             OpenHub();
             for (int i = 0; i < 4; i++) yield return null;
             Still(folder, "arsenal_0_biblioteca");
-            journal.arm = "1:Machado de Brasa"; journal.shield = "10:Escudo de Torre"; journal.grimoire = "11:Lança do Alvorecer";
+            journal.arm = "1:Machado de Brasa"; journal.shield = "10:Escudo de Torre"; journal.grimoire = "11:Grimório da Aurora";
             journal.armory = new[] { journal.arm, journal.shield, journal.grimoire };
             foreach (int tab in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 })
             {
@@ -23,17 +23,17 @@ namespace PocketDungeon
                 for (int i = 0; i < 3; i++) yield return null;
                 Still(folder, $"arsenal_loja_{tab:00}");
             }
+            journal.level = PocketTree.MaxLevel; journal.build = new[] { "ap", "ap", "fg", "fg", "es", "ar" }; treeSelected = "t:0";
             DrawBuild();
             for (int i = 0; i < 3; i++) yield return null;
             Still(folder, "arsenal_build");
 
             // Captura dedicada v27: Tela de escolha das 4 magias antes de entrar na dungeon
-            journal.attributes[0] = 7; // desbloqueia Quebra-Escudo e Explosão Arcana para mostrar pool variado
-            journal.spellSlots = new[] { "g:lance", "g:flowers", "sk:0", "sp:6" };
-            selectedLoadoutSlot = 0;
-            DrawSpellLoadout("Livro: A Cripta dos Ossos — escolha suas 4 magias antes de entrar.", "Entrar na Dungeon", DrawHub, DrawHub);
+            journal.level = PocketTree.MaxLevel;
+            journal.build = new[] { "ap", "es", "fg", "vg", "ap", "fg" };
+            DrawSpellLoadout("Livro: A Cripta dos Ossos — confira sua build antes de entrar.", "Entrar na Dungeon", DrawHub, DrawHub);
             for (int i = 0; i < 3; i++) yield return null;
-            Still(folder, "loadout_escolha_4_magias");
+            Still(folder, "loadout_build");
 
             // Captura dedicada v27: HUD em combate na proporção 19,5:9 (iPhone deitado) + 16:9 com Interagir
             journal.arm = "0:Espada de Aço"; journal.shield = "10:Escudo de Torre";
@@ -55,7 +55,7 @@ namespace PocketDungeon
                 var ware = Wares.Find(w => w.kind == kind && w.tier == 1);
                 journal.arm = ware.id;
                 journal.shield = "10:" + (kind % 2 == 0 ? "Broquel" : "Égide Espelhada");
-                journal.grimoire = "11:Lança do Alvorecer";
+                journal.grimoire = "11:Grimório da Aurora";
                 SpellScene(0);
                 spellClock = 0;
                 if (Arm.ranged) { hero.rotation = Quaternion.LookRotation(forward = Vector3.right); }
@@ -111,7 +111,7 @@ namespace PocketDungeon
             }
 
             // Captura dedicada: Arco com Espada de Brasa (flecha 3D em chamas, horizontal, sem orbe, cravando e queimando)
-            journal.arm = "6:Arco Dourado"; journal.shield = ""; journal.grimoire = "11:Lança do Alvorecer";
+            journal.arm = "6:Arco Dourado"; journal.shield = ""; journal.grimoire = "11:Grimório da Aurora";
             SpellScene(SpellBlade);
             forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
             foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
@@ -129,7 +129,7 @@ namespace PocketDungeon
             Still(folder, "arsenal_arco_brasa_impacto");
 
             // Captura dedicada: Botão do Grimório no HUD + conjuração (Lança do Alvorecer e Jardim das Flores)
-            journal.arm = "7:Cajado Astral"; journal.shield = ""; journal.grimoire = "11:Lança do Alvorecer";
+            journal.arm = "7:Cajado Astral"; journal.shield = ""; journal.grimoire = "11:Grimório da Aurora";
             SpellScene(0);
             forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
             foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
@@ -143,14 +143,14 @@ namespace PocketDungeon
             }
             for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
             Still(folder, "arsenal_grimorio_hud");
-            CastActiveGrimoire();
+            CastSpellSlot(0, Vector3.zero);
             for (int i = 0; i < 3; i++) { SpellFrame(dt); yield return null; }
             Still(folder, "arsenal_grimorio_lanca");
 
-            journal.grimoire = "11:Jardim das Flores";
+            journal.grimoire = "11:Grimório do Pacto";
             SpellScene(0);
             for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
-            CastActiveGrimoire();
+            CastSpellSlot(1, Vector3.zero);
             for (int i = 0; i < 5; i++) { SpellFrame(dt); yield return null; }
             Still(folder, "arsenal_grimorio_flores");
             // O herói da Biblioteca de perto, com cada tipo na mão.

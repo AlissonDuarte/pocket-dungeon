@@ -302,7 +302,8 @@ namespace PocketDungeon
             {
                 unlocked = 6, gold = 412, ink = 88, xp = 135, level = 7,
                 attributesFree = 2, talentsFree = 1, purchased = 5,
-                weapon = 2, skill = 4, special = 1, synergy = 5, skin = 1
+                weapon = 2, skill = 4, special = 1, synergy = 5, skin = 1,
+                treeVersion = 1, build = new[] { "ap", "ap", "fg" }
             };
             src.best = new[] { 95, 142, 188, 210, 265, 0, 0, 0 };
             src.attributes = new[] { 6, 4, 5, 7, 3 };
@@ -320,7 +321,7 @@ namespace PocketDungeon
                 $"Campos escalares preservados: gold={dst.gold}, ink={dst.ink}, xp={dst.xp}, lv={dst.level}, unlocked={dst.unlocked}");
             Check(dst.attributes.SequenceEqual(src.attributes) && dst.best.SequenceEqual(src.best) && dst.forge.SequenceEqual(src.forge),
                 "Vetores attributes[5], best[8] e forge[3] idênticos após save/load");
-            Check(dst.nodes.SequenceEqual(src.nodes), "Árvore de 20 nós das escolas idêntica após save/load");
+            Check(dst.nodes.SequenceEqual(src.nodes) && dst.build.SequenceEqual(src.build), "Build da árvore idêntica após save/load");
             Check(dst.weapon == 2 && dst.skill == 4 && dst.special == 1 && dst.synergy == 5 && dst.SetBook == 2,
                 $"Loadout e conjunto de 2 peças preservados (weapon={dst.weapon}, skill={dst.skill}, special={dst.special}, synergy={dst.synergy}, SetBook={dst.SetBook})");
             Check(File.Exists(Journal.OverrideFilePath + ".bak"), "Arquivo de backup atômico (.bak) gerado na atualização do save");

@@ -9,7 +9,6 @@ namespace PocketDungeon
     public sealed partial class PocketGame
     {
         float grimoireCd, grimoireCdMax, grimoireBarrierTime, grimoireBuffTime;
-        bool touchGrimoire;
 
         sealed class ActiveFlowerField
         {
@@ -42,30 +41,15 @@ namespace PocketDungeon
         void ResetActiveGrimoires()
         {
             grimoireCd = grimoireCdMax = grimoireBarrierTime = grimoireBuffTime = 0f;
-            touchGrimoire = false;
             ResetSpellSlotCooldowns();
+            ResetTreePowers();
+            ResetPassive();
             SyncRunSpellSlots();
             flowerFields.Clear();
             lightEchoes.Clear();
             chainBinds.Clear();
             prismBarrierRoot = null;
             buffTrailClock = 0f;
-        }
-
-        bool CanCastGrimoire()
-        {
-            var g = RunGrimoireWare;
-            return g != null && g.kind == GrimoireTab && grimoireCd <= 0f && toadTime <= 0f && hero && world;
-        }
-
-        void CastActiveGrimoire()
-        {
-            var g = RunGrimoireWare;
-            if (g == null || g.kind != GrimoireTab || grimoireCd > 0f || !hero || !world) return;
-            float baseCd = g.grimoireCd > 0f ? g.grimoireCd : 10f;
-            grimoireCdMax = Mathf.Max(3.5f, baseCd * EffCooldownMult());
-            grimoireCd = grimoireCdMax;
-            CastGrimoireByKey(g.grimoireKey, g.name, Ink(g.tint));
         }
 
         void CastGrimoireByKey(string key, string displayName, Color tint)
@@ -274,6 +258,8 @@ namespace PocketDungeon
         void UpdateActiveGrimoires(float dt)
         {
             if (grimoireCd > 0f) grimoireCd = Mathf.Max(0f, grimoireCd - dt);
+            UpdateTreePowers(dt);
+            UpdatePassive(dt);
 
             if (grimoireBarrierTime > 0f)
             {

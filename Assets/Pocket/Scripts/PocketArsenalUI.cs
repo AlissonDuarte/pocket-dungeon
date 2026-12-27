@@ -45,13 +45,13 @@ namespace PocketDungeon
             else if (arsenalTab == ShieldTab)
                 Label("Só com arma de uma mão (espada, machado ou varinha). Concede Vigor e defesa.", body, 38, 178, 1090, 30, 18, parchment);
             else
-                Label("Magias ativas de grimório (1 por partida). Conjuradas pelo botão próprio em combate ou trocadas na tela Build.", body, 38, 178, 1090, 30, 18, parchment);
+                Label("Passivas, uma por vez. O grimório é gasto ao entrar na dungeon e precisa ser comprado de novo.", body, 38, 178, 1090, 30, 18, parchment);
 
             var list = Wares.Where(w => w.kind == arsenalTab).ToList();
             if (arsenalTab == 0) list.Insert(0, null); // a arma do equipamento, de graça
             bool books = arsenalTab == GrimoireTab;
-            int columns = books ? 3 : 4;
-            float width = books ? 354 : 262, height = books ? 190 : 376;
+            int columns = 4;
+            float width = 262, height = books ? 210 : 376;
             for (int i = 0; i < list.Count; i++)
             {
                 var ware = list[i];
@@ -74,8 +74,8 @@ namespace PocketDungeon
                 }
                 else Fill(card.transform, 14, 18, 6, 56, Ink(ware.tint));
                 Label(ware?.name ?? "Espada do herói", card.transform, books ? 30 : 12, textY, width - 24, 30, 20, parchment, true, !books);
-                string info = WareStatsSummary(ware);
-                Label(info, card.transform, books ? 30 : 12, textY + 34, width - (books ? 44 : 24), 68, 15, new Color(.84f, .80f, .92f), false, !books);
+                string info = books ? ware.text : WareStatsSummary(ware);
+                Label(info, card.transform, books ? 30 : 12, textY + 34, width - (books ? 44 : 24), books ? 96 : 68, 15, new Color(.84f, .80f, .92f), false, !books);
 
                 string action = equipped ? (ware != null && ware.kind >= ShieldTab ? "Equipado · tirar" : "Equipado")
                     : owned ? "Equipar" : WarePrice(ware) == 0 ? "Pegar · grátis" : $"Comprar · {ware.price} ouro";
