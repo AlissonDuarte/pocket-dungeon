@@ -43,6 +43,8 @@ namespace PocketDungeon
         {
             grimoireCd = grimoireCdMax = grimoireBarrierTime = grimoireBuffTime = 0f;
             touchGrimoire = false;
+            ResetSpellSlotCooldowns();
+            SyncRunSpellSlots();
             flowerFields.Clear();
             lightEchoes.Clear();
             chainBinds.Clear();
@@ -63,7 +65,12 @@ namespace PocketDungeon
             float baseCd = g.grimoireCd > 0f ? g.grimoireCd : 10f;
             grimoireCdMax = Mathf.Max(3.5f, baseCd * EffCooldownMult());
             grimoireCd = grimoireCdMax;
+            CastGrimoireByKey(g.grimoireKey, g.name, Ink(g.tint));
+        }
 
+        void CastGrimoireByKey(string key, string displayName, Color tint)
+        {
+            if (string.IsNullOrEmpty(key) || !hero || !world) return;
             Vector3 aimDir = Aim(Vector3.zero, 9f);
             if (aimDir.sqrMagnitude > .01f)
             {
@@ -71,10 +78,9 @@ namespace PocketDungeon
                 hero.rotation = Quaternion.LookRotation(forward);
             }
             PlayHero("Use_Item", 1.35f, true);
-            Color tint = Ink(g.tint);
-            Say(g.name + "!", 1.4f);
+            if (!string.IsNullOrEmpty(displayName)) Say(displayName + "!", 1.4f);
 
-            switch (g.grimoireKey)
+            switch (key)
             {
                 case "lance": CastGrimoireLance(forward, tint); break;
                 case "barrier": CastGrimoireBarrier(tint); break;

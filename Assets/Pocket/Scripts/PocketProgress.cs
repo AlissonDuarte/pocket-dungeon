@@ -13,6 +13,7 @@ namespace PocketDungeon
         public int earnedCrystals;
         public string arm = "", shield = "", grimoire = "";
         public string[] armory = Array.Empty<string>();
+        public string[] spellSlots = Array.Empty<string>();
         public string equippedOutfit;
         public string[] ownedOutfits = Array.Empty<string>();
         public string[] missionsDone = Array.Empty<string>(), unlockedCosmetics = Array.Empty<string>(), wornCosmetics = Array.Empty<string>();
@@ -89,7 +90,7 @@ namespace PocketDungeon
             for(int i=0;i<5;i++){attributesFree+=attributes[i];attributes[i]=0;}
             for(int i=0;i<purchased;i++)ink+=Prices[i];
             Array.Clear(nodes,0,nodes.Length);
-            purchased=talentsFree=weapon=skill=special=synergy=0; Write(); return true;
+            purchased=talentsFree=weapon=skill=special=synergy=0; spellSlots=Array.Empty<string>(); Write(); return true;
         }
     }
 }

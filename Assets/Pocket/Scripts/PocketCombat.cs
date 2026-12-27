@@ -77,10 +77,17 @@ namespace PocketDungeon
             bool charge=touchSpecial||(kb!=null&&kb.iKey.wasPressedThisFrame)||(pad!=null&&pad.buttonNorth.wasPressedThisFrame);
             bool use=touchUse||(kb!=null&&kb.eKey.wasPressedThisFrame)||(pad!=null&&pad.rightShoulder.wasPressedThisFrame);
             bool castGrim=touchGrimoire||(kb!=null&&(kb.rKey.wasPressedThisFrame||kb.uKey.wasPressedThisFrame))||(pad!=null&&pad.leftShoulder.wasPressedThisFrame);
+            int pressedSpellSlot = -1;
+            if (touchSpell[0] || (kb != null && kb.digit1Key.wasPressedThisFrame)) pressedSpellSlot = 0;
+            else if (touchSpell[1] || (kb != null && kb.digit2Key.wasPressedThisFrame)) pressedSpellSlot = 1;
+            else if (touchSpell[2] || (kb != null && kb.digit3Key.wasPressedThisFrame)) pressedSpellSlot = 2;
+            else if (touchSpell[3] || (kb != null && kb.digit4Key.wasPressedThisFrame)) pressedSpellSlot = 3;
             touchSkill=touchDodge=touchSpecial=touchUse=touchGrimoire=false;
+            for (int i = 0; i < SpellSlotCount; i++) touchSpell[i] = false;
             // The toad cannot fight, but keeps the dodge and its invincibility.
-            if(toadTime>0)attackHeld=skill=charge=castGrim=false;
+            if(toadTime>0){attackHeld=skill=charge=castGrim=false; pressedSpellSlot=-1;}
             cooldown-=dt; dodgeDelay-=dt;invincible-=dt;comboTime-=dt;poison-=dt;chill-=dt;
+            TickSpellSlotCooldowns(dt);
             if(poisonProof>0)poison=0;
             if(freezeProof>0)chill=0;
             if(poison>0)health-=dt*1.8f;
@@ -104,6 +111,10 @@ namespace PocketDungeon
                     if(HeroInSwampWater())VfxWaterSplash(hero.position,big:true);
                     else VfxDodgeDust(hero.position,dash);
                     PlayHero("Dash",1.5f,true);Sfx("hero_dodge",1f,.97f,1.03f);
+                }
+                else if(pressedSpellSlot>=0&&CanCastSpellSlot(pressedSpellSlot))
+                {
+                    CastSpellSlot(pressedSpellSlot, move);
                 }
                 else if(charge&&special>=100)
                 {
@@ -134,7 +145,7 @@ namespace PocketDungeon
                 else if(attackHeld&&(action==0||action==2))
                 {
                     if(comboTime<=0)combo=0;
-                    forward=Aim(move,Arm.ranged?9:Mathf.Max(4,Arm.reach+1.2f));
+                    forward=Aim(move,Arm.ranged?9.5f:Mathf.Max(4.8f,Arm.reach+1.6f));
                     action=1;landed=false;
                     float rate=EffRate*(radiant>0?1.30f:1)*(grimoireBuffTime>0?1.30f:1)*Arm.speed;
                     attackTime=(Kind==ArmKind.Bow ? .22f : combo==2 ? .34f : .18f)/rate;

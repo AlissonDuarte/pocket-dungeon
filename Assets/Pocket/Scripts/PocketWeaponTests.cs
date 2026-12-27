@@ -208,7 +208,7 @@ namespace PocketDungeon
                 ResetActiveGrimoires();
                 runGrimoire = g.id;
                 BuildPlayUI();
-                check(grimoireButton != null && grimoireButton.root.gameObject.activeSelf, $"Botão do grimório visível no HUD para {g.name}");
+                check(spellButtons.All(sb => sb != null && sb.root && sb.root.gameObject.activeSelf), $"4 botões de magia em arco visíveis no HUD ({g.name})");
                 dummy.hp = dummy.max = 500f; dummy.stun = 0f;
                 dummy.body.position = hero.position + forward * 2.5f;
                 health = maxHealth * .5f;
@@ -221,6 +221,59 @@ namespace PocketDungeon
                 else if (g.grimoireKey == "echo") check(lightEchoes.Count > 0, "Eco de Luz cria clone luminoso");
                 else if (g.grimoireKey == "feather") check(grimoireBuffTime > 0f && EffMove > 6.5f, "Passo de Pluma aumenta velocidade");
             }
+
+            // ---------- v27: 4 espaços de magia em arco, migração de save, sem repetição, Interagir condicional ----------
+            var legacy = new Journal
+            {
+                grimoire = "11:Grimório do Jardineiro", // antigo -> Jardim das Flores (g:flowers)
+                skill = 0,
+                special = 6, // Explosão Arcana (desbloqueada com Força >= 7)
+                attributes = new[] { 7, 0, 0, 0, 0 },
+                spellSlots = Array.Empty<string>()
+            };
+            EnsureSpellLoadout(legacy);
+            check(legacy.spellSlots.Length == 4 && legacy.spellSlots.Distinct().Count() == 4,
+                $"Migração preenche 4 espaços sem repetição ({string.Join(", ", legacy.spellSlots)})");
+            check(legacy.spellSlots.Contains("g:flowers") && legacy.spellSlots.Contains("sk:0") && legacy.spellSlots.Contains("sp:6"),
+                "Migração preserva grimório antigo (Jardim das Flores), skill (Guarda de Escudo) e especial (Explosão Arcana)");
+
+            // Escolha sem repetir: colocar uma magia já equipada em outro slot troca os dois sem duplicar
+            string s0Before = legacy.spellSlots[0], s2Before = legacy.spellSlots[2];
+            SetSpellSlot(legacy, 0, s2Before);
+            check(legacy.spellSlots[0] == s2Before && legacy.spellSlots[2] == s0Before && legacy.spellSlots.Distinct().Count() == 4,
+                "Trocar magia já equipada permuta os slots sem duplicar");
+
+            // Em combate: os 4 slots conjuram com recarga própria e Interagir só aparece perto de interagível
+            journal.spellSlots = new[] { "g:lance", "g:flowers", "sk:0", "sp:0" };
+            SyncRunSpellSlots();
+            ResetSpellSlotCooldowns();
+            missionPrompt = "";
+            BuildPlayUI();
+            DrawTouchControls();
+            check(useButton != null && !useButton.root.gameObject.activeSelf, "Botão Interagir oculto quando não há interagível perto");
+            missionPrompt = "Alavanca";
+            DrawTouchControls();
+            check(useButton != null && useButton.root.gameObject.activeSelf, "Botão Interagir aparece quando há interagível perto");
+            missionPrompt = "";
+
+            for (int i = 0; i < SpellSlotCount; i++)
+            {
+                check(spellButtons[i] != null && spellButtons[i].icon != null && spellButtons[i].icon.sprite != null,
+                    $"Botão do arco {i + 1} tem ícone próprio legível");
+                CastSpellSlot(i, Vector3.zero);
+                check(slotCd[i] > 0f, $"Espaço {i + 1} ({runSpellSlots[i]}) conjura e entra em recarga ({slotCd[i]:0.0}s)");
+            }
+            // Geometria do arco: nenhum botão do arco sobrepõe o botão grande de ataque nem a Esquiva
+            Canvas.ForceUpdateCanvases();
+            bool arcClean = true;
+            for (int i = 0; i < SpellSlotCount; i++)
+            {
+                float dAtk = Vector2.Distance(spellButtons[i].root.anchoredPosition, attackButton.root.anchoredPosition);
+                if (dAtk < 166f) arcClean = false;
+                for (int j = i + 1; j < SpellSlotCount; j++)
+                    if (Vector2.Distance(spellButtons[i].root.anchoredPosition, spellButtons[j].root.anchoredPosition) < 124f) arcClean = false;
+            }
+            check(arcClean, "Botões do arco não se sobrepõem nem invadem o botão de ataque");
         }
     }
 }

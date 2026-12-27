@@ -368,6 +368,8 @@ namespace PocketDungeon
             runArm = journal.arm ?? "";
             runShield = journal.shield ?? "";
             runGrimoire = MigrateGrimoireId(journal.grimoire ?? "");
+            SyncRunSpellSlots();
+            ResetSpellSlotCooldowns();
             RefreshHeroWeapons();
 
             foreach (var foe in foes) if (foe.body) Destroy(foe.body.gameObject);
@@ -418,13 +420,18 @@ namespace PocketDungeon
         void ChooseBook(int index)
         {
             var run = StoredRun();
-            if (run == null) { OpenBook(index); OfferSpells(); return; }
+            Action openLoadout = () => DrawSpellLoadout(
+                $"Livro: {atlas.books[index].title} — escolha suas 4 magias antes de entrar.",
+                "Entrar na Dungeon",
+                () => { OpenBook(index); OfferSpells(); },
+                DrawHub);
+            if (run == null) { openLoadout(); return; }
             ClearUI();
             var body = Panel(560, 320);
             Label("Há uma partida salva", body, 25, 22, 510, 50, 30, parchment, true, true);
             Label(atlas.books[run.book].title, body, 25, 76, 510, 34, 20, golden, false, true);
             UI("Continuar partida", body, 110, 122, 340, 54, () => ResumeRun());
-            UI("Começar nova", body, 110, 186, 340, 54, () => { journal.run = ""; if (SavingAllowed) journal.Write(); OpenBook(index); OfferSpells(); });
+            UI("Começar nova", body, 110, 186, 340, 54, () => { journal.run = ""; if (SavingAllowed) journal.Write(); openLoadout(); });
             UI("Voltar", body, 180, 252, 200, 46, DrawHub, size: 18);
         }
     }

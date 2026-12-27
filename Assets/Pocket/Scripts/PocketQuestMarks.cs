@@ -35,14 +35,14 @@ namespace PocketDungeon
             questMarkLayer.pivot = new Vector2(.5f, .5f);
             questMarkLayer.offsetMin = questMarkLayer.offsetMax = Vector2.zero;
 
-            var plate = Fill(ui, -300, -150, 600, 78, NightInk, .5f, 0, Card);
+            var plate = Fill(ui, -290, -150, 490, 78, NightInk, .5f, 0, Card);
             plate.raycastTarget = false;
             stepBanner = plate.rectTransform;
             var badge = Fill(stepBanner, 10, 9, 60, 60, Color.white, 0, 1, UiSprite("quest_mark"));
             badge.preserveAspect = true;
             badge.raycastTarget = false;
-            stepBannerTitle = Label("", stepBanner, 80, 6, 508, 22, 15, golden, true);
-            stepBannerText = Label("", stepBanner, 80, 28, 508, 46, 19, parchment, true);
+            stepBannerTitle = Label("", stepBanner, 78, 6, 400, 22, 15, golden, true);
+            stepBannerText = Label("", stepBanner, 78, 28, 400, 46, 18, parchment, true);
             stepBannerText.horizontalOverflow = HorizontalWrapMode.Wrap;
             stepBannerText.resizeTextForBestFit = true;
             stepBannerText.resizeTextMinSize = 13; stepBannerText.resizeTextMaxSize = 19;
@@ -210,14 +210,16 @@ namespace PocketDungeon
         {
             circles.Clear();
             boxes.Clear();
-            TouchButton[] buttons = { attackButton, skillButton, dodgeButton, specialButton, useButton, grimoireButton };
-            foreach (var b in buttons)
+            void AddButton(TouchButton b)
             {
-                if (b == null || !LocalRectInLayer(b.root, out var br)) continue;
-                // RoundButton usa hit = radius * 2.3f; o aro visual + sombra tem raio ~width / 2.2f.
+                if (b == null || !LocalRectInLayer(b.root, out var br)) return;
                 float visR = Mathf.Max(br.width, br.height) * .455f + 16f;
                 circles.Add((br.center, visR));
             }
+            AddButton(attackButton);
+            AddButton(dodgeButton);
+            AddButton(useButton);
+            for (int i = 0; i < SpellSlotCount; i++) AddButton(spellButtons[i]);
             if (LocalRectInLayer(stickBase, out var sr))
                 circles.Add((sr.center, Mathf.Max(sr.width, sr.height) * .5f + 18f));
             if (LocalRectInLayer(stepBanner, out var stepR))

@@ -27,6 +27,29 @@ namespace PocketDungeon
             for (int i = 0; i < 3; i++) yield return null;
             Still(folder, "arsenal_build");
 
+            // Captura dedicada v27: Tela de escolha das 4 magias antes de entrar na dungeon
+            journal.attributes[0] = 7; // desbloqueia Quebra-Escudo e Explosão Arcana para mostrar pool variado
+            journal.spellSlots = new[] { "g:lance", "g:flowers", "sk:0", "sp:6" };
+            selectedLoadoutSlot = 0;
+            DrawSpellLoadout("Livro: A Cripta dos Ossos — escolha suas 4 magias antes de entrar.", "Entrar na Dungeon", DrawHub, DrawHub);
+            for (int i = 0; i < 3; i++) yield return null;
+            Still(folder, "loadout_escolha_4_magias");
+
+            // Captura dedicada v27: HUD em combate na proporção 19,5:9 (iPhone deitado) + 16:9 com Interagir
+            journal.arm = "0:Espada de Aço"; journal.shield = "10:Escudo de Torre";
+            SpellScene(SpellBlade);
+            SyncRunSpellSlots();
+            ResetSpellSlotCooldowns();
+            slotCdMax[1] = 14f; slotCd[1] = 5.4f; // mostra uma magia em recarga visível no arco
+            missionPrompt = "";
+            yield return CaptureWideHud(folder, "loadout_hud_19_5_9", 1950, 900);
+            missionPrompt = "Alavanca da Cripta";
+            BuildPlayUI();
+            for (int i = 0; i < 3; i++) { SpellFrame(dt); yield return null; }
+            Still(folder, "loadout_hud_16_9");
+            missionPrompt = "";
+            journal.attributes[0] = 0;
+
             for (int kind = 0; kind < 10; kind++)
             {
                 var ware = Wares.Find(w => w.kind == kind && w.tier == 1);
@@ -146,6 +169,32 @@ namespace PocketDungeon
             view.targetTexture = null;
             Debug.Log("POCKET ARSENAL OK");
             Application.Quit();
+        }
+
+        IEnumerator CaptureWideHud(string folder, string name, int w, int h)
+        {
+            var prevRt = view.targetTexture;
+            var wideRt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
+            wideRt.Create();
+            view.targetTexture = wideRt;
+            view.Render();
+            Canvas.ForceUpdateCanvases();
+            BuildPlayUI();
+            for (int i = 0; i < 4; i++) { SpellFrame(1f / 30f); yield return null; }
+            RefreshPopups();
+            Canvas.ForceUpdateCanvases();
+            view.Render();
+            var prevActive = RenderTexture.active;
+            RenderTexture.active = wideRt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prevActive;
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".png"), tex.EncodeToPNG());
+            Destroy(tex);
+            view.targetTexture = prevRt;
+            wideRt.Release();
+            Destroy(wideRt);
         }
     }
 }

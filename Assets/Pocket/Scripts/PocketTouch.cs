@@ -24,7 +24,8 @@ namespace PocketDungeon
         Image stickArc, stickFace;
         Vector2 stickCenter;
         int stickFinger = int.MinValue;
-        TouchButton attackButton, skillButton, dodgeButton, specialButton, useButton, grimoireButton;
+        TouchButton attackButton, dodgeButton, useButton;
+        readonly TouchButton[] spellButtons = new TouchButton[SpellSlotCount];
         static readonly Dictionary<string, Sprite> drawn = new();
 
         // ---------- Shapes from distance fields (coordinates from -1 to 1) ----------
@@ -183,8 +184,65 @@ namespace PocketDungeon
             Add(EventTriggerType.PointerDown, down); Add(EventTriggerType.PointerUp, up);
         }
 
+        // Margens de safe area convertidas para coordenadas da UI (respeita notch/Dynamic Island do iPhone em 19,5:9 e 16:9).
+        void GetHudSafeInsets(out float left, out float right, out float bottom, out float top)
+        {
+            left = right = bottom = top = 0f;
+            float sw = Mathf.Max(1f, Screen.width);
+            float sh = Mathf.Max(1f, Screen.height);
+            Rect sa = Screen.safeArea;
+            float uiW = ui && ui.rect.width > 10f ? ui.rect.width : 1600f;
+            float uiH = ui && ui.rect.height > 10f ? ui.rect.height : 900f;
+            left = Mathf.Max(0f, sa.xMin / sw * uiW);
+            right = Mathf.Max(0f, (sw - sa.xMax) / sw * uiW);
+            bottom = Mathf.Max(0f, sa.yMin / sh * uiH);
+            top = Mathf.Max(0f, (sh - sa.yMax) / sh * uiH);
+            // Em telas ultrawide 19,5:9+ sem safeArea simulada (desktop/captura), aplica folga lateral suave igual ao iPhone deitado.
+            float aspect = Mathf.Max(sw / sh, uiW / Mathf.Max(1f, uiH));
+            if (aspect >= 2.0f && right < 20f)
+            {
+                left = Mathf.Max(left, 44f);
+                right = Mathf.Max(right, 44f);
+                bottom = Mathf.Max(bottom, 20f);
+            }
+        }
+
+        TouchButton SpellArcButton(int slotIndex, Vector2 fromCorner, float radius, SpellEntry entry)
+        {
+            var b = new TouchButton();
+            Color ringColor = entry != null ? Ink(entry.tint) : Ink("C8A048");
+            var hit = Piece($"Magia_{slotIndex + 1}", ui, Vector2.zero, radius * 2.25f, Color.clear, null);
+            b.root = hit.rectTransform;
+            b.root.anchorMin = b.root.anchorMax = new Vector2(1, 0);
+            b.root.anchoredPosition = new Vector2(-fromCorner.x, fromCorner.y);
+            hit.raycastTarget = true;
+            float d = radius * 2f;
+            b.halo = Piece("Brilho", b.root, Vector2.zero, d * 1.18f, Fade(ringColor, 0), Halo);
+            Piece("Sombra", b.root, new Vector2(0, -5), d * 1.04f, new Color(.04f, .02f, .07f, .48f), Disc);
+            // Aro metálico dourado/colorido (inspirado no arco clássico da referência)
+            Piece("AroExterno", b.root, Vector2.zero, d, Color.Lerp(Ink("D8A446"), ringColor, .45f), Disc);
+            b.face = Piece("Cor", b.root, Vector2.zero, d - 12f, new Color(.11f, .085f, .16f, .94f), Disc);
+            Piece("Luz", b.root, Vector2.zero, d - 10f, new Color(1f, .94f, .76f, .24f), Hoop);
+            b.icon = Piece("Ícone", b.root, new Vector2(0, 2f), d - 24f, Color.white, SpellIconSprite(entry));
+            b.icon.preserveAspect = true;
+            b.arc = Piece("Recarga", b.root, Vector2.zero, d - 2f, new Color(1f, .92f, .62f, .95f), Hoop);
+            b.arc.type = Image.Type.Filled; b.arc.fillMethod = Image.FillMethod.Radial360;
+            b.arc.fillOrigin = (int)Image.Origin360.Top; b.arc.fillClockwise = true; b.arc.fillAmount = 0;
+            int size = Mathf.RoundToInt(radius * .28f);
+            b.name = Label("", b.root, 0, 0, d, size + 10, size, Color.white, true, true);
+            var rect = b.name.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.anchoredPosition = new Vector2(0, 0);
+            int captured = slotIndex;
+            BindPress(hit.gameObject, () => { b.pressed = true; touchSpell[captured] = true; }, () => { b.pressed = false; });
+            return b;
+        }
+
         void BuildTouchControls()
         {
+            SyncRunSpellSlots();
+            GetHudSafeInsets(out float safeL, out float safeR, out float safeB, out _);
+
             // The whole lower left of the screen listens; the stick appears under the thumb.
             var zone = Piece("Área do direcional", ui, Vector2.zero, 0, Color.clear, null);
             zone.rectTransform.anchorMin = Vector2.zero; zone.rectTransform.anchorMax = new Vector2(.5f, .75f);
@@ -193,9 +251,10 @@ namespace PocketDungeon
             zone.transform.SetAsFirstSibling();
             BindPointer(zone.gameObject, StickDown, StickUp, StickDrag);
 
-            var shell = Piece("Direcional", ui, StickHome, StickRadius * 2 + 22, new Color(.10f, .075f, .15f, .30f), Disc);
+            Vector2 stickStart = new Vector2(StickHome.x + safeL, StickHome.y + safeB);
+            var shell = Piece("Direcional", ui, stickStart, StickRadius * 2 + 22, new Color(.10f, .075f, .15f, .30f), Disc);
             shell.rectTransform.anchorMin = shell.rectTransform.anchorMax = Vector2.zero;
-            stickBase = shell.rectTransform; stickCenter = StickHome; stickFinger = int.MinValue;
+            stickBase = shell.rectTransform; stickCenter = stickStart; stickFinger = int.MinValue;
             stickFace = Piece("Fundo", stickBase, Vector2.zero, StickRadius * 2 + 6, new Color(1, 1, 1, .09f), Disc);
             stickArc = Piece("Aro", stickBase, Vector2.zero, StickRadius * 2 + 22, new Color(1, 1, 1, .42f), Hoop);
             for (int i = 0; i < 4; i++)
@@ -209,14 +268,27 @@ namespace PocketDungeon
             Piece("Sombra", stickKnob, Vector2.zero, 84, new Color(.42f, .38f, .50f, .22f), Disc);
             Piece("Luz", stickKnob, Vector2.zero, 100, new Color(.10f, .075f, .15f, .30f), Hoop);
 
-            attackButton = RoundButton("Atacar", new(162, 162), 100, Ink("F2B632"), SwordIcon, () => touchAttack = true, () => touchAttack = false);
-            skillButton = RoundButton(SkillSlot > 0 ? "Magia" : "Escudo", new(375, 119), 70, Ink("4C8DF0"), ShieldIcon, () => touchSkill = true);
-            dodgeButton = RoundButton("Esquiva", new(327, 290), 70, Ink("5FC7A0"), DodgeIcon, () => touchDodge = true);
-            specialButton = RoundButton(journal.special > 0 ? "Especial" : "Investida", new(140, 375), 77, Ink("F0453A"), ChargeIcon, () => touchSpecial = true);
-            useButton = RoundButton("Interagir", new(512, 236), 60, Ink("9B6FE0"), HandIcon, () => touchUse = true);
-            var grim = RunGrimoireWare;
-            grimoireButton = RoundButton("Grimório", new(290, 444), 64, grim != null ? Ink(grim.tint) : Ink("78B8F2"), GrimoireIcon, () => touchGrimoire = true);
-            grimoireButton.root.gameObject.SetActive(grim != null);
+            // Lado direito: botão grande de auto-ataque no canto inferior direito + 4 magias em arco em volta.
+            Vector2 atkCenter = new Vector2(158f + safeR, 152f + safeB);
+            attackButton = RoundButton("Atacar", atkCenter, 104f, Ink("F2B632"), SwordIcon, () => touchAttack = true, () => touchAttack = false);
+
+            // Arco das 4 magias (esquerda, superior esquerda, cima, cima direita) — sem sobreposição.
+            float arcRadius = 214f;
+            float[] arcAnglesDeg = { 192f, 153f, 114f, 75f };
+            for (int i = 0; i < SpellSlotCount; i++)
+            {
+                float rad = arcAnglesDeg[i] * Mathf.Deg2Rad;
+                // fromCorner.x cresce para a esquerda; fromCorner.y cresce para cima.
+                Vector2 pos = new Vector2(atkCenter.x - Mathf.Cos(rad) * arcRadius, atkCenter.y + Mathf.Sin(rad) * arcRadius);
+                var entry = FindSpellEntry(runSpellSlots[i]);
+                spellButtons[i] = SpellArcButton(i, pos, 62f, entry);
+            }
+
+            // Esquiva: botão pequeno fora do arco.
+            dodgeButton = RoundButton("Esquiva", new Vector2(502f + safeR, 116f + safeB), 54f, Ink("5FC7A0"), DodgeIcon, () => touchDodge = true);
+            // Interagir: fora do arco e só aparece quando há algo interagível por perto.
+            useButton = RoundButton("Interagir", new Vector2(486f + safeR, 246f + safeB), 52f, Ink("9B6FE0"), HandIcon, () => touchUse = true);
+            useButton.root.gameObject.SetActive(false);
         }
 
         void StickDown(PointerEventData e)
@@ -256,7 +328,9 @@ namespace PocketDungeon
             bool held = stickFinger != int.MinValue;
             if (!held)
             {
-                stickBase.anchoredPosition = Vector2.Lerp(stickBase.anchoredPosition, StickHome, 1 - Mathf.Exp(-16 * dt));
+                GetHudSafeInsets(out float safeL, out _, out float safeB, out _);
+                Vector2 home = new Vector2(StickHome.x + safeL, StickHome.y + safeB);
+                stickBase.anchoredPosition = Vector2.Lerp(stickBase.anchoredPosition, home, 1 - Mathf.Exp(-16 * dt));
                 // Mirrors keyboard and gamepad, and springs back to the centre.
                 var lean = captureMode ? touchMove : Vector2.ClampMagnitude(lastSteer, 1);
                 stickKnob.anchoredPosition = Vector2.Lerp(stickKnob.anchoredPosition, lean * StickRadius * .82f, 1 - Mathf.Exp(-22 * dt));
@@ -264,27 +338,40 @@ namespace PocketDungeon
             stickArc.color = new Color(1, 1, 1, held ? .70f : .42f);
             stickFace.color = new Color(1, 1, 1, held ? .15f : .09f);
 
-            float shieldTime = SkillSlot > 0 ? Mathf.Max(3.2f, skillSpan) : 5.1f;
-            if (cooldown > skillSpan) skillSpan = cooldown; else if (cooldown <= 0) skillSpan = 0;
             Paint(attackButton, attackHeld || action == 1, 1, false, dt);
-            Paint(skillButton, action == 2, cooldown <= 0 ? 1 : 1 - cooldown / Mathf.Max(skillSpan, .1f), false, dt);
             Paint(dodgeButton, action == 3, dodgeDelay <= 0 ? 1 : 1 - dodgeDelay / 1.1f, false, dt);
-            Paint(specialButton, action == 4, special / 100, special >= 100, dt);
-            Paint(useButton, false, missionPrompt != "" ? 1 : 0, missionPrompt != "", dt);
-            useButton.arc.fillAmount = 0;
-            if (grimoireButton != null && grimoireButton.root)
+
+            bool canInteract = !string.IsNullOrEmpty(missionPrompt);
+            if (useButton != null && useButton.root)
             {
-                var grim = RunGrimoireWare;
-                bool hasGrim = grim != null;
-                if (grimoireButton.root.gameObject.activeSelf != hasGrim) grimoireButton.root.gameObject.SetActive(hasGrim);
-                if (hasGrim)
+                if (useButton.root.gameObject.activeSelf != canInteract) useButton.root.gameObject.SetActive(canInteract);
+                if (canInteract)
                 {
-                    Color gc = Ink(grim.tint);
-                    grimoireButton.face.color = new Color(gc.r, gc.g, gc.b, grimoireButton.face.color.a);
-                    grimoireButton.name.text = grimoireCd > .1f ? $"{grimoireCd:0.0}s" : "Grimório";
-                    float ready = grimoireCd <= 0f ? 1f : 1f - grimoireCd / Mathf.Max(grimoireCdMax, .1f);
-                    Paint(grimoireButton, false, ready, grimoireCd <= 0f, dt);
+                    Paint(useButton, false, 1f, true, dt);
+                    useButton.arc.fillAmount = 0;
                 }
+            }
+
+            for (int i = 0; i < SpellSlotCount; i++)
+            {
+                var sb = spellButtons[i];
+                if (sb == null || !sb.root) continue;
+                var entry = FindSpellEntry(runSpellSlots[i]);
+                if (entry == null) { sb.root.gameObject.SetActive(false); continue; }
+                if (!sb.root.gameObject.activeSelf) sb.root.gameObject.SetActive(true);
+                var spIcon = SpellIconSprite(entry);
+                if (sb.icon.sprite != spIcon) sb.icon.sprite = spIcon;
+                float cd = slotCd[i];
+                float ready = cd <= 0f ? 1f : 1f - cd / Mathf.Max(slotCdMax[i], .1f);
+                bool full = cd <= 0f && toadTime <= 0f;
+                sb.name.text = cd > .05f ? $"{cd:0.0}s" : "";
+                float pulse = full ? 1f + Mathf.Sin(time * 5.2f + i) * .025f : 1f;
+                sb.scale = Mathf.Lerp(sb.scale, sb.pressed ? .92f : pulse, 1 - Mathf.Exp(-28 * dt));
+                sb.root.localScale = Vector3.one * sb.scale;
+                sb.face.color = new Color(.11f, .085f, .16f, full ? .92f : .96f);
+                sb.icon.color = full ? Color.white : new Color(.48f, .46f, .54f, .68f);
+                sb.arc.fillAmount = full ? 0f : Mathf.Clamp01(ready);
+                sb.halo.color = Fade(Ink(entry.tint), full ? .32f + Mathf.Sin(time * 5.2f + i) * .14f : 0f);
             }
         }
         float skillSpan;

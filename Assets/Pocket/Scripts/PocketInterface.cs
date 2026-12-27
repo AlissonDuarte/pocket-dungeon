@@ -140,12 +140,13 @@ namespace PocketDungeon
                 Label(meta,card.transform,28,43,446,26,16,ready?golden:new Color(.64f,.60f,.70f));
                 if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>{Sfx("ui_page");ChooseBook(id);});}
             }
-            UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,220,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:17);
-            UI("Arsenal",body,272,592,160,62,DrawArsenal);
-            UI("Build",body,444,592,130,62,DrawBuild);
-            UI("Forja",body,586,592,130,62,DrawForge);
-            UI("Edições especiais",body,728,592,190,62,DrawExtras,size:17);
-            UI("Sair",body,930,592,110,62,()=>Application.Quit());
+            UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,200,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:16);
+            UI("Arsenal",body,250,592,125,62,DrawArsenal,size:18);
+            UI("Magias (4)",body,385,592,140,62,()=>DrawSpellLoadout("Escolha as 4 magias do arco de combate.","Salvar e voltar",DrawHub,DrawHub),new Color(1f,.90f,.62f,1f),18);
+            UI("Build",body,535,592,105,62,DrawBuild,size:18);
+            UI("Forja",body,650,592,105,62,DrawForge,size:18);
+            UI("Extras",body,765,592,155,62,DrawExtras,size:17);
+            UI("Sair",body,930,592,110,62,()=>Application.Quit(),size:18);
         }
         void ConfirmReset()
         {
@@ -211,12 +212,13 @@ namespace PocketDungeon
                 add.interactable=journal.attributesFree>0&&journal.attributes[i]<10;
             }
             Label($"Vida {EffMaxHealth(true):0}   Dano {EffDamage(true):0.0}   Crít {EffCrit(true):P0}   Magia {EffMagic(true):0.00}x",body,38,468,390,34,16,golden);
-            // Grimório ativo: escolha/equipa diretamente na tela do personagem.
-            var curGrim = HubGrimoireWare;
-            UI("Grimório · " + (curGrim != null ? curGrim.name : "Nenhum"), body, 38, 506, 354, 42, CycleGrimoire,
-                curGrim != null ? Color.Lerp(Color.white, Ink(curGrim.tint), .35f) : (Color?)null, 15);
-            Label(curGrim != null ? $"[{curGrim.grimoireTag} · {curGrim.grimoireCd * EffCooldownMult(true):0.0}s] {curGrim.text}" : "Toque para escolher uma magia ativa de grimório.",
-                body, 38, 548, 380, 32, 13, new Color(.84f, .80f, .92f));
+            // 4 espaços de magia ativos: resumo e atalho direto para a tela de escolha.
+            EnsureSpellLoadout(journal);
+            string slotSummary = string.Join(" · ", journal.spellSlots.Select(s => FindSpellEntry(s)?.shortName ?? "?"));
+            UI("Escolher 4 Magias", body, 38, 506, 354, 42,
+                () => DrawSpellLoadout("Monte os 4 espaços de magia para a próxima dungeon.", "Confirmar", DrawBuild, DrawBuild),
+                new Color(1f, .90f, .62f, 1f), 17);
+            Label("Arco atual: " + slotSummary, body, 38, 548, 380, 32, 13, new Color(.84f, .80f, .92f));
             Label("Escolas de magia",body,432,130,688,38,25,parchment,true);
             for(int i=0;i<5;i++)
             {
