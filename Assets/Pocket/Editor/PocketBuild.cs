@@ -48,6 +48,20 @@ namespace PocketDungeon.Editor
             tex.textureCompression = TextureImporterCompression.Uncompressed;
             tex.maxTextureSize = 1024;
         }
+
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.StartsWith("Assets/Resources/Pocket/Audio/Music/")) return;
+            var audio = (AudioImporter)assetImporter;
+            audio.forceToMono = false;
+            audio.loadInBackground = false;
+            var s = audio.defaultSampleSettings;
+            s.loadType = AudioClipLoadType.DecompressOnLoad;
+            s.preloadAudioData = true;
+            s.compressionFormat = AudioCompressionFormat.Vorbis;
+            s.quality = 0.85f;
+            audio.defaultSampleSettings = s;
+        }
     }
 
     internal static class SerializedPropExt
@@ -214,6 +228,7 @@ namespace PocketDungeon.Editor
         static void ReimportUiAndDecals()
         {
             ReimportPalettes();
+            ReimportMusic();
             foreach (string folder in new[] { "Assets/Resources/Pocket/UI", "Assets/Resources/Pocket/Decals" })
             {
                 if (!Directory.Exists(folder)) continue;
@@ -230,6 +245,29 @@ namespace PocketDungeon.Editor
                         imp.textureCompression = TextureImporterCompression.Uncompressed;
                         imp.SaveAndReimport();
                     }
+                }
+            }
+        }
+
+        static void ReimportMusic()
+        {
+            const string musicFolder = "Assets/Resources/Pocket/Audio/Music";
+            if (!Directory.Exists(musicFolder)) return;
+            foreach (string file in Directory.GetFiles(musicFolder, "*.mp3"))
+            {
+                string assetPath = file.Replace('\\', '/');
+                if (AssetImporter.GetAtPath(assetPath) is not AudioImporter imp) continue;
+                var s = imp.defaultSampleSettings;
+                if (s.loadType != AudioClipLoadType.DecompressOnLoad || !s.preloadAudioData)
+                {
+                    imp.forceToMono = false;
+                    imp.loadInBackground = false;
+                    s.loadType = AudioClipLoadType.DecompressOnLoad;
+                    s.preloadAudioData = true;
+                    s.compressionFormat = AudioCompressionFormat.Vorbis;
+                    s.quality = 0.85f;
+                    imp.defaultSampleSettings = s;
+                    imp.SaveAndReimport();
                 }
             }
         }

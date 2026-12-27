@@ -194,6 +194,7 @@ namespace PocketDungeon
             view.transform.SetPositionAndRotation(new Vector3(0f, 5.4f, -8.8f), Quaternion.Euler(21f, 0f, 0f));
             AttachMissionCosmetics(hubHero, true);
             DrawHub();
+            SyncMusicTarget();
         }
 
         public void OpenBook(int index)
@@ -230,6 +231,7 @@ namespace PocketDungeon
             visited.Add(0); cleared.Add(0);
             SetupMissions(); WakeResidents();
             BuildPlayUI(); CameraFollow(true);
+            SyncMusicTarget();
         }
         void skillTimerReset()
         {
@@ -243,6 +245,7 @@ namespace PocketDungeon
 
         void Update()
         {
+            if(!captureMode)UpdateMusic(Mathf.Min(Time.unscaledDeltaTime,.05f));
             if(!captureMode && mode==7){UpdateQuestPanelInput();return;}
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
