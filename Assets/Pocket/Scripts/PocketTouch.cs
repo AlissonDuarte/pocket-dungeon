@@ -24,7 +24,7 @@ namespace PocketDungeon
         Image stickArc, stickFace;
         Vector2 stickCenter;
         int stickFinger = int.MinValue;
-        TouchButton attackButton, skillButton, dodgeButton, specialButton, useButton;
+        TouchButton attackButton, skillButton, dodgeButton, specialButton, useButton, grimoireButton;
         static readonly Dictionary<string, Sprite> drawn = new();
 
         // ---------- Shapes from distance fields (coordinates from -1 to 1) ----------
@@ -114,6 +114,15 @@ namespace PocketDungeon
             float palm = Slab(p - new Vector2(.20f, -.45f), .44f, .34f, .22f);
             float thumb = Rod(p, new(-.52f, -.10f), new(-.16f, -.50f), .12f);
             return Mathf.Min(Mathf.Min(index, fingers), Mathf.Min(palm, thumb));
+        });
+        static Sprite GrimoireIcon => Drawn("grimorio", 128, p =>
+        {
+            float cover = Slab(p, .62f, .72f, .10f);
+            float inner = Slab(p - new Vector2(.05f, 0f), .46f, .56f, .06f);
+            float spine = Slab(p - new Vector2(-.48f, 0f), .12f, .70f, .05f);
+            float starH = Rod(p - new Vector2(.06f, .04f), new(-.24f, 0f), new(.24f, 0f), .07f);
+            float starV = Rod(p - new Vector2(.06f, .04f), new(0f, -.26f), new(0f, .26f), .07f);
+            return Mathf.Min(Mathf.Min(Mathf.Max(cover, -inner), spine), Mathf.Min(starH, starV));
         });
         static Sprite CoinIcon => Drawn("moeda", 64, p => Mathf.Min(Mathf.Abs(p.magnitude - .74f) - .15f, p.magnitude - .42f));
         static Sprite GemIcon => Drawn("cristal", 64, p => Shape(p, 0, .92f, .66f, .24f, 0, -.92f, -.66f, .24f));
@@ -205,6 +214,9 @@ namespace PocketDungeon
             dodgeButton = RoundButton("Esquiva", new(327, 290), 70, Ink("5FC7A0"), DodgeIcon, () => touchDodge = true);
             specialButton = RoundButton(journal.special > 0 ? "Especial" : "Investida", new(140, 375), 77, Ink("F0453A"), ChargeIcon, () => touchSpecial = true);
             useButton = RoundButton("Interagir", new(512, 236), 60, Ink("9B6FE0"), HandIcon, () => touchUse = true);
+            var grim = RunGrimoireWare;
+            grimoireButton = RoundButton("Grimório", new(290, 444), 64, grim != null ? Ink(grim.tint) : Ink("78B8F2"), GrimoireIcon, () => touchGrimoire = true);
+            grimoireButton.root.gameObject.SetActive(grim != null);
         }
 
         void StickDown(PointerEventData e)
@@ -260,6 +272,20 @@ namespace PocketDungeon
             Paint(specialButton, action == 4, special / 100, special >= 100, dt);
             Paint(useButton, false, missionPrompt != "" ? 1 : 0, missionPrompt != "", dt);
             useButton.arc.fillAmount = 0;
+            if (grimoireButton != null && grimoireButton.root)
+            {
+                var grim = RunGrimoireWare;
+                bool hasGrim = grim != null;
+                if (grimoireButton.root.gameObject.activeSelf != hasGrim) grimoireButton.root.gameObject.SetActive(hasGrim);
+                if (hasGrim)
+                {
+                    Color gc = Ink(grim.tint);
+                    grimoireButton.face.color = new Color(gc.r, gc.g, gc.b, grimoireButton.face.color.a);
+                    grimoireButton.name.text = grimoireCd > .1f ? $"{grimoireCd:0.0}s" : "Grimório";
+                    float ready = grimoireCd <= 0f ? 1f : 1f - grimoireCd / Mathf.Max(grimoireCdMax, .1f);
+                    Paint(grimoireButton, false, ready, grimoireCd <= 0f, dt);
+                }
+            }
         }
         float skillSpan;
         Vector2 lastSteer;

@@ -429,7 +429,6 @@ namespace PocketDungeon
         void ApplyFoeBurn(Opponent foe, float seconds)
         {
             if (foe == null || seconds <= 0f) return;
-            if (Grimoire("Grimório das Brasas")) seconds *= 2;
             bool onset = foe.burn <= 0.001f;
             foe.burn = Mathf.Max(foe.burn, seconds);
             if (onset) PlaySfx("status_burn", 0.88f, 0.97f, 1.03f);

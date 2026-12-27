@@ -86,6 +86,7 @@ namespace PocketDungeon
     }
 
     // Ajuste posterior à animação: a mão de apoio acompanha o cabo durante os golpes.
+    [DefaultExecutionOrder(30)]
     public sealed class PocketSupportGrip : MonoBehaviour
     {
         public Transform shoulder, elbow, hand, character, mainShoulder, mainElbow, mainHand;

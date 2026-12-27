@@ -37,7 +37,7 @@ namespace PocketDungeon
             "lanternGuard","acidFlask","mapRevealed","sandHits","grimoireSkill","grimoireRooms","squireGift","missionDamageTaken","doubledBlessing",
             "mudFish","riddleAnswer","chirps","coreQuest","pageQuest","coreGear","scribePage",
             "spell","spellClock","solarLeft",
-            "runArm","runShield","runGrimoire",
+            "runArm","runShield","runGrimoire","grimoireCd","grimoireCdMax",
             "radiant","steelWindow","shadowCrit","healClock","skillsCast","steelStacks","glacial" };
 
         class NodeState { public Transform node; public bool active; public Vector3 position, scale; public Quaternion rotation; public Renderer renderer; public Material material; }
@@ -363,10 +363,11 @@ namespace PocketDungeon
                 if (field != null) Unpack(this, field, x.value);
             }
             // Sincroniza o equipamento atual do Arsenal da Biblioteca ao retomar a partida salva,
-            // garantindo que trocar para machado/arma/escudo no Hub apareça imediatamente na mão.
+            // garantindo que trocar para machado/arma/escudo/grimório no Hub apareça imediatamente.
+            MigrateJournalGrimoires(journal);
             runArm = journal.arm ?? "";
             runShield = journal.shield ?? "";
-            runGrimoire = journal.grimoire ?? "";
+            runGrimoire = MigrateGrimoireId(journal.grimoire ?? "");
             RefreshHeroWeapons();
 
             foreach (var foe in foes) if (foe.body) Destroy(foe.body.gameObject);
@@ -388,7 +389,7 @@ namespace PocketDungeon
             foreach (var v in s.drops) SpawnLoot((LootKind)v.kind, v.position, v.quantity, v.outfit);
 
             currentArea = s.area; fighting = s.fighting; wave = s.wave; combo = s.combo;
-            time = s.time; maxHealth = journal.MaxHealth; health = Mathf.Min(s.health, maxHealth); special = s.special; cooldown = s.cooldown;
+            time = s.time; maxHealth = EffMaxHealth(); health = Mathf.Min(s.health, maxHealth); special = s.special; cooldown = s.cooldown;
             areaClock = s.areaClock; poison = s.poison; chill = s.chill; barrier = s.barrier; sealClock = s.sealClock;
             forward = s.forward; hero.position = s.position;
             trackedMissionId = s.tracked ?? ""; autoMissionId = s.following ?? "";

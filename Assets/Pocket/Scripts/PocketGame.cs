@@ -74,7 +74,7 @@ namespace PocketDungeon
             if (atlas != null) return;
             atlas=JsonUtility.FromJson<AtlasData>(Resources.Load<TextAsset>("Pocket/Atlas").text);
             foreach(var b in atlas.books)MirrorToGodotView(b);
-            journal=Journal.Read(); Journal.BeforeWrite=RefreshRun;
+            journal=Journal.Read(); MigrateJournalGrimoires(journal); Journal.BeforeWrite=RefreshRun;
             sounds=gameObject.AddComponent<AudioSource>();
             view=new GameObject("Câmera",typeof(Camera),typeof(AudioListener)).GetComponent<Camera>();
             view.fieldOfView=49;
@@ -212,7 +212,8 @@ namespace PocketDungeon
             selectedBook=index; book=atlas.books[index]; theme=Array.Find(atlas.themes,t=>t.id==book.theme);
             ClearWorld(); board=new Board(book);
             mode=1; time=0; fighting=-1; currentArea=0; action=0; skillTimerReset();
-            maxHealth=journal.MaxHealth; health=maxHealth; special=0; won=false; forward=Vector3.forward;
+            runArm=journal.arm; runShield=journal.shield; runGrimoire=MigrateGrimoireId(journal.grimoire);
+            maxHealth=EffMaxHealth(); health=maxHealth; special=0; won=false; forward=Vector3.forward;
             ResetV18Effects();
             BuildMap();
             BuildTileSpikes();
@@ -221,7 +222,7 @@ namespace PocketDungeon
             costume=NativeModel("models/guardian",hero.position,hero,1f,0)?.transform;
             if(!costume)costume=Box("Viajante",hero.position+Vector3.up*.86f,new Vector3(.65f,1.72f,.55f),Ink("DFBA76"),hero).transform;
             else { SetupCharacterAnim(costume.gameObject,true); PlayHero("Idle_A", 1f, true); }
-            runArm=journal.arm; runShield=journal.shield; runGrimoire=journal.grimoire;
+            runArm=journal.arm; runShield=journal.shield; runGrimoire=MigrateGrimoireId(journal.grimoire);
             RefreshHeroWeapons();
             if(journal.skin>0 && new MockPocketStore(false).Unlocked("dlc.skin.capas_biblioteca"))
             {

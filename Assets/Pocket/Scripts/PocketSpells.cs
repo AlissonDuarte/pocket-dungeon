@@ -107,7 +107,7 @@ namespace PocketDungeon
             SpellBurst(hero.position, colour, 2.6f);
         }
 
-        float SpellPower => journal.Damage * journal.Magic;
+        float SpellPower => EffDamage() * EffMagic();
 
         void UpdateSpells(float dt)
         {
@@ -303,6 +303,23 @@ namespace PocketDungeon
                 }
             }
             Vector3 root = weapon.TransformPoint(0, bladeFrom, 0), tip = weapon.TransformPoint(0, bladeTo, 0);
+            bool isBow = Kind == ArmKind.Bow;
+            if (isBow)
+            {
+                // No arco, mantém apenas brasas sutis na empunhadura/ponta sem criar uma barra/orbe de fogo sobre o arco.
+                bladeCore.enabled = false;
+                bladeLight.transform.position = weapon.position;
+                bladeLight.intensity = 1.4f + Mathf.PerlinNoise(Time.time * 10, 0) * .6f;
+                bladeClock += dt * 22;
+                while (bladeClock >= 1)
+                {
+                    bladeClock--;
+                    var at = weapon.position + Random.insideUnitSphere * .18f;
+                    if (Random.value < .45f) Puff(bladeEmbers, at, Vector3.up * Random.Range(.4f, 1.1f));
+                }
+                return;
+            }
+            bladeCore.enabled = true;
             bladeCore.SetPosition(0, root); bladeCore.SetPosition(1, Vector3.Lerp(root, tip, .5f)); bladeCore.SetPosition(2, tip);
             bladeCore.widthMultiplier = 1 + Mathf.Sin(Time.time * 24) * .16f;
             bladeLight.transform.position = Vector3.Lerp(root, tip, .62f);

@@ -35,62 +35,121 @@ namespace PocketDungeon
 
         sealed class Ware
         {
-            public string id, name, model, tint, text;
+            public string id, name, model, tint, text, grimoireKey, grimoireTag;
             public int price, tier, kind; // kind: 0-9 arma, ShieldTab escudo, GrimoireTab grimório
+            public int str, dex, spd, vit, focus;
+            public float cdr, grimoireCd;
         }
 
         const int ShieldTab = 10, GrimoireTab = 11;
         static List<Ware> wares;
         static List<Ware> Wares => wares ??= BuildWares();
 
+        static readonly Dictionary<string, string> LegacyGrimoireMap = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["11:Grimório das Brasas"] = "11:Lança do Alvorecer",
+            ["11:Grimório do Inverno"] = "11:Correntes do Selo",
+            ["11:Grimório do Jardineiro"] = "11:Jardim das Flores",
+            ["11:Grimório do Vigia"] = "11:Muralha de Prisma",
+            ["11:Grimório do Ladrão"] = "11:Eco de Luz",
+            ["11:Grimório da Margem"] = "11:Passo de Pluma",
+        };
+
+        internal static string MigrateGrimoireId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "";
+            return LegacyGrimoireMap.TryGetValue(id, out var mapped) ? mapped : id;
+        }
+
+        static void MigrateJournalGrimoires(Journal j)
+        {
+            if (j == null) return;
+            j.grimoire = MigrateGrimoireId(j.grimoire);
+            if (j.armory != null && j.armory.Length > 0)
+            {
+                var next = new List<string>(j.armory.Length);
+                foreach (var entry in j.armory)
+                {
+                    string m = MigrateGrimoireId(entry);
+                    if (!string.IsNullOrEmpty(m) && !next.Contains(m)) next.Add(m);
+                }
+                j.armory = next.ToArray();
+            }
+        }
+
         static List<Ware> BuildWares()
         {
             var list = new List<Ware>();
-            void Add(int kind, string name, string model, string tint, int price, string text = null) =>
-                list.Add(new Ware { id = kind + ":" + name, name = name, model = model, tint = tint, price = price, kind = kind, tier = list.Count(w => w.kind == kind), text = text });
-            Add(0, "Espada de Aço", "sword_B", "C9D6E8", 80);
-            Add(0, "Espada Dourada", "sword_E", "FFD45E", 200);
-            Add(0, "Lâmina Gélida", "sword_C", "8FD8FF", 350);
-            Add(1, "Machado de Lenha", "axe_A", "FFFFFF", 100);
-            Add(1, "Machado de Osso", "axe_B", "D8C3A5", 220);
-            Add(1, "Machado de Brasa", "axe_C", "FF9A5C", 350);
-            Add(2, "Martelo de Ferro", "hammer_A", "FFFFFF", 100);
-            Add(2, "Martelo de Sino", "hammer_B", "C9D6E8", 220);
-            Add(2, "Martelo Solar", "hammer_C", "FFB070", 360);
-            Add(3, "Adagas Gêmeas", "dagger_A", "FFFFFF", 90);
-            Add(3, "Adagas de Prata", "dagger_B", "DCE6F2", 200);
-            Add(3, "Presas de Víbora", "dagger_A", "8FD18A", 340);
-            Add(4, "Lança de Vigia", "spear_A", "FFFFFF", 90);
-            Add(4, "Lança Gélida", "spear_A", "A7DCFF", 200);
-            Add(4, "Lança do Sol", "spear_A", "FFD45E", 340);
-            Add(5, "Alabarda", "halberd", "FFFFFF", 100);
-            Add(5, "Alabarda Rubra", "halberd", "FF9A5C", 220);
-            Add(5, "Alabarda Arcana", "halberd", "C79BEA", 350);
-            Add(6, "Arco Curto", "bow_A_withString", "FFFFFF", 90);
-            Add(6, "Arco Longo", "bow_B_withString", "FFFFFF", 200);
-            Add(6, "Arco Dourado", "bow_A_withString", "FFD45E", 340);
-            Add(7, "Cajado de Aprendiz", "staff_A", "FFFFFF", 100);
-            Add(7, "Cajado do Bosque", "staff_B", "FFFFFF", 220);
-            Add(7, "Cajado Astral", "staff_A", "9FE8E0", 340);
-            Add(8, "Varinha Simples", "wand_A", "FFFFFF", 90);
-            Add(8, "Varinha Gélida", "wand_A", "8FD8FF", 200);
-            Add(8, "Varinha Fênix", "wand_A", "FFB070", 340);
-            Add(9, "Soqueiras", "fistweapon_A", "FFFFFF", 80);
-            Add(9, "Garras de Ferro", "fistweapon_B", "FFFFFF", 200);
-            Add(9, "Punhos do Sol", "fistweapon_B", "FFD45E", 340);
-            Add(ShieldTab, "Broquel", "shield_A", "FFFFFF", 80, "5% menos dano. Guarda perfeita dá 8 de barreira.");
-            Add(ShieldTab, "Escudo de Torre", "shield_B", "FFFFFF", 200, "8% menos dano. Guarda dá 14 de barreira e atordoa mais.");
-            Add(ShieldTab, "Égide Espelhada", "shield_C", "FFFFFF", 340, "10% menos dano. Guarda dá 20 de barreira e devolve o golpe.");
-            Add(GrimoireTab, "Grimório das Brasas", null, "FF7A38", 250, "Queimaduras duram o dobro.");
-            Add(GrimoireTab, "Grimório do Inverno", null, "8FD8FF", 250, "Inimigos lentos recebem 15% mais dano.");
-            Add(GrimoireTab, "Grimório do Jardineiro", null, "8FD18A", 250, "Orbes de vida aparecem com mais frequência.");
-            Add(GrimoireTab, "Grimório do Vigia", null, "C9D6E8", 250, "Ao entrar em cada sala nova, ganha barreira de 12% da vida.");
-            Add(GrimoireTab, "Grimório do Ladrão", null, "C79BEA", 250, "Esquivar no último instante carrega 35 de especial.");
-            Add(GrimoireTab, "Grimório da Margem", null, "FFD45E", 250, "A primeira bênção de cada partida vale em dobro.");
+            void Add(int kind, string name, string model, string tint, int price, string text = null,
+                int str = 0, int dex = 0, int spd = 0, int vit = 0, int focus = 0, float cdr = 0f,
+                string gKey = null, string gTag = null, float gCd = 0f) =>
+                list.Add(new Ware
+                {
+                    id = kind + ":" + name, name = name, model = model, tint = tint, price = price, kind = kind,
+                    tier = list.Count(w => w.kind == kind), text = text,
+                    str = str, dex = dex, spd = spd, vit = vit, focus = focus, cdr = cdr,
+                    grimoireKey = gKey, grimoireTag = gTag, grimoireCd = gCd
+                });
+            // 0: Espada (dano puro e equilibrado)
+            Add(0, "Espada de Aço", "sword_B", "C9D6E8", 80, "Corte equilibrado e dano puro.");
+            Add(0, "Espada Dourada", "sword_E", "FFD45E", 200, "Lâmina nobre equilibrada.", str: 1);
+            Add(0, "Lâmina Gélida", "sword_C", "8FD8FF", 350, "Fio preciso com toque arcano.", str: 1, focus: 1);
+            // 1: Machado (dano + força)
+            Add(1, "Machado de Lenha", "axe_A", "FFFFFF", 100, str: 1);
+            Add(1, "Machado de Osso", "axe_B", "D8C3A5", 220, str: 2);
+            Add(1, "Machado de Brasa", "axe_C", "FF9A5C", 350, str: 3);
+            // 2: Martelo (força + vigor)
+            Add(2, "Martelo de Ferro", "hammer_A", "FFFFFF", 100, str: 1, vit: 1);
+            Add(2, "Martelo de Sino", "hammer_B", "C9D6E8", 220, str: 2, vit: 1);
+            Add(2, "Martelo Solar", "hammer_C", "FFB070", 360, str: 2, vit: 2);
+            // 3: Adagas (destreza + velocidade)
+            Add(3, "Adagas Gêmeas", "dagger_A", "FFFFFF", 90, dex: 1, spd: 1);
+            Add(3, "Adagas de Prata", "dagger_B", "DCE6F2", 200, dex: 2, spd: 1);
+            Add(3, "Presas de Víbora", "dagger_A", "8FD18A", 340, dex: 3, spd: 2);
+            // 4: Lança (força + destreza)
+            Add(4, "Lança de Vigia", "spear_A", "FFFFFF", 90, str: 1, dex: 1);
+            Add(4, "Lança Gélida", "spear_A", "A7DCFF", 200, str: 1, dex: 2);
+            Add(4, "Lança do Sol", "spear_A", "FFD45E", 340, str: 2, dex: 2);
+            // 5: Alabarda (força + vigor)
+            Add(5, "Alabarda", "halberd", "FFFFFF", 100, str: 1);
+            Add(5, "Alabarda Rubra", "halberd", "FF9A5C", 220, str: 2, vit: 1);
+            Add(5, "Alabarda Arcana", "halberd", "C79BEA", 350, str: 2, vit: 1, focus: 1);
+            // 6: Arco (destreza + velocidade)
+            Add(6, "Arco Curto", "bow_A_withString", "FFFFFF", 90, dex: 1);
+            Add(6, "Arco Longo", "bow_B_withString", "FFFFFF", 200, dex: 2, spd: 1);
+            Add(6, "Arco Dourado", "bow_A_withString", "FFD45E", 340, dex: 3, spd: 1);
+            // 7: Cajado (inteligência + recarga de magias)
+            Add(7, "Cajado de Aprendiz", "staff_A", "FFFFFF", 100, focus: 2, cdr: .06f);
+            Add(7, "Cajado do Bosque", "staff_B", "FFFFFF", 220, focus: 3, cdr: .10f);
+            Add(7, "Cajado Astral", "staff_A", "9FE8E0", 340, focus: 4, cdr: .14f);
+            // 8: Varinha (inteligência + velocidade + recarga)
+            Add(8, "Varinha Simples", "wand_A", "FFFFFF", 90, focus: 1, spd: 1, cdr: .04f);
+            Add(8, "Varinha Gélida", "wand_A", "8FD8FF", 200, focus: 2, spd: 1, cdr: .07f);
+            Add(8, "Varinha Fênix", "wand_A", "FFB070", 340, focus: 3, spd: 2, cdr: .10f);
+            // 9: Punhos (velocidade + vigor)
+            Add(9, "Soqueiras", "fistweapon_A", "FFFFFF", 80, spd: 1, vit: 1);
+            Add(9, "Garras de Ferro", "fistweapon_B", "FFFFFF", 200, spd: 2, vit: 1);
+            Add(9, "Punhos do Sol", "fistweapon_B", "FFD45E", 340, spd: 3, vit: 2);
+            // 10: Escudos (vigor / defesa, só com 1 mão)
+            Add(ShieldTab, "Broquel", "shield_A", "FFFFFF", 80, "5% menos dano. Guarda dá 8 de barreira.", vit: 1);
+            Add(ShieldTab, "Escudo de Torre", "shield_B", "FFFFFF", 200, "8% menos dano. Guarda dá 14 de barreira e atordoa mais.", vit: 2);
+            Add(ShieldTab, "Égide Espelhada", "shield_C", "FFFFFF", 340, "10% menos dano. Guarda dá 20 de barreira e devolve golpe.", vit: 3);
+            // 11: Grimórios (magias ativas estilo Frieren, 1 equipado por vez, botão próprio em combate)
+            Add(GrimoireTab, "Lança do Alvorecer", null, "8FE8FF", 250, "Raio perfurante de luz que atravessa e empurra inimigos.", gKey: "lance", gTag: "ATAQUE", gCd: 9f);
+            Add(GrimoireTab, "Muralha de Prisma", null, "7CC4FF", 250, "Barreira hexagonal por 6 s: absorve e devolve dano.", gKey: "barrier", gTag: "DEFESA", gCd: 12f);
+            Add(GrimoireTab, "Jardim das Flores", null, "88E89A", 250, "Campo de flores por 5 s: cura contínua e limpa veneno/gelo.", gKey: "flowers", gTag: "SUPORTE", gCd: 14f);
+            Add(GrimoireTab, "Correntes do Selo", null, "C79BEA", 250, "Correntes arcanas prendem inimigos por 2,8 s (+25% dano).", gKey: "chains", gTag: "CONTROLE", gCd: 11f);
+            Add(GrimoireTab, "Eco de Luz", null, "FFE07D", 250, "Clone luminoso por 5 s que atrai inimigos e dispara raios.", gKey: "echo", gTag: "UTILIDADE", gCd: 12f);
+            Add(GrimoireTab, "Passo de Pluma", null, "7CF2D4", 250, "Vento prateado por 5 s: +35% vel., +30% ataque e esquiva.", gKey: "feather", gTag: "UTILIDADE", gCd: 10f);
             return list;
         }
 
-        static Ware FindWare(string id) => string.IsNullOrEmpty(id) ? null : Wares.Find(w => w.id == id);
+        static Ware FindWare(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            id = MigrateGrimoireId(id);
+            return Wares.Find(w => w.id == id);
+        }
 
         // Escolhas da partida (salvas em BonusFields).
         string runArm, runShield, runGrimoire;
@@ -99,8 +158,49 @@ namespace PocketDungeon
         ArmType Arm => ArmTypes[(int)Kind];
         float ArmBonus => FindWare(runArm) is { } w ? 1 + w.tier * .05f : 1;
         Ware RunShield => AllowsShield(runArm) ? FindWare(runShield) : null;
-        bool Grimoire(string name) => runGrimoire == GrimoireTab + ":" + name;
-        bool OwnsWare(Ware w) => journal.armory != null && journal.armory.Contains(w.id);
+        Ware RunGrimoireWare => FindWare(runGrimoire);
+        Ware HubGrimoireWare => FindWare(journal?.grimoire);
+        bool OwnsWare(Ware w) => journal.armory != null && journal.armory.Any(x => MigrateGrimoireId(x) == w.id);
+
+        // ---------- Atributos efetivos (base + arma + escudo se 1 mão) ----------
+        int EquipAttr(int index, bool hub = false)
+        {
+            var arm = FindWare(hub ? journal?.arm : runArm);
+            var sh = AllowsShield(hub ? journal?.arm : runArm) ? FindWare(hub ? journal?.shield : runShield) : null;
+            static int Pick(Ware w, int idx) => w == null ? 0 : idx switch { 0 => w.str, 1 => w.dex, 2 => w.spd, 3 => w.vit, 4 => w.focus, _ => 0 };
+            return Pick(arm, index) + Pick(sh, index);
+        }
+        int EffAttr(int index, bool hub = false) => (journal != null ? journal.attributes[index] : 0) + EquipAttr(index, hub);
+        float EquipCdr(bool hub = false) => FindWare(hub ? journal?.arm : runArm)?.cdr ?? 0f;
+        float EffCooldownMult(bool hub = false) => Mathf.Clamp((1f - EffAttr(4, hub) * .03f) * (1f - EquipCdr(hub)), .45f, 1f);
+        float EffMaxHealth(bool hub = false) => (journal?.MaxHealth ?? 100f) + EquipAttr(3, hub) * 14f + EquipAttr(0, hub) * 2f;
+        float EffDamage(bool hub = false)
+        {
+            if (journal == null) return 12f;
+            float baseDmg = 12f + journal.forge[0] * 1.44f + (journal.equippedBook[0] >= 0 ? 1.3f + journal.equippedTier[0] * .45f : 0f);
+            return baseDmg * (1f + EffAttr(0, hub) * .08f);
+        }
+        float EffMagic(bool hub = false) => 1f + EffAttr(4, hub) * .09f;
+        float EffMove => Mathf.Clamp(5.2f * (1f + EffAttr(2) * .035f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f);
+        float EffRate => Mathf.Min(1.75f, 1f + EffAttr(2) * .05f);
+        float EffArmor => Mathf.Min(.55f, EffAttr(3) * .035f);
+        float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + EquipAttr(1, hub) * .035f);
+
+        static string WareStatsSummary(Ware w)
+        {
+            if (w == null) return "Segue o visual da peça equipada.";
+            if (w.kind == GrimoireTab) return $"[{w.grimoireTag} · {w.grimoireCd:0}s] {w.text}";
+            var parts = new List<string>();
+            if (w.kind < ShieldTab && w.tier > 0) parts.Add($"+{w.tier * 5}% Dano");
+            if (w.str > 0) parts.Add($"+{w.str} Força");
+            if (w.dex > 0) parts.Add($"+{w.dex} Destreza");
+            if (w.spd > 0) parts.Add($"+{w.spd} Vel.");
+            if (w.vit > 0) parts.Add($"+{w.vit} Vigor");
+            if (w.focus > 0) parts.Add($"+{w.focus} Intel.");
+            if (w.cdr > 0) parts.Add($"-{Mathf.RoundToInt(w.cdr * 100)}% Recarga");
+            string stats = parts.Count > 0 ? string.Join(" · ", parts) : "Dano base do tipo";
+            return string.IsNullOrEmpty(w.text) ? stats : $"{stats}\n{w.text}";
+        }
 
         string EquippedWare(Ware w) => w.kind == ShieldTab ? journal.shield : w.kind == GrimoireTab ? journal.grimoire : journal.arm;
 
@@ -136,7 +236,8 @@ namespace PocketDungeon
             var kind = Kind;
             int weapon = journal.weapon;
             bool third = combo == 2;
-            float strength = journal.Damage * (third ? 1.8f : 1) * (blessings.Contains("furia") ? FuryPool : 1) * type.damage * ArmBonus;
+            float baseStat = kind is ArmKind.Staff or ArmKind.Wand ? EffDamage() * Mathf.Lerp(1f, EffMagic(), .5f) : EffDamage();
+            float strength = baseStat * (third ? 1.8f : 1) * (blessings.Contains("furia") ? FuryPool : 1) * type.damage * ArmBonus;
             strength *= 1 + steelStacks * .10f;
 
             if (type.ranged) FireWeapon(kind, strength, third);
@@ -224,12 +325,12 @@ namespace PocketDungeon
         void StrikeFoe(Opponent foe, float strength, bool third, Vector3 direction, ArmKind kind)
         {
             int weapon = journal.weapon;
-            bool crit = UnityEngine.Random.value < Mathf.Min(.6f, journal.Crit + MissionCrit(foe)) + (weapon == 5 && Vector3.Dot(foe.body.forward, direction) > .6f ? .25f : 0);
+            bool crit = UnityEngine.Random.value < Mathf.Min(.65f, EffCrit() + MissionCrit(foe)) + (weapon == 5 && Vector3.Dot(foe.body.forward, direction) > .6f ? .25f : 0);
             crit |= shadowCrit > 0;
-            float damage = strength * (crit ? 1.5f + journal.attributes[1] * .06f : 1);
+            float damage = strength * (crit ? 1.5f + EffAttr(1) * .06f : 1);
             Vector3 hitAt = foe.body ? foe.body.position : hero.position + direction * 1.5f;
             Damage(foe, damage, false, crit);
-            if (spell == SpellBlade) VfxFireBladeHit(hitAt, third || crit);
+            if (spell == SpellBlade && kind != ArmKind.Bow) VfxFireBladeHit(hitAt, third || crit);
             float weight = kind == ArmKind.Hammer || kind == ArmKind.Axe ? 1.4f : kind == ArmKind.Daggers || kind == ArmKind.Fists ? .6f : 1f;
             hitStop = Mathf.Max(hitStop, (crit ? .11f : third ? .08f : .045f) * weight);
             shake = Mathf.Max(shake, (crit ? .3f : third ? .2f : .08f) * weight);
@@ -573,12 +674,13 @@ namespace PocketDungeon
         {
             public Transform body, head, spinRing;
             public TrailRenderer coreTrail, wideTrail, darkTrail;
-            public ParticleSystem sparks;
+            public ParticleSystem sparks, flames;
             public Vector3 direction;
             public float speed, life, damage, blast, charge, ringClock;
             public bool pierce, third;
             public ShotLook look;
             public ArmKind kind;
+            public ArrowEnchant arrowEnchant;
             public readonly HashSet<Opponent> hit = new();
         }
 
@@ -655,13 +757,43 @@ namespace PocketDungeon
             return q;
         }
 
-        void VfxShotMuzzle(Vector3 pos, Vector3 dir, ShotLook look, bool third)
+        void VfxShotMuzzle(Vector3 pos, Vector3 dir, ShotLook look, bool third, ArrowEnchant arrowEnchant = ArrowEnchant.None)
         {
             if (!world) return;
-            Color primary = ShotColour(look), accent = ShotAccent(look), dark = ShotDark(look);
+            Color primary = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).primary : ShotColour(look);
+            Color accent = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).accent : ShotAccent(look);
+            Color dark = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).dark : ShotDark(look);
             float s = third ? 1.32f : 1f;
             Quaternion rot = Quaternion.LookRotation(dir);
             Quaternion ringRot = rot * Quaternion.Euler(90f, 0, 0);
+
+            if (look == ShotLook.Arrow)
+            {
+                // Estalo limpo da corda do arco + anel de vento fino + faíscas na cor do encantamento (nunca orbe).
+                FadeOrientedQuad("ArcoEstaloAnel", pos + dir * .12f, ringRot, new Vector3(.95f * s, 1f, .95f * s),
+                    PocketVfxTex.Ring(), true, Color.Lerp(primary, Color.white, .45f) * 2.1f, .18f, 2.2f);
+                var bowSparks = OneShotFx("VFX_ArcoDisparo", pos, true, EmberStreakTexture(), .42f);
+                if (bowSparks)
+                {
+                    var bm = bowSparks.main; bm.maxParticles = 12; bm.gravityModifier = .25f;
+                    var bc = bowSparks.colorOverLifetime; bc.enabled = true;
+                    bc.color = PocketFx.Fade(Color.white, accent, 1f, .03f, .45f);
+                    var bsz = bowSparks.sizeOverLifetime; bsz.enabled = true;
+                    bsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                    var br = bowSparks.GetComponent<ParticleSystemRenderer>();
+                    br.renderMode = ParticleSystemRenderMode.Stretch; br.lengthScale = 2.4f; br.velocityScale = .12f;
+                    for (int i = 0; i < (arrowEnchant != ArrowEnchant.None ? 10 : 6); i++)
+                    {
+                        var cone = Quaternion.Euler(UnityEngine.Random.Range(-14f, 14f), UnityEngine.Random.Range(-22f, 22f), 0) * dir;
+                        bm.startLifetime = UnityEngine.Random.Range(.12f, .24f);
+                        bm.startSize = UnityEngine.Random.Range(.10f, .18f) * s;
+                        Puff(bowSparks, pos, cone * UnityEngine.Random.Range(4.0f, 7.6f));
+                    }
+                }
+                if (arrowEnchant != ArrowEnchant.None)
+                    FadeFlashLight(pos + Vector3.up * .2f, primary, 3.6f * s, 2.4f, .14f);
+                return;
+            }
 
             // 1. Gêmeo escuro + cone direcional de disparo + anel vertical de boca.
             FadeOrientedQuad("DisparoSombra", pos + dir * .45f - Vector3.up * .04f, rot, new Vector3(1.55f * s, 1f, 2.05f * s),
@@ -673,12 +805,7 @@ namespace PocketDungeon
 
             // 2. Assinatura visual própria por arma no momento do disparo.
             Vector3 feet = new Vector3(pos.x, hero ? hero.position.y + .09f : pos.y - 1f, pos.z);
-            if (look == ShotLook.Arrow)
-            {
-                FadeArc(feet - dir * .35f, rot, 1.85f * s, .55f, 1.15f, 135f, PocketVfxTex.SlashArc(), true, primary * 2.1f, .26f, 1.35f);
-                FadeQuad(pos, VfxPackTex("star_08"), new Color(2.8f, 2.35f, .95f, 1f), 1.65f * s, .20f, 2.2f, false);
-            }
-            else if (look == ShotLook.Orb)
+            if (look == ShotLook.Orb)
             {
                 FadeQuad(feet, RuneTexture(), primary * 2.35f, 2.35f * s, .34f, 1.35f);
                 FadeQuad(pos, VfxPackTex("flare_01"), Color.Lerp(primary, Color.white, .45f) * 2.5f, 2.15f * s, .24f, 2.4f, false);
@@ -711,10 +838,12 @@ namespace PocketDungeon
             FadeFlashLight(pos + Vector3.up * .25f, primary, 5.2f * s, third ? 4.2f : 3.2f, .20f);
         }
 
-        void VfxShotImpact(Vector3 hitPos, Vector3 dir, ShotLook look, bool third, float blast)
+        void VfxShotImpact(Vector3 hitPos, Vector3 dir, ShotLook look, bool third, float blast, ArrowEnchant arrowEnchant = ArrowEnchant.None)
         {
             if (!world) return;
-            Color primary = ShotColour(look), accent = ShotAccent(look), dark = ShotDark(look);
+            Color primary = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).primary : ShotColour(look);
+            Color accent = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).accent : ShotAccent(look);
+            Color dark = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).dark : ShotDark(look);
             float baseY = hero ? hero.position.y : hitPos.y - 1.05f;
             if (board != null) baseY = board.Height(hitPos.x, hitPos.z);
             Vector3 floor = new Vector3(hitPos.x, baseY + .10f, hitPos.z);
@@ -782,12 +911,12 @@ namespace PocketDungeon
 
             if (look == ShotLook.Arrow || look == ShotLook.Knife)
             {
-                // Cone perfurante de saída + anel vertical de choque.
-                FadeOrientedQuad("ImpactoFlechaCone", chest + dir * .55f, rot, new Vector3(1.35f * s, 1f, 2.35f * s),
-                    SpearLanceTexture(), true, primary * 2.65f, .24f, 1.85f);
-                FadeOrientedQuad("ImpactoFlechaAnel", chest, rot * Quaternion.Euler(90f, 0, 0), new Vector3(1.55f * s, 1f, 1.55f * s),
-                    PocketVfxTex.Ring(), true, Color.Lerp(primary, Color.white, .45f) * 2.6f, .24f, 3.2f);
-                FadeQuad(chest, VfxPackTex("star_08"), new Color(2.9f, 2.35f, .9f, 1f), 2.05f * s, .18f, 2.6f, false);
+                // Estalo perfurante de impacto da flecha; se encantada com Brasa, adiciona labareda de queimadura.
+                FadeOrientedQuad("ImpactoFlechaAnel", chest, rot * Quaternion.Euler(90f, 0, 0), new Vector3(1.15f * s, 1f, 1.15f * s),
+                    PocketVfxTex.Ring(), true, Color.Lerp(primary, Color.white, .45f) * 2.4f, .22f, 2.8f);
+                FadeQuad(chest, VfxPackTex("star_08"), primary * 2.6f, 1.45f * s, .16f, 2.2f, false);
+                if (look == ShotLook.Arrow && arrowEnchant == ArrowEnchant.Fire)
+                    VfxFireBladeHit(new Vector3(hitPos.x, baseY, hitPos.z), third);
             }
             else
             {
@@ -825,6 +954,7 @@ namespace PocketDungeon
         void RetireShot(Shot s)
         {
             if (s.sparks) { s.sparks.Stop(); Destroy(s.sparks.gameObject, .65f); }
+            if (s.flames) { s.flames.Stop(); Destroy(s.flames.gameObject, .65f); }
             if (!s.body) return;
             if (s.head)
             {
@@ -852,42 +982,52 @@ namespace PocketDungeon
             go.transform.SetParent(world, false);
             go.transform.position = hero.position + Vector3.up * 1.12f + direction * .72f;
             go.transform.rotation = Quaternion.LookRotation(direction);
-            Color primary = ShotColour(look), accent = ShotAccent(look), dark = ShotDark(look);
+            ArrowEnchant arrowEnchant = look == ShotLook.Arrow ? CurrentArrowEnchant() : ArrowEnchant.None;
+            Color primary = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).primary : ShotColour(look);
+            Color accent = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).accent : ShotAccent(look);
+            Color dark = look == ShotLook.Arrow ? ArrowEnchantColors(arrowEnchant).dark : ShotDark(look);
             float mult = third ? 1.28f : 1f;
 
-            // Rastro triplo: gêmeo escuro por baixo (silhueta em qualquer piso) + fita larga texturizada + fio branco-quente.
-            float wideW = (look == ShotLook.Orb ? 1.05f : look == ShotLook.Arcane ? .78f : look == ShotLook.Spark ? .68f : .62f) * mult;
-            float trailTime = look == ShotLook.Orb ? .34f : .26f;
-            var darkTrail = MakeShotTrail(go.transform, "RastroSombra", false, ShotRibbonTexture(), trailTime * .92f, wideW * 1.24f,
-                new Color(dark.r, dark.g, dark.b, .72f), new Color(dark.r, dark.g, dark.b, 0f), new Vector3(0, -.04f, 0));
+            // Rastro triplo: para flecha é fino e aerodinâmico (nunca uma orbe); para magias é amplo.
+            float wideW = look == ShotLook.Arrow
+                ? (arrowEnchant != ArrowEnchant.None ? .32f : .22f) * mult
+                : (look == ShotLook.Orb ? 1.05f : look == ShotLook.Arcane ? .78f : look == ShotLook.Spark ? .68f : .42f) * mult;
+            float trailTime = look == ShotLook.Orb ? .34f : look == ShotLook.Arrow ? .22f : .26f;
+            var darkTrail = MakeShotTrail(go.transform, "RastroSombra", false, ShotRibbonTexture(), trailTime * .92f, wideW * 1.22f,
+                new Color(dark.r, dark.g, dark.b, .65f), new Color(dark.r, dark.g, dark.b, 0f), new Vector3(0, -.03f, 0));
             var wideTrail = MakeShotTrail(go.transform, "RastroEnergia", true, ShotRibbonTexture(), trailTime, wideW,
-                new Color(primary.r * 1.6f, primary.g * 1.6f, primary.b * 1.6f, .96f), new Color(accent.r * 1.3f, accent.g * 1.3f, accent.b * 1.3f, 0f), Vector3.zero);
-            var coreTrail = MakeShotTrail(go.transform, "RastroNucleo", true, PocketFx.SoftDot(), trailTime * .75f, wideW * .36f,
-                Color.Lerp(primary, Color.white, .72f) * 2.1f, new Color(primary.r, primary.g, primary.b, 0f), new Vector3(0, .02f, 0));
+                new Color(primary.r * 1.55f, primary.g * 1.55f, primary.b * 1.55f, .94f), new Color(accent.r * 1.25f, accent.g * 1.25f, accent.b * 1.25f, 0f), Vector3.zero);
+            var coreTrail = MakeShotTrail(go.transform, "RastroNucleo", true, PocketFx.SoftDot(), trailTime * .75f, wideW * .34f,
+                Color.Lerp(primary, Color.white, .75f) * 2.0f, new Color(primary.r, primary.g, primary.b, 0f), new Vector3(0, .02f, 0));
 
             var head = new GameObject("Cabeca").transform;
             head.SetParent(go.transform, false);
             Transform spinRing = null;
+            ParticleSystem flames = null;
 
-            if (look == ShotLook.Arrow || look == ShotLook.Knife)
+            if (look == ShotLook.Arrow)
             {
-                var asset = Resources.Load<GameObject>("Pocket/Models/weapons/" + (look == ShotLook.Arrow ? "arrow_A" : "dagger_B"));
+                // Flecha 3D real orientada ao longo do voo (+Z), sem orbe nem quad gigante cobrindo a flecha.
+                BuildArrow3D(head, 2.05f * mult, arrowEnchant);
+                if (arrowEnchant == ArrowEnchant.Fire)
+                    flames = Tongues("VFX_FlechaChamas", .24f, .46f * mult, 36);
+            }
+            else if (look == ShotLook.Knife)
+            {
+                var asset = Resources.Load<GameObject>("Pocket/Models/weapons/dagger_B");
                 if (asset)
                 {
                     var model = Instantiate(asset, head, false);
                     model.transform.localRotation = Quaternion.Euler(90, 0, 0);
-                    model.transform.localScale *= (look == ShotLook.Arrow ? 1.85f : 1.15f) * mult;
+                    model.transform.localScale *= 1.15f * mult;
                     var texture = Resources.Load<Texture2D>("Pocket/Models/weapons/weapons_bits_texture");
                     foreach (var renderer in model.GetComponentsInChildren<Renderer>())
                         renderer.sharedMaterials = renderer.sharedMaterials.Select(_ => WeaponMaterial("shot", texture, Color.white, null)).ToArray();
                 }
-                // Ponta de energia luminosa + gêmeo escuro para a flecha/adaga brilhar na tela do celular.
                 AddHeadQuad(head, "PontaSombra", new Vector3(0, -.03f, .15f), Quaternion.identity,
-                    new Vector3(1.25f * mult, 1f, 2.05f * mult), SpearLanceTexture(), false, dark);
-                AddHeadQuad(head, "PontaEnergia", new Vector3(0, .01f, .20f), Quaternion.identity,
-                    new Vector3(.98f * mult, 1f, 2.15f * mult), SpearLanceTexture(), true, primary * 2.45f);
-                AddHeadQuad(head, "PontaNucleo", new Vector3(0, .03f, .42f), Quaternion.identity,
-                    new Vector3(.45f * mult, 1f, 1.35f * mult), SpearLanceTexture(), true, new Color(2.85f, 2.65f, 1.85f, 1f));
+                    new Vector3(.95f * mult, 1f, 1.55f * mult), SpearLanceTexture(), false, dark);
+                AddHeadQuad(head, "PontaEnergia", new Vector3(0, .01f, .18f), Quaternion.identity,
+                    new Vector3(.75f * mult, 1f, 1.65f * mult), SpearLanceTexture(), true, primary * 2.35f);
             }
             else if (look == ShotLook.Orb)
             {
@@ -934,10 +1074,10 @@ namespace PocketDungeon
                 body = go.transform, head = head, spinRing = spinRing,
                 coreTrail = coreTrail, wideTrail = wideTrail, darkTrail = darkTrail,
                 direction = direction, speed = speed, life = life, damage = damage, pierce = pierce, third = third,
-                blast = blast, charge = charge, look = look, kind = kind ?? Kind,
-                sparks = Stream("VFX_TiroFaiscas", "star_04", Color.Lerp(primary, Color.white, .6f), accent, .38f, .28f * mult, .55f, .08f, 28)
+                blast = blast, charge = charge, look = look, kind = kind ?? Kind, arrowEnchant = arrowEnchant, flames = flames,
+                sparks = Stream("VFX_TiroFaiscas", "star_04", Color.Lerp(primary, Color.white, .6f), accent, .32f, (look == ShotLook.Arrow ? .18f : .28f) * mult, .55f, .08f, 28)
             });
-            VfxShotMuzzle(go.transform.position, direction, look, third);
+            VfxShotMuzzle(go.transform.position, direction, look, third, arrowEnchant);
         }
 
         void UpdateShots(float dt)
@@ -955,14 +1095,16 @@ namespace PocketDungeon
                 s.body.position = to;
                 if (s.spinRing) s.spinRing.Rotate(0f, 340f * dt, 0f, Space.Self);
                 s.ringClock += dt * s.speed;
-                if (s.ringClock >= 2.1f)
+                if (s.ringClock >= 2.1f && s.look != ShotLook.Arrow)
                 {
                     s.ringClock = 0f;
                     FadeOrientedQuad("AnelVentoTiro", to, Quaternion.LookRotation(s.direction) * Quaternion.Euler(90f, 0, 0),
                         Vector3.one * (s.third ? 1.25f : .95f), PocketVfxTex.Ring(), true, ShotColour(s.look) * 2.0f, .20f, 2.4f);
                 }
-                for (int p = 0; p < 2; p++)
-                    Puff(s.sparks, Vector3.Lerp(from, to, p * .5f), -s.direction * 1.2f + UnityEngine.Random.insideUnitSphere * .85f);
+                for (int p = 0; p < (s.look == ShotLook.Arrow ? 1 : 2); p++)
+                    Puff(s.sparks, Vector3.Lerp(from, to, p * .5f), -s.direction * 1.2f + UnityEngine.Random.insideUnitSphere * .65f);
+                if (s.flames)
+                    Puff(s.flames, to + s.direction * .15f, -s.direction * 1.6f + Vector3.up * .45f, 2);
                 if (!gone)
                     foreach (var foe in foes.ToArray())
                     {
@@ -972,7 +1114,9 @@ namespace PocketDungeon
                         if (s.blast > 0) { gone = true; break; }
                         StrikeFoe(foe, s.damage, s.third, s.direction, s.kind);
                         if (s.charge > 0) special = Mathf.Min(100, special + s.damage * .27f * s.charge);
-                        VfxShotImpact(foe.body.position + Vector3.up * 1.0f, s.direction, s.look, s.third, 0);
+                        VfxShotImpact(foe.body.position + Vector3.up * 1.0f, s.direction, s.look, s.third, 0, s.arrowEnchant);
+                        if (s.look == ShotLook.Arrow)
+                            StickArrow(foe.body.position + Vector3.up * 1.02f, s.direction, foe, s.arrowEnchant, s.third);
                         if (!s.pierce) { gone = true; break; }
                     }
                 if (!gone) continue;
@@ -980,13 +1124,16 @@ namespace PocketDungeon
                 {
                     var ground = new Vector3(to.x, hero ? hero.position.y : to.y, to.z);
                     if (board != null) ground.y = board.Height(to.x, to.z);
-                    VfxShotImpact(to, s.direction, s.look, s.third, s.blast);
+                    VfxShotImpact(to, s.direction, s.look, s.third, s.blast, s.arrowEnchant);
                     foreach (var foe in foes.ToArray())
                         if (foe.hp > 0 && foe.body && Distance(foe.body.position, ground) <= s.blast + foe.data.radius)
                             StrikeFoe(foe, s.damage, s.third, Flat(foe.body.position - ground).normalized, s.kind);
                 }
                 else if (hitWall && !hitAny)
-                    VfxShotImpact(to, s.direction, s.look, false, 0);
+                {
+                    VfxShotImpact(to, s.direction, s.look, false, 0, s.arrowEnchant);
+                    if (s.look == ShotLook.Arrow) StickArrow(to, s.direction, null, s.arrowEnchant, s.third);
+                }
                 RetireShot(s);
                 shots.RemoveAt(i);
             }
@@ -1008,6 +1155,8 @@ namespace PocketDungeon
         void ResetArsenal()
         {
             shots.Clear(); groundZones.Clear(); roots.Clear();
+            ResetStuckArrows();
+            ResetActiveGrimoires();
         }
 
         void FirePatch(Vector3 center, float damage)
@@ -1054,6 +1203,8 @@ namespace PocketDungeon
         {
             if (!hero || !world) return;
             UpdateShots(dt);
+            UpdateStuckArrows(dt);
+            UpdateActiveGrimoires(dt);
             foreach (var f in foes.ToArray())
             {
                 if (f.hp <= 0 || !f.body) continue;
@@ -1111,13 +1262,7 @@ namespace PocketDungeon
             }
         }
 
-        // Grimório do Ladrão: a esquiva começou com o golpe quase caindo em cima.
-        void PerfectDodge()
-        {
-            if (!Grimoire("Grimório do Ladrão") || !strikes.Any(s => !s.player && s.delay < .3f && Hits(s, hero.position))) return;
-            special = Mathf.Min(100, special + 35);
-            Say("Esquiva no último instante!", 1f);
-            SpellBurst(hero.position, new Color(.7f, .45f, 1f), 1.8f);
-        }
+        // Esquiva no último instante (mantido como gancho de feedback).
+        void PerfectDodge() { }
     }
 }

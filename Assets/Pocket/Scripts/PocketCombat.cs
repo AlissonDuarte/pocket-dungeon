@@ -76,9 +76,10 @@ namespace PocketDungeon
             bool dodge=touchDodge||(kb!=null&&(kb.spaceKey.wasPressedThisFrame||kb.lKey.wasPressedThisFrame))||(pad!=null&&pad.buttonSouth.wasPressedThisFrame);
             bool charge=touchSpecial||(kb!=null&&kb.iKey.wasPressedThisFrame)||(pad!=null&&pad.buttonNorth.wasPressedThisFrame);
             bool use=touchUse||(kb!=null&&kb.eKey.wasPressedThisFrame)||(pad!=null&&pad.rightShoulder.wasPressedThisFrame);
-            touchSkill=touchDodge=touchSpecial=touchUse=false;
+            bool castGrim=touchGrimoire||(kb!=null&&(kb.rKey.wasPressedThisFrame||kb.uKey.wasPressedThisFrame))||(pad!=null&&pad.leftShoulder.wasPressedThisFrame);
+            touchSkill=touchDodge=touchSpecial=touchUse=touchGrimoire=false;
             // The toad cannot fight, but keeps the dodge and its invincibility.
-            if(toadTime>0)attackHeld=skill=charge=false;
+            if(toadTime>0)attackHeld=skill=charge=castGrim=false;
             cooldown-=dt; dodgeDelay-=dt;invincible-=dt;comboTime-=dt;poison-=dt;chill-=dt;
             if(poisonProof>0)poison=0;
             if(freezeProof>0)chill=0;
@@ -90,12 +91,12 @@ namespace PocketDungeon
                 if(dodge&&dodgeDelay<=0)
                 {
                     action=3;actionTime=.24f;invincible=.34f;
-                    dodgeDelay=1.1f*(1-journal.attributes[2]*.035f)*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1);
+                    dodgeDelay=1.1f*(1-EffAttr(2)*.035f)*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1)*(grimoireBuffTime>0?.5f:1f);
                     dash=move.sqrMagnitude>.02f?move.normalized:forward;
                     forward=dash;
                     PerfectDodge();
                     // Rastro Volátil deixa fogo no chão; Casca Viva dá um pequeno escudo.
-                    if(journal.nodes[2]>0)for(int n=0;n<4;n++)FirePatch(Move(hero.position,dash*(n*.85f)),journal.Damage*journal.Magic*.3f);
+                    if(journal.nodes[2]>0)for(int n=0;n<4;n++)FirePatch(Move(hero.position,dash*(n*.85f)),EffDamage()*EffMagic()*.3f);
                     if(journal.nodes[10]>0){barrier=Mathf.Max(barrier,10);VfxShieldAbsorb(hero.position,perfectBlock:false);}
                     if(blessings.Contains("gelo"))
                         Schedule(hero.position,Vector3.forward,doubledBlessing=="gelo"?3:2,2,.32f,doubledBlessing=="gelo"?6:3,true,false);
@@ -115,27 +116,31 @@ namespace PocketDungeon
                         VfxSpecialBurst(hero.position,new Color(1f,.85f,.30f),new Color(1f,.45f,.12f),2.3f);
                     }
                 }
+                else if(castGrim&&CanCastGrimoire())
+                {
+                    CastActiveGrimoire();
+                }
                 else if(skill&&cooldown<=0)
                 {
                     if(SkillSlot>0)Cast(SkillSlot,false);
                     else
                     {
-                        action=2;actionTime=1.6f;cooldown=(3.5f+1.6f)*(1-journal.attributes[4]*.03f);
+                        action=2;actionTime=1.6f;cooldown=(3.5f+1.6f)*EffCooldownMult();
                         forward=Aim(move,8);
                         PlayHero("Block",1f,false);
                     }
-                    if(journal.attributes[4]>=5)special=Mathf.Min(100,special+10);
+                    if(EffAttr(4)>=5)special=Mathf.Min(100,special+10);
                 }
                 else if(attackHeld&&(action==0||action==2))
                 {
                     if(comboTime<=0)combo=0;
                     forward=Aim(move,Arm.ranged?9:Mathf.Max(4,Arm.reach+1.2f));
                     action=1;landed=false;
-                    float rate=journal.Rate*(radiant>0?1.30f:1)*Arm.speed;
-                    attackTime=(combo==2 ? .34f:.18f)/rate;
+                    float rate=EffRate*(radiant>0?1.30f:1)*(grimoireBuffTime>0?1.30f:1)*Arm.speed;
+                    attackTime=(Kind==ArmKind.Bow ? .22f : combo==2 ? .34f : .18f)/rate;
                     actionTime=(combo==2 ? .62f:.40f)/rate;
-                    float animSpeed=(combo==2?1.55f:1.35f)*rate;
-                    PlayHero(combo==0?"Attack_A":combo==1?"Attack_B":"Attack_C",animSpeed,true);SfxHeroAttack(Kind, combo==2);
+                    PlayWeaponAttackAnimation(Kind, combo, rate, actionTime, attackTime);
+                    SfxHeroAttack(Kind, combo==2);
                 }
             }
             if(action==0&&move.sqrMagnitude>.02f)forward=move.normalized;
@@ -160,11 +165,11 @@ namespace PocketDungeon
             Vector3 velocity;
             if(action==3) velocity=dash*14f;
             else if(action==4) velocity=dash*17f;
-            else if(action==1) velocity=(!landed ? forward*2.6f : Vector3.zero)+move*(journal.Move*.20f);
-            else if(action==2) velocity=move*(journal.Move*.45f*mudMult*chillMult*sandMult);
+            else if(action==1) velocity=(!landed ? forward*2.6f : Vector3.zero)+move*(EffMove*.20f);
+            else if(action==2) velocity=move*(EffMove*.45f*mudMult*chillMult*sandMult);
             else
             {
-                Vector3 want=move*(journal.Move*mudMult*chillMult*sandMult*heatMult);
+                Vector3 want=move*(EffMove*mudMult*chillMult*sandMult*heatMult);
                 float glideK=onIce ? (selectedBook==4 ? 1.7f : 3.5f) : 30f;
                 heroMomentum=Vector3.Lerp(heroMomentum,want,1f-Mathf.Exp(-glideK*dt));
                 velocity=heroMomentum;
@@ -232,8 +237,8 @@ namespace PocketDungeon
             var target=hero.position+Aim(Vector3.zero,7)*2.2f;
             float[] cds={0,4,3.2f,4.5f,4.5f,3.8f,4,3.2f};
             float[] scales={1,1.9f,1.8f,1.4f,2,1.8f,2.2f,1.55f};
-            if(!ultimate)cooldown=cds[slot]*(1-journal.attributes[4]*.03f);
-            float damage=journal.Damage*journal.Magic*(ultimate?3.6f:scales[slot]);
+            if(!ultimate)cooldown=cds[slot]*EffCooldownMult();
+            float damage=EffDamage()*EffMagic()*(ultimate?3.6f:scales[slot]);
             if(!ultimate&&grimoireTime>0){damage*=2;cooldown*=.6f;}
             ApplySpell(slot,ultimate,target,damage);
             VfxSpecialBurst(target,ultimate?new Color(1f,.84f,.32f):new Color(.48f,.85f,1f),new Color(.88f,.45f,1f),ultimate?3.2f:2.1f);
@@ -259,9 +264,10 @@ namespace PocketDungeon
                 VfxShieldAbsorb(hero.position,perfectBlock:true);
                 Sfx("hero_block",1f,.97f,1.03f);return;
             }
-            amount*=1-journal.Armor;
+            amount*=1-EffArmor;
             if(RunShield is {} worn)amount*=.95f-worn.tier*.025f;
             if(lanternGuard)amount*=.7f;
+            if(grimoireBarrierTime>0&&foe!=null&&foe.hp>0)Damage(foe,amount*.4f);
             NoteMissionDamage();
             float absorbed=Mathf.Min(barrier,amount);barrier-=absorbed;
             absorbed+=AbsorbOrbShield(amount-absorbed);
@@ -310,8 +316,7 @@ namespace PocketDungeon
             foe.hurtAt=time;
             amount*=MissionDamage(foe);
             if(foe.broken>0)amount*=1.25f;
-            if(foe.slow>0&&Grimoire("Grimório do Inverno"))amount*=1.15f;
-            foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+journal.attributes[4]*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
+            foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+EffAttr(4)*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
             if(!tick)
             {
                 SfxMonsterHit();

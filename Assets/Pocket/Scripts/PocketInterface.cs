@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -23,7 +24,7 @@ namespace PocketDungeon
         readonly Color golden=new(.94f,.75f,.42f);
         readonly Color plate=new(1f,1f,1f,.90f);
         readonly Color buttonInk=new(1f,1f,1f,.95f);
-        static readonly string[] Attributes={"Força","Agilidade","Velocidade","Vigor","Foco"};
+        static readonly string[] Attributes={"Força","Destreza","Velocidade","Vigor","Inteligência"};
         static readonly string[] Schools={"Elemental","Arcana","Natural","Luz","Sombra"};
         static readonly string[,] Talents={
             {"Gume Elemental","Orbe Bifásico","Rastro Volátil","Cataclismo"},
@@ -196,18 +197,26 @@ namespace PocketDungeon
             ClearUI(); var body=Panel(1160,726);
             Label("Build do Viajante",body,36,20,760,56,38,parchment,true);
             Label($"{journal.attributesFree} PA    {journal.talentsFree} PT    {journal.ink} Tinta",body,38,82,820,34,22,golden);
-            Label("Atributos físicos",body,38,132,390,38,25,parchment,true);
+            Label("Atributos do herói",body,38,132,390,38,25,parchment,true);
             for(int i=0;i<5;i++)
             {
-                int id=i;float y=182+i*64;
-                Label($"{Attributes[i]}  {journal.attributes[i]}/10",body,38,y,270,48,22,parchment,true);
-                var add=UI("+",body,324,y,68,48,()=>{
+                int id=i;float y=182+i*56;
+                int bonus=EquipAttr(i, hub:true);
+                string statText=bonus>0?$"{Attributes[i]}  {journal.attributes[i]}/10  (+{bonus})":$"{Attributes[i]}  {journal.attributes[i]}/10";
+                Label(statText,body,38,y,280,44,20,bonus>0?golden:parchment,true);
+                var add=UI("+",body,324,y,68,44,()=>{
                     if(journal.attributesFree<=0||journal.attributes[id]>=10)return;
                     journal.attributesFree--;journal.attributes[id]++;journal.Write();DrawBuild();
-                },size:26);
+                },size:24);
                 add.interactable=journal.attributesFree>0&&journal.attributes[i]<10;
             }
-            Label($"Vida {journal.MaxHealth:0}    Dano {journal.Damage:0.0}    Crítico {journal.Crit:P0}",body,38,516,520,42,18,golden);
+            Label($"Vida {EffMaxHealth(true):0}   Dano {EffDamage(true):0.0}   Crít {EffCrit(true):P0}   Magia {EffMagic(true):0.00}x",body,38,468,390,34,16,golden);
+            // Grimório ativo: escolha/equipa diretamente na tela do personagem.
+            var curGrim = HubGrimoireWare;
+            UI("Grimório · " + (curGrim != null ? curGrim.name : "Nenhum"), body, 38, 506, 354, 42, CycleGrimoire,
+                curGrim != null ? Color.Lerp(Color.white, Ink(curGrim.tint), .35f) : (Color?)null, 15);
+            Label(curGrim != null ? $"[{curGrim.grimoireTag} · {curGrim.grimoireCd * EffCooldownMult(true):0.0}s] {curGrim.text}" : "Toque para escolher uma magia ativa de grimório.",
+                body, 38, 548, 380, 32, 13, new Color(.84f, .80f, .92f));
             Label("Escolas de magia",body,432,130,688,38,25,parchment,true);
             for(int i=0;i<5;i++)
             {
@@ -244,7 +253,24 @@ namespace PocketDungeon
         {
             if(id==0)return row==0?"Espada comum":row==1?"Guarda de Escudo":"Investida";
             if(id<=5)return Talents[id-1,row];
-            return row==1?(id==6?"Quebra-Escudo":"Leque de Adagas"):(id==6?"Terremoto":"Rajada Letal");
+            return row==1?(id==6?"Quebra-Escudo":"Leque de Adagas"):(id==6?"Explosão Arcana":"Rajada Letal");
+        }
+        void CycleGrimoire()
+        {
+            var grims = Wares.Where(w => w.kind == GrimoireTab && (FreeArsenalTest || OwnsWare(w))).ToList();
+            if (grims.Count == 0) return;
+            string current = MigrateGrimoireId(journal.grimoire);
+            int idx = grims.FindIndex(g => g.id == current);
+            int next = idx + 1;
+            if (next >= grims.Count) journal.grimoire = "";
+            else
+            {
+                var chosen = grims[next];
+                if (!OwnsWare(chosen) && FreeArsenalTest) BuyWare(chosen);
+                else journal.grimoire = chosen.id;
+            }
+            journal.Write();
+            DrawBuild();
         }
         void CycleSlot(int row)
         {

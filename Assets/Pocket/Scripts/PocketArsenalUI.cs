@@ -43,9 +43,9 @@ namespace PocketDungeon
                 Label($"{type.text}  {(type.oneHand ? "Uma mão: aceita escudo." : "Duas mãos: sem escudo.")}", body, 38, 178, 1090, 30, 18, parchment);
             }
             else if (arsenalTab == ShieldTab)
-                Label("Só com arma de uma mão (espada, machado, martelo ou varinha). Toque de novo para tirar.", body, 38, 178, 1090, 30, 18, parchment);
+                Label("Só com arma de uma mão (espada, machado ou varinha). Concede Vigor e defesa.", body, 38, 178, 1090, 30, 18, parchment);
             else
-                Label("Passivos permanentes. Um por partida. Toque de novo para tirar.", body, 38, 178, 1090, 30, 18, parchment);
+                Label("Magias ativas de grimório (1 por partida). Conjuradas pelo botão próprio em combate ou trocadas na tela Build.", body, 38, 178, 1090, 30, 18, parchment);
 
             var list = Wares.Where(w => w.kind == arsenalTab).ToList();
             if (arsenalTab == 0) list.Insert(0, null); // a arma do equipamento, de graça
@@ -74,9 +74,8 @@ namespace PocketDungeon
                 }
                 else Fill(card.transform, 14, 18, 6, 56, Ink(ware.tint));
                 Label(ware?.name ?? "Espada do herói", card.transform, books ? 30 : 12, textY, width - 24, 30, 20, parchment, true, !books);
-                string info = ware == null ? "Segue o visual da peça equipada."
-                    : ware.text ?? (ware.tier == 0 ? "Dano base do tipo." : $"+{ware.tier * 5}% de dano.");
-                Label(info, card.transform, books ? 30 : 12, textY + 34, width - (books ? 44 : 24), 62, 16, new Color(.82f, .78f, .9f), false, !books);
+                string info = WareStatsSummary(ware);
+                Label(info, card.transform, books ? 30 : 12, textY + 34, width - (books ? 44 : 24), 68, 15, new Color(.84f, .80f, .92f), false, !books);
 
                 string action = equipped ? (ware != null && ware.kind >= ShieldTab ? "Equipado · tirar" : "Equipado")
                     : owned ? "Equipar" : WarePrice(ware) == 0 ? "Pegar · grátis" : $"Comprar · {ware.price} ouro";
