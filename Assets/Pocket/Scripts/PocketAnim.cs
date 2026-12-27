@@ -345,6 +345,7 @@ namespace PocketDungeon
         // The clip starts with the wind-up and lands together with the blow.
         void StartWindup(Opponent e)
         {
+            PlayLote1Windup(e);
             if (!e.rigged) return;
             string kind = e.data.attack;
             float total = e.windup + (kind == "shoot" || kind == "lob" ? .5f : .27f);

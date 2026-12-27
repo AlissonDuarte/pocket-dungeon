@@ -49,15 +49,15 @@ namespace PocketDungeon
             Primitive(PrimitiveType.Cylinder, "Base da cela", cell + Vector3.up * .03f, new Vector3(2.1f, .03f, 2.1f), Ink("3E3A40"), bars);
             bool free = false;
             var road = PathBetween(cell, SpotNear(ZoneCenter(8), 8, 5));
-            var walk = Lead(boy, road, 3.2f, 8, () => Talk("Escudeiro", "Cheguei inteiro! Leve um presente para o Rei Esqueleto.",
+            var walk = Lead(boy, road, 3.2f, 8, () => { PlayLote1("squire_talk", 0.86f, 0.98f, 1.02f); Talk("Escudeiro", "Cheguei inteiro! Leve um presente para o Rei Esqueleto.",
                 ("Poção de cura", () => { squireGift = 1; CompleteMission(squire); }),
-                ("Escudo +20", () => { squireGift = 2; CompleteMission(squire); })), true);
+                ("Escudo +20", () => { squireGift = 2; CompleteMission(squire); })); }, true);
             Trigger padlock = null;
             void Release(string line)
             {
                 if (free) return;
                 free = true; Retire(padlock); bars.gameObject.SetActive(false); boy.use = null; boy.prompt = "";
-                walk.active = true; Sfx("scene_door"); Advance(squire, line);
+                walk.active = true; Sfx("scene_door"); PlayLote1("squire_saved", 0.90f, 0.98f, 1.02f); Advance(squire, line);
             }
             padlock = Put(squire, "cadeado", null, cell + new Vector3(0, 0, -1.05f), 1);
             {
@@ -70,15 +70,15 @@ namespace PocketDungeon
             }
             int blows = 0;
             padlock.hit = () => { if (++blows >= 2) Release("Livre! Fique perto dele até a sala segura."); else { Discover(squire, "O cadeado cedeu um pouco."); Sfx("scene_lever"); } };
-            boy.use = () => { if (cleared.Contains(3)) Release("A chave do Carcereiro serviu. Leve-o à sala segura."); else Discover(squire, "Me tira daqui! Bata no cadeado ou traga a chave do Carcereiro."); };
+            boy.use = () => { if (cleared.Contains(3)) Release("A chave do Carcereiro serviu. Leve-o à sala segura."); else { PlayLote1("squire_scared", 0.88f, 0.98f, 1.02f); Discover(squire, "Me tira daqui! Bata no cadeado ou traga a chave do Carcereiro."); } };
 
             var memory = Quest("1.3", "A Lembrança do Aprendiz", "Ache o amuleto no caixão com velas e devolva ao fantasma.", MissionRank.Optional, 2);
             bool amulet = false;
             var ghost = PutNpc(memory, "fantasma", "npc_aprendiz", "worlds/ghost", Spot(1), 1f, 1.85f);
             ghost.use = () =>
             {
-                Sfx("monster_ghost", .74f, .98f, 1.02f);
-                if (!amulet) { Discover(memory, "Meu amuleto ficou no caixão marcado por velas..."); return; }
+                if (!amulet) { PlayLote1("apprentice_ghost_talk", 0.88f, 0.98f, 1.02f); Discover(memory, "Meu amuleto ficou no caixão marcado por velas..."); return; }
+                PlayLote1("apprentice_ghost_farewell", 0.92f, 0.98f, 1.02f);
                 Retire(ghost); undeadBonus = true; CompleteMission(memory); Say("+15% de dano contra mortos-vivos até o fim da fase", 5);
             };
             int marked = UnityEngine.Random.Range(0, 3);
@@ -139,7 +139,7 @@ namespace PocketDungeon
                 noise = Loud ? noise + dt : Mathf.Max(0, noise - dt);
                 if (noise < .35f) return;
                 giant.model.SetActive(false); snore.gameObject.SetActive(false);
-                Fail(sleeper, "O gigante acordou! O baú se trancou."); Ambush(sleeper, bed, "*guerreiro"); Sfx("monster_boss_roar");
+                Fail(sleeper, "O gigante acordou! O baú se trancou."); Ambush(sleeper, bed, "*guerreiro"); PlayLote1("sleeper_wake", 1.02f, 0.98f, 1.02f);
             };
 
 

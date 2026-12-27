@@ -23,7 +23,7 @@ namespace PocketDungeon
             public Vector3 push;
             // Swamp water: called by the water, gives no loot, backs off when the hero leaves it
             public bool summoned, fleeing;
-            public float retreat, hurtAt = -99f;
+            public float retreat, hurtAt = -99f, tauntClock;
             // Presentation only
             public Transform model;
             public bool rigged;
@@ -39,6 +39,7 @@ namespace PocketDungeon
             public float width,length,delay,damage,inner,lead;public Transform fill, prop;
             public bool player, line, blade;
             public StrikeStyle style;
+            public string impactSfx;
         }
         float DamageScale => difficulty switch {1=>1.3f,2=>1.9f,_=>.68f};
         float HealthScale => difficulty switch {1=>1.6f,2=>2.4f,_=>1};
@@ -294,11 +295,14 @@ namespace PocketDungeon
             float hp=data.hp*book.hp*HealthScale*(elite?3.2f:1);
             foe.hp=foe.max=hp;
             foes.Add(foe);
-            if(boss)Sfx("monster_boss_roar");
-            else if(data.id=="bruxa")Sfx("monster_witch_cackle",.86f,.97f,1.03f);
-            else if(hi3d=="mutuca")Sfx("monster_horsefly",.76f,.96f,1.04f);
-            else if(data.id=="fantasma")Sfx("monster_ghost",.82f,.97f,1.03f);
-            else if(data.id is "lodo" or "lodao")Sfx("monster_slime",.76f,.96f,1.04f);
+            if(!TryPlayLote1Spawn(foe))
+            {
+                if(boss)Sfx("monster_boss_roar");
+                else if(data.id=="bruxa")Sfx("monster_witch_cackle",.86f,.97f,1.03f);
+                else if(hi3d=="mutuca")Sfx("monster_horsefly",.76f,.96f,1.04f);
+                else if(data.id=="fantasma")Sfx("monster_ghost",.82f,.97f,1.03f);
+                else if(data.id is "lodo" or "lodao")Sfx("monster_slime",.76f,.96f,1.04f);
+            }
         }
         void Damage(Opponent foe,float amount,bool tick=false,bool crit=false)
         {
@@ -308,7 +312,11 @@ namespace PocketDungeon
             if(foe.broken>0)amount*=1.25f;
             if(foe.slow>0&&Grimoire("Grimório do Inverno"))amount*=1.15f;
             foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+journal.attributes[4]*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
-            if(!tick)SfxMonsterHit();
+            if(!tick)
+            {
+                SfxMonsterHit();
+                if(foe.hp>0)TryPlayLote1Hurt(foe);
+            }
             if(!tick&&foe.model)
             {
                 FlashModel(foe.model,new Color(3.2f,3.2f,3.2f),.09f);
@@ -318,7 +326,8 @@ namespace PocketDungeon
                 if(foe.rigged&&!foe.boss&&foe.windup<=0&&foe.hp>0){foe.flinch=.35f;foe.swing=0;PlayChar(foe.model,"Hit_B",2.4f,true);}
             }
             if(foe.hp>0)return;
-            Sfx(foe.boss?"monster_boss_fall":"monster_death",foe.boss?1f:.94f,foe.boss?1f:.96f,foe.boss?1f:1.04f);
+            if(!TryPlayLote1Death(foe))
+                Sfx(foe.boss?"monster_boss_fall":"monster_death",foe.boss?1f:.94f,foe.boss?1f:.96f,foe.boss?1f:1.04f);
             Fell(foe);
             VfxDeathBurst(foe.body.position,foe.boss||foe.elite);
             Vector3 p=foe.body.position;
@@ -345,9 +354,12 @@ namespace PocketDungeon
                 if(e.boss&&e.phase<3&&e.hp/e.max<(e.phase==1 ? .66f:.33f))
                 {
                     e.phase++;
-                    foreach(var kind in e.data.helpers[e.phase-2].kinds)Spawn(kind,SpawnSpot(fighting));
+                    var helpers=e.data.helpers[e.phase-2].kinds;
+                    foreach(var kind in helpers)Spawn(kind,SpawnSpot(fighting));
+                    PlayLote1BossPhase(e, helpers.Length>0);
                     Say($"{e.data.title} · fase {e.phase}");
                 }
+                UpdateLote1Taunts(e, dt);
                 if(e.emerge>0){e.emerge-=dt;e.rest-=dt;continue;}
                 if(e.jumpTime>0)
                 {
@@ -424,13 +436,14 @@ namespace PocketDungeon
             float dmg=e.data.dmg*book.dmg*DamageScale;
             if(!e.boss)
             {
-                Sfx("monster_attack_warning",.72f,.97f,1.03f);
-                if(e.data.id=="bruxa"&&e.data.attack=="lob")Sfx("monster_witch_potion",.92f,.97f,1.03f);
-                else if(e.data.id=="sapo")Sfx("monster_toad_croak",.84f,.96f,1.04f);
+                Sfx("monster_attack_warning",HasDedicatedAttackVoice(e)?.24f:.72f,.97f,1.03f);
+                PlayLote1AttackRelease(e);
+                if(e.data.id=="sapo")Sfx("monster_toad_croak",.84f,.96f,1.04f);
                 else if(selectedBook==1&&e.data.id=="morcego")Sfx("monster_horsefly",.74f,.96f,1.04f);
                 else if(e.data.id is "lodo" or "lodinho" or "lodao")Sfx("monster_slime",.78f,.96f,1.04f);
                 else if(e.data.id=="fantasma")Sfx("monster_ghost",.80f,.97f,1.03f);
 
+                int before=strikes.Count;
                 if(e.data.attack is "shoot" or "lob")Schedule(e.data.attack=="lob"?e.aim:p,axis,1.1f,e.data.reach,.50f,dmg,false,e.data.attack=="shoot");
                 else if(e.data.attack is "leap" or "jump")
                 {
@@ -440,6 +453,8 @@ namespace PocketDungeon
                     Schedule(e.jumpTo,axis,e.data.attack=="jump"?2.2f:1.45f,2,.33f,dmg,false,false);
                 }
                 else Schedule(p+axis*.85f,axis,e.data.attack=="slam"?2.65f:1.4f,2,.27f,dmg,false,false);
+                string imp=ImpactSfxForEnemy(e);
+                if(!string.IsNullOrEmpty(imp))for(int si=before;si<strikes.Count;si++)strikes[si].impactSfx=imp;
                 return;
             }
             BossAttack(e,p,axis,dmg);
@@ -468,6 +483,7 @@ namespace PocketDungeon
             {
                 var s=strikes[i];s.delay-=dt;if(s.delay>0){UpdateStyledStrike(s);continue;}
                 strikes.RemoveAt(i);if(s.mark)Destroy(s.mark);
+                if(!string.IsNullOrEmpty(s.impactSfx))PlayLote1Impact(s.impactSfx);
                 DetonateStyledStrike(s);
                 if(!s.player)BlastMissionProps(s);
                 if(!s.player&&Hits(s,hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position)))

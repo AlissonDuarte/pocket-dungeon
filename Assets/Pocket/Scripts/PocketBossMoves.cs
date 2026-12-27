@@ -98,7 +98,7 @@ namespace PocketDungeon
                     Schedule(p+axis*.55f,axis,3.1f,0,.65f/haste,damage,false,false);break;
             }
             if(move is "hop" or "dive" && enemy.data.id=="sapo_rei")Sfx("monster_toad_king_jump");
-            else Sfx("monster_boss_roar",.92f,.96f,1.04f);
+            else if(!TryPlayLote1BossPower(enemy, move))Sfx("monster_boss_roar",.92f,.96f,1.04f);
         }
     }
 }

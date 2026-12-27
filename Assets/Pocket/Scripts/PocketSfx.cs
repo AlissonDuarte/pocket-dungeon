@@ -57,7 +57,7 @@ namespace PocketDungeon
         {
             if (sfxVoices == null)
             {
-                sfxVoices = new AudioSource[10];
+                sfxVoices = new AudioSource[24];
                 for (int i = 0; i < sfxVoices.Length; i++)
                 {
                     var go = new GameObject($"SfxVoice_{i}");
@@ -121,6 +121,13 @@ namespace PocketDungeon
             "monster_slime" => 0.14f,
             "monster_ghost" => 0.25f,
             "monster_witch_cackle" => 0.35f,
+            "lote1_hurt_skeleton" => 1.50f,
+            "lote1_hurt_jailer" => 1.50f,
+            "lote1_hurt_king" => 1.50f,
+            "lote1_hurt_witch" => 1.50f,
+            "skeleton_rise" => 0.25f,
+            "skeleton_attack" => 0.16f,
+            "skeleton_death" => 0.12f,
             "trap_spikes" => 0.14f,
             "trap_rocks" => 0.14f,
             "trap_darts" => 0.14f,
