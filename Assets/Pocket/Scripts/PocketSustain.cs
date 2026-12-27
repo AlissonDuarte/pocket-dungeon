@@ -168,7 +168,7 @@ namespace PocketDungeon
                 PopNumber(hero.position + Vector3.up * 2.6f, orbShield - before, OrbBlue, .2f);
                 VfxShieldAbsorb(hero.position, perfectBlock: false);
                 if (costume) FlashModel(costume, new Color(.8f, 1.6f, 3.2f), .25f);
-                Sfx("block");
+                Sfx("hero_shield");
             }
             else
             {
@@ -177,7 +177,7 @@ namespace PocketDungeon
                 PopNumber(hero.position + Vector3.up * 2.6f, health - before, Ink("6BF08A"), .2f);
                 VfxHealBurst(hero.position);
                 if (costume) FlashModel(costume, new Color(3.0f, 1.1f, 1.1f), .25f);
-                Sfx("bless");
+                Sfx("hero_heal");
             }
         }
 
@@ -278,7 +278,7 @@ namespace PocketDungeon
             foe.rest = Mathf.Max(foe.rest, .8f);
             waterSummoned++;
             VfxWaterSplash(point, big: true);
-            Sfx("splash");
+            Sfx("monster_slime", .86f, .96f, 1.04f);
         }
 
         void SinkSummoned(Opponent f)

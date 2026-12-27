@@ -51,7 +51,9 @@ namespace PocketDungeon.Editor
 
         void OnPreprocessAudio()
         {
-            if (!assetPath.StartsWith("Assets/Resources/Pocket/Audio/Music/")) return;
+            bool isMusic = assetPath.StartsWith("Assets/Resources/Pocket/Audio/Music/");
+            bool isAmbLoop = assetPath.StartsWith("Assets/Resources/Pocket/Audio/amb_");
+            if (!isMusic && !isAmbLoop) return;
             var audio = (AudioImporter)assetImporter;
             audio.forceToMono = false;
             audio.loadInBackground = false;

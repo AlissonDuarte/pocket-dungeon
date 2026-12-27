@@ -51,8 +51,8 @@ namespace PocketDungeon
         {
             switch(journal.synergy)
             {
-                case 1 when third: barrier=Mathf.Max(barrier,10);foe.stun=Mathf.Max(foe.stun,.8f);break;
-                case 2 when third: foe.stun=Mathf.Max(foe.stun,1.4f);health=Mathf.Min(MaxNow,health+2);break;
+                case 1 when third: barrier=Mathf.Max(barrier,10);if(foe.hp>0)ApplyFoeStun(foe,.8f);break;
+                case 2 when third: if(foe.hp>0)ApplyFoeStun(foe,1.4f);health=Mathf.Min(MaxNow,health+2);break;
                 case 3 when critical&&foe.hp<foe.max*.35f: Damage(foe,damage*.35f);cooldown-=1.2f;break;
                 case 6 when foe.slow>0&&foe.burn>0: Damage(foe,damage*1.7f);foe.slow=0;break;
                 case 7 when third: foe.mark=4;break;
@@ -73,8 +73,8 @@ namespace PocketDungeon
                     if(ultimate)Schedule(target,aim,3,3,1.3f,damage*.45f,true,false,glacial?StrikeStyle.Ice:StrikeStyle.Fire);
                     foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3))
                     {
-                        if(glacial){if(f.burn>0)Damage(f,journal.Damage*journal.Magic*1.2f);f.slow=2;}
-                        else f.burn=3;
+                        if(glacial){if(f.burn>0)Damage(f,journal.Damage*journal.Magic*1.2f);if(f.hp>0)ApplyFoeSlow(f,2);}
+                        else if(f.hp>0)ApplyFoeBurn(f,3);
                     }
                     break;
                 case 2:
@@ -83,7 +83,7 @@ namespace PocketDungeon
                         foreach(var f in foes.Where(f=>Distance(f.body.position,target)<4))
                         {
                             f.body.position=Move(f.body.position,Flat(target-f.body.position).normalized*1.2f);
-                            f.stun=1.1f;
+                            if(f.hp>0)ApplyFoeStun(f,1.1f);
                         }
                         Schedule(target,aim,4,4,1.1f,damage,true,false);
                     }
@@ -91,17 +91,17 @@ namespace PocketDungeon
                     break;
                 case 3:
                     foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3))
-                    {f.stun=1.8f;f.burn=3;}
+                    {if(f.hp>0){ApplyFoeStun(f,1.8f);ApplyFoeBurn(f,3);}}
                     if(ultimate)
                     {
                         for(int i=0;i<6;i++)Schedule(position,Quaternion.Euler(0,i*60,0)*aim,.7f,9,.35f,damage*.72f,true,true,StrikeStyle.Poison);
-                        health=Mathf.Min(MaxNow,health+12);VfxHealBurst(hero.position);
+                        health=Mathf.Min(MaxNow,health+12);VfxHealBurst(hero.position);Sfx("hero_heal",.85f);
                     }
                     else Schedule(target,aim,3,3,.23f,damage,true,false,StrikeStyle.Poison);
                     break;
                 case 4:
                     if(ultimate){radiant=6;PlayHero("Charge");}
-                    else{Schedule(target,aim,2.4f,2,.30f,damage,true,false,StrikeStyle.Arcane);health=Mathf.Min(MaxNow,health+8*journal.Magic);VfxHealBurst(hero.position);}
+                    else{Schedule(target,aim,2.4f,2,.30f,damage,true,false,StrikeStyle.Arcane);health=Mathf.Min(MaxNow,health+8*journal.Magic);VfxHealBurst(hero.position);Sfx("hero_heal",.85f);}
                     break;
                 case 5:
                     if(ultimate)
@@ -126,7 +126,7 @@ namespace PocketDungeon
                     break;
                 case 6:
                     Schedule(target,aim,ultimate?4.7f:3.2f,3,.30f,damage,true,false);
-                    foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3.2f))f.stun=1.2f;
+                    foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3.2f))if(f.hp>0)ApplyFoeStun(f,1.2f);
                     break;
                 case 7:
                     for(int i=-2;i<=2;i++)Schedule(position,Quaternion.Euler(0,i*13,0)*aim,.46f,7,.13f,damage*.46f,true,true);

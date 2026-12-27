@@ -96,7 +96,7 @@ namespace PocketDungeon
                     if (hide > 0 || index == first) return;
                     pairs.found = true; faces[index].gameObject.SetActive(true); Chime(rune * 2);
                     if (first < 0) { first = index; if (pairs.step == 0) Say(pairs.text, 3); return; }
-                    if (deck[first] % 3 != rune) { wrongA = first; wrongB = index; first = -1; hide = .9f; Sfx("block"); return; }
+                    if (deck[first] % 3 != rune) { wrongA = first; wrongB = index; first = -1; hide = .9f; return; }
                     slabs[first].live = slab.live = false; Tint(disc, hues[rune], true); Tint(slabs[first].model.transform.GetChild(0).gameObject, hues[rune], true);
                     first = -1; Advance(pairs);
                 };
@@ -117,7 +117,7 @@ namespace PocketDungeon
             Model("dungeon/chest", frozen + new Vector3(0, 0, -1.05f), figure.model.transform, .7f, 0);
             figure.hit = () =>
             {
-                Sfx("block"); Burst(frozen + Vector3.up, Ink("CFF2FF"), 7);
+                Sfx("status_freeze"); Burst(frozen + Vector3.up, Ink("CFF2FF"), 7);
                 if (++cracks < 3) { Discover(statue, $"O gelo rachou: {cracks}/3"); return; }
                 Retire(figure);
                 if (Roll(2) == 1) { DropChestLoot(frozen, false); AwardItem(false); CompleteMission(statue); return; }
@@ -153,7 +153,7 @@ namespace PocketDungeon
             Vector3 form = Spot(3), ledge = Spot(4, true); var hops = PathBetween(form, ledge); float drop = 0;
             var bunny = Put(hare, "lebre", null, form, 1); Animal(bunny, "lebre");
             Trigger hoard = null;
-            hoard = Put(hare, "baú da lebre", "dungeon/chest", SpotNear(ledge, 4, 4), .95f, "Abrir baú", () => { Retire(hoard, false); DropChestLoot(hoard.position + Vector3.back * 1.2f, false); CompleteMission(hare); }); Conceal(hoard);
+            hoard = Put(hare, "baú da lebre", "dungeon/chest", SpotNear(ledge, 4, 4), .95f, "Abrir baú", () => { Retire(hoard, false); Sfx("scene_chest"); DropChestLoot(hoard.position + Vector3.back * 1.2f, false); CompleteMission(hare); }); Conceal(hoard);
             var hop = Lead(bunny, hops, 4.2f, 7, () => { Reveal(hoard); Discover(hare, "A lebre achou uma saliência secreta."); }); hop.bob = .7f; hop.lost = 14; WakeGuide(hare, hop, 5);
             hop.pass = leg => { Mote(hops[leg] + Vector3.up * .08f, Ink("F6DFE6"), 8, .3f); };
             hare.tick += dt =>
@@ -204,14 +204,14 @@ namespace PocketDungeon
             foreach (var stop in block.stops)
                 if (board.Tiles.TryGetValue(stop, out var tile) && block.floor.Contains(stop)) { missionSpots.Add(board.Center(tile)); Model("worlds/stones", board.Center(tile), world, 1.25f, 20, maxFootprint: 2.6f); }
             void Restart() { block.cell = block.start; block.moves = 0; block.moving = false; MoveProp(cube, At(block.start)); }
-            var reset = Put(mission, "reiniciar bloco", null, SpotNear(At(block.start), 4, 8), 1, "Reiniciar bloco", () => { Restart(); Sfx("page"); }); Slab(reset, Ink("7C9BB5"), 1.5f);
+            var reset = Put(mission, "reiniciar bloco", null, SpotNear(At(block.start), 4, 8), 1, "Reiniciar bloco", () => { Restart(); Sfx("ui_page"); }); Slab(reset, Ink("7C9BB5"), 1.5f);
             Sign(reset.model.transform, reset.position + Vector3.up * .15f, "R", parchment, .2f, true);
             cube.use = () =>
             {
                 if (block.moving) return;
                 var d = Cardinal(cube.position - hero.position); var end = Slide(block, block.cell, d);
                 if (end == block.cell) { Say("O bloco não anda para esse lado.", 2); return; }
-                block.moves++; block.cell = end; block.motionTo = At(end); block.moving = true; Sfx("dash"); mission.found = true;
+                block.moves++; block.cell = end; block.motionTo = At(end); block.moving = true; Sfx("hero_charge"); mission.found = true;
             };
             mission.target = () => cube.position;
             mission.tick = dt =>
@@ -219,7 +219,7 @@ namespace PocketDungeon
                 if (!block.moving) return;
                 MoveProp(cube, Vector3.MoveTowards(cube.position, block.motionTo, dt * 9));
                 if ((cube.position - block.motionTo).sqrMagnitude > .001f) return;
-                block.moving = false; Sfx("block");
+                block.moving = false; Sfx("trap_rocks", .50f, .95f, 1.05f);
                 if (block.cell == block.plate) { Retire(cube, false); CompleteMission(mission); return; }
                 if (block.moves >= 3) { Restart(); Say("Três movimentos. O bloco voltou ao começo.", 3); }
                 else Say($"Movimento {block.moves}/3", 2);
@@ -266,7 +266,7 @@ namespace PocketDungeon
                 for (int j = 0; j < 3; j++) Primitive(PrimitiveType.Cylinder, "Galho", p + Vector3.up * .09f, new Vector3(.09f, .6f, .09f), Ink("9A6B45"), twig.model.transform).transform.rotation = Quaternion.Euler(0, j * 55, 90);
                 twig.step = () =>
                 {
-                    Retire(twig); Sfx("block"); noise++;
+                    Retire(twig); noise++;
                     if (noise == 2) { Ambush(tracks, hero.position, "lobisomem"); Discover(tracks, "Crac! O lobisomem acordou."); } else Discover(tracks, "Crac! Mais um galho e ele acorda.");
                 };
             }
@@ -312,7 +312,7 @@ namespace PocketDungeon
                 var foe = Ambush(crow, lure, "*minion").FirstOrDefault(); if (foe == null) return;
                 foe.body.position = lure; Reskin(foe, "dungeon/chest", 1.25f);
                 foreach (float x in new[] { -.3f, 0, .3f }) Primitive(PrimitiveType.Cube, "Dente", lure + new Vector3(x, .72f, -.6f), new Vector3(.13f, .22f, .1f), Color.white, foe.body);
-                if (surprise) { foe.hp *= .5f; foe.stun = 3; Sfx("hit"); } else Receive(10, lure, foe);
+                if (surprise) { foe.hp *= .5f; ApplyFoeStun(foe, 3); SfxMonsterHit(); } else Receive(10, lure, foe);
             }
             mimic.use = () => Bite(false); mimic.hit = () => Bite(true);
             crow.tick = dt =>
@@ -320,7 +320,7 @@ namespace PocketDungeon
                 if (Beaten(crow)) { DropChestLoot(lure, true); AwardItem(false); CompleteMission(crow); return; }
                 if (!mimic.live || caws >= 3) return;
                 cawClock -= dt; if (cawClock > 0 || Distance(lure, hero.position) > 7) return;
-                caws++; cawClock = .75f; Sfx("croak"); Say(new string('.', caws) + " Craa!", 1); Burst(lure + Vector3.up * 1.8f, Ink("3B3950"), 4);
+                caws++; cawClock = .75f; Say(new string('.', caws) + " Craa!", 1); Burst(lure + Vector3.up * 1.8f, Ink("3B3950"), 4);
             };
 
             var moths = Quest("6.5", "Mariposas das Árvores Vivas", "As mariposas rodeiam uma árvore que respira.", MissionRank.Secret);
@@ -402,7 +402,7 @@ namespace PocketDungeon
             Vector3 lane = Spot(6, true), pins = SpotNear(lane, 6, 14); var tatu = Put(bowl, "tatu", null, lane, 1); Animal(tatu, "tatu", 1.15f);
             var crates = new List<GameObject>(); foreach (float x in new[] { -.8f, 0, .8f }) crates.Add(Model(x == 0 ? "dungeon/barrel_large" : "dungeon/box_stacked", pins + new Vector3(x, 0, Mathf.Abs(x)), world, 1.2f, x * 30, maxFootprint: 1.1f));
             var ball = Lead(tatu, PathBetween(lane, pins), 11, 999, () => { foreach (var crate in crates) if (crate) crate.SetActive(false); Boom(pins); CompleteMission(bowl); Say("Strike! +75 moedas", 4); }); ball.bob = .25f;
-            tatu.hit = () => { tatu.hit = null; ball.active = true; Sfx("dash"); };
+            tatu.hit = () => { tatu.hit = null; ball.active = true; Sfx("hero_charge"); };
 
             var gold = Quest("7.7", "O Anel no Rio de Lava", "Um anel sussurra o seu nome.", MissionRank.Secret);
             Vector3 rock = Spot(3, true); var band = Put(gold, "anel", null, rock, 1, "Tocar o anel");

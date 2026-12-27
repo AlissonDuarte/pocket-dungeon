@@ -99,7 +99,7 @@ namespace PocketDungeon
             var image=Fill(parent,x,y,w,h,tint,0,1,sp);
             image.raycastTarget=true;
             var button=image.gameObject.AddComponent<Button>();button.targetGraphic=image;
-            if(use!=null)button.onClick.AddListener(()=>use());
+            if(use!=null)button.onClick.AddListener(()=>{Sfx("ui_button",.55f,.98f,1.03f);use();});
             Label(title,image.transform,10,2,w-20,h-4,size,parchment,true,true);
             return button;
         }
@@ -135,7 +135,7 @@ namespace PocketDungeon
                 Label(atlas.books[i].title,card.transform,28,10,446,30,23,ready?parchment:new Color(.72f,.68f,.77f),true);
                 string meta=ready?(journal.best[i]>0?$"Melhor tempo  {System.TimeSpan.FromSeconds(journal.best[i]):mm\\:ss}":"Livro disponível"):"Sele o livro anterior";
                 Label(meta,card.transform,28,43,446,26,16,ready?golden:new Color(.64f,.60f,.70f));
-                if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>OpenBook(id));}
+                if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>{Sfx("ui_page");OpenBook(id);});}
             }
             UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,248,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:18);
             UI("Build",body,300,592,166,62,DrawBuild);

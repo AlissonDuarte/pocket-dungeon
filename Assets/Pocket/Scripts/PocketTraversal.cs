@@ -44,7 +44,7 @@ namespace PocketDungeon
             lastPlate=standing;plateTime=0;
             if(index==plateIndex)
             {
-                plateIndex++;Sfx("coin");
+                plateIndex++;Sfx("ui_coin");
                 if(plateIndex==plateOrder.Length)
                 {
                     foreach(var plate in items.Where(x=>x.area==puzzleArea&&x.kind=="placa"))plate.used=true;
@@ -64,7 +64,7 @@ namespace PocketDungeon
             invincible=rideDuration+.4f;
             if(cart)
                 rideVehicle=Box("Carrinho",hero.position+Vector3.down*.3f,new Vector3(1,.6f,1.5f),Ink("8A6A53"),world);
-            Sfx(cart?"door":"dash");
+            Sfx(cart?"scene_door":"hero_charge");
         }
 
         bool UpdateRide(float dt)

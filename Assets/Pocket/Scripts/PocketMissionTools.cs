@@ -62,9 +62,12 @@ namespace PocketDungeon
                 chimeClip = AudioClip.Create("Sino breve", wave.Length, 1, rate, false);
                 chimeClip.SetData(wave, 0);
             }
+            if (IsSfxMuted()) return;
+            float master = MasterSfxScale();
+            if (master <= 0.0001f) return;
             int[] scale = { 0, 2, 4, 7, 9, 12, 14, 16 };
             chimes.pitch = Mathf.Pow(2, scale[Mathf.Abs(note) % scale.Length] / 12f);
-            chimes.PlayOneShot(chimeClip, .38f);
+            chimes.PlayOneShot(chimeClip, .38f * master);
         }
 
         TextMesh Sign(Transform parent, Vector3 p, string text, Color color, float size = .32f, bool flat = false)
@@ -95,7 +98,7 @@ namespace PocketDungeon
             Trigger prop = null;
             prop = Put(mission, tag, model, p, size, "Pegar", () =>
             {
-                Retire(prop); Burst(p + Vector3.up * .5f, Ink("FFD98A"), 6); Sfx("coin");
+                Retire(prop); Burst(p + Vector3.up * .5f, Ink("FFD98A"), 6); Sfx("ui_coin");
                 Say(line, 3); taken?.Invoke();
             });
             return prop;
@@ -181,7 +184,8 @@ namespace PocketDungeon
             if (s.playing > 0) Tint(s.lamps[s.order[s.playing - 1]], s.colors[s.order[s.playing - 1]], false);
             if (s.playing >= s.order.Length) { s.playing = -1; return; }
             int key = s.order[s.playing++];
-            Tint(s.lamps[key], s.colors[key], true); Chime(key);
+            Tint(s.lamps[key], s.colors[key], true);
+            if (s.mission != null && s.mission.id == "1.4") PlayBellNote(key); else Chime(key);
             Burst(s.keys[key].position + Vector3.up, s.colors[key], 5);
             s.clock = .72f;
         }
@@ -189,7 +193,7 @@ namespace PocketDungeon
         void PressSequence(Sequence s, int key)
         {
             if (s.solved || s.playing >= 0) return;
-            Chime(key);
+            if (s.mission != null && s.mission.id == "1.4") PlayBellNote(key); else Chime(key);
             if (s.order[s.at] != key)
             {
                 s.at = 0; s.mission.step = s.before;
@@ -277,7 +281,7 @@ namespace PocketDungeon
             var note = Label("Rolando...", panel, 24, 292, 512, 38, 24, parchment, true, true);
             dice = new Dice { value = Roll(20), clock = 1.15f, title = title, done = done, face = face, body = die, note = note };
             UI("Continuar", panel, 150, 344, 260, 68, SettleDice, size: 23);
-            Sfx("page");
+            Sfx("ui_page");
         }
 
         Texture2D d20Texture;
@@ -382,7 +386,7 @@ namespace PocketDungeon
             }
             else
             {
-                bar.misses++; Sfx("block");
+                bar.misses++;
                 if (bar.misses >= 3) { CloseBar(false); return; }
                 bar.note.text = $"Quase. Restam {3 - bar.misses} tentativas";
             }
@@ -483,7 +487,7 @@ namespace PocketDungeon
             PlaceDecal("decal_rachadura_pedra", prop.position - side * .9f + Vector3.up * .04f, 1.5f, 0, new Color(1, 1, 1, .7f), prop.model.transform);
             void Open()
             {
-                Retire(prop); Sfx("slam"); Burst(prop.position + Vector3.up, Ink("D9C6A2"), 12);
+                Retire(prop); Sfx("trap_rocks"); Burst(prop.position + Vector3.up, Ink("D9C6A2"), 12);
                 Model("dungeon/chest", p + side * 1.35f, world, .95f, side.x > .5f ? -90 : side.x < -.5f ? 90 : side.z > .5f ? 180 : 0);
                 Lamp(p + side * 1.1f + Vector3.up * 1.6f, Ink("FFD27A"), 5, 2.6f, world);
                 opened();
@@ -608,7 +612,7 @@ namespace PocketDungeon
             prop.use = () =>
             {
                 if (moving || at >= path.Count - 1) return;
-                at++; moving = true; Sfx("block");
+                at++; moving = true; Sfx("scene_lever");
             };
             mission.tick += dt =>
             {

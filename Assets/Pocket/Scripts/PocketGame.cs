@@ -194,6 +194,7 @@ namespace PocketDungeon
             view.transform.SetPositionAndRotation(new Vector3(0f, 5.4f, -8.8f), Quaternion.Euler(21f, 0f, 0f));
             AttachMissionCosmetics(hubHero, true);
             DrawHub();
+            ResetRunSfxState();
             SyncMusicTarget();
         }
 
@@ -231,6 +232,7 @@ namespace PocketDungeon
             visited.Add(0); cleared.Add(0);
             SetupMissions(); WakeResidents();
             BuildPlayUI(); CameraFollow(true);
+            ResetRunSfxState();
             SyncMusicTarget();
         }
         void skillTimerReset()
@@ -245,7 +247,7 @@ namespace PocketDungeon
 
         void Update()
         {
-            if(!captureMode)UpdateMusic(Mathf.Min(Time.unscaledDeltaTime,.05f));
+            if(!captureMode){float udt=Mathf.Min(Time.unscaledDeltaTime,.05f);UpdateMusic(udt);UpdateSfxAndAmbience(udt);}
             if(!captureMode && mode==7){UpdateQuestPanelInput();return;}
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
@@ -376,10 +378,7 @@ namespace PocketDungeon
         }
         static Vector3 Flat(Vector3 v)=>new(v.x,0,v.z);
         static float Distance(Vector3 a,Vector3 b) => Flat(a-b).magnitude;
-        void Sfx(string name)
-        {
-            var clip=Resources.Load<AudioClip>("Pocket/Audio/"+name);
-            if(clip)sounds.PlayOneShot(clip,.36f);
-        }
+        void Sfx(string name, float relativeVolume = 1f, float pitchMin = 1f, float pitchMax = 1f) =>
+            PlaySfx(name, relativeVolume, pitchMin, pitchMax);
     }
 }

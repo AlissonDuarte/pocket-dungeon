@@ -109,7 +109,7 @@ namespace PocketDungeon
 
         void Discover(Mission mission, string line = null)
         {
-            if (!mission.found) { mission.found = true; Sfx("page"); }
+            if (!mission.found) { mission.found = true; Sfx("ui_page"); }
             Say(line ?? mission.text, 4.5f);
         }
 
@@ -137,7 +137,7 @@ namespace PocketDungeon
             if (mission.rank == MissionRank.Mandatory) OpenBossSeal();
             mission.finish?.Invoke();
             Burst(hero.position + Vector3.up, Ink("FFD27A"));
-            Sfx(mission.rank == MissionRank.Mandatory ? "door" : "win");
+            Sfx(mission.rank == MissionRank.Mandatory ? "scene_door" : "ui_quest_complete");
             SaveMissionReward();
         }
 

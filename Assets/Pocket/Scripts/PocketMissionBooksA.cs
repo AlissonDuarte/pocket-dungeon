@@ -22,7 +22,7 @@ namespace PocketDungeon
             lockGate = Put(key, "portão", "dungeon/sword_shield", MainSeal(), 1.1f, "Abrir portão", () =>
             {
                 if (!hasKey) { Discover(key, "Trancado. A chave está no beco leste."); return; }
-                Retire(lockGate); Advance(key);
+                Retire(lockGate); Sfx("scene_door"); Advance(key);
             });
             key.target = () => hasKey ? lockGate.position : ossuary.position;
 
@@ -57,7 +57,7 @@ namespace PocketDungeon
             {
                 if (free) return;
                 free = true; Retire(padlock); bars.gameObject.SetActive(false); boy.use = null; boy.prompt = "";
-                walk.active = true; Sfx("door"); Advance(squire, line);
+                walk.active = true; Sfx("scene_door"); Advance(squire, line);
             }
             padlock = Put(squire, "cadeado", null, cell + new Vector3(0, 0, -1.05f), 1);
             {
@@ -69,7 +69,7 @@ namespace PocketDungeon
                 Primitive(PrimitiveType.Cylinder, "Corrente", lp + Vector3.up * .5f, new Vector3(.05f, .3f, .05f), Ink("6D6A78"), lockRoot);
             }
             int blows = 0;
-            padlock.hit = () => { if (++blows >= 2) Release("Livre! Fique perto dele até a sala segura."); else { Discover(squire, "O cadeado cedeu um pouco."); Sfx("block"); } };
+            padlock.hit = () => { if (++blows >= 2) Release("Livre! Fique perto dele até a sala segura."); else { Discover(squire, "O cadeado cedeu um pouco."); Sfx("scene_lever"); } };
             boy.use = () => { if (cleared.Contains(3)) Release("A chave do Carcereiro serviu. Leve-o à sala segura."); else Discover(squire, "Me tira daqui! Bata no cadeado ou traga a chave do Carcereiro."); };
 
             var memory = Quest("1.3", "A Lembrança do Aprendiz", "Ache o amuleto no caixão com velas e devolva ao fantasma.", MissionRank.Optional, 2);
@@ -77,6 +77,7 @@ namespace PocketDungeon
             var ghost = PutNpc(memory, "fantasma", "npc_aprendiz", "worlds/ghost", Spot(1), 1f, 1.85f);
             ghost.use = () =>
             {
+                Sfx("monster_ghost", .74f, .98f, 1.02f);
                 if (!amulet) { Discover(memory, "Meu amuleto ficou no caixão marcado por velas..."); return; }
                 Retire(ghost); undeadBonus = true; CompleteMission(memory); Say("+15% de dano contra mortos-vivos até o fim da fase", 5);
             };
@@ -89,8 +90,8 @@ namespace PocketDungeon
                 {
                     if (!memory.found) { Say("Um lamento mantém a tampa fechada.", 3); return; }
                     Retire(coffin, false);
-                    if (!right) { Say("Só poeira.", 2); Sfx("block"); return; }
-                    amulet = true; Advance(memory, "Amuleto achado. Volte ao fantasma."); Sfx("coin");
+                    if (!right) { Say("Só poeira.", 2); return; }
+                    amulet = true; Advance(memory, "Amuleto achado. Volte ao fantasma."); Sfx("ui_coin");
                 }, footprint: 2.4f);
                 if (right) Model("dungeon/candle_triple", p + new Vector3(.9f, 0, -.7f), coffin.model.transform, .6f, 0);
             }
@@ -105,7 +106,7 @@ namespace PocketDungeon
                 int index = i; Vector3 p = Spot(3);
                 bellKeys[i] = Put(bells, "sino " + i, null, p, 1, "Tocar sino", () =>
                 {
-                    if (!song.heard) { Discover(bells, "O sino pede uma ordem. Ouça a lápide."); Chime(index); return; }
+                    if (!song.heard) { Discover(bells, "O sino pede uma ordem. Ouça a lápide."); PlayBellNote(index); return; }
                     PressSequence(song, index);
                 });
                 var root = bellKeys[i].model.transform;
@@ -126,7 +127,7 @@ namespace PocketDungeon
             Trigger bounty = null;
             bounty = Put(sleeper, "baú vigiado", "dungeon/chest", SpotNear(bed, 6, 4), .95f, "Abrir devagar", () =>
             {
-                Retire(bounty, false); AwardItem(false); CompleteMission(sleeper); Burst(bounty.position + Vector3.up, Ink("FFD27A"));
+                Retire(bounty, false); Sfx("scene_chest"); AwardItem(false); CompleteMission(sleeper); Burst(bounty.position + Vector3.up, Ink("FFD27A"));
             });
             float noise = 0;
             sleeper.tick = dt =>
@@ -138,7 +139,7 @@ namespace PocketDungeon
                 noise = Loud ? noise + dt : Mathf.Max(0, noise - dt);
                 if (noise < .35f) return;
                 giant.model.SetActive(false); snore.gameObject.SetActive(false);
-                Fail(sleeper, "O gigante acordou! O baú se trancou."); Ambush(sleeper, bed, "*guerreiro"); Sfx("slam");
+                Fail(sleeper, "O gigante acordou! O baú se trancou."); Ambush(sleeper, bed, "*guerreiro"); Sfx("monster_boss_roar");
             };
 
 
@@ -146,7 +147,7 @@ namespace PocketDungeon
             Trigger casket = null; Vector3 shrine = Spot(5);
             casket = Put(golden, "caixão dourado", "bits/coffin_decorated", shrine, 1.05f, "Abrir caixão dourado", () =>
             {
-                casket.use = null; Discover(golden, "Emboscada! Sobreviva."); Ambush(golden, shrine, "rato", "rato", "rato", "morcego", "morcego"); Sfx("door");
+                casket.use = null; Discover(golden, "Emboscada! Sobreviva."); Ambush(golden, shrine, "rato", "rato", "rato", "morcego", "morcego"); Sfx("scene_door");
             }, footprint: 2.6f);
             Tint(Slab(casket, Ink("F2C14E"), 2.7f), Ink("F2C14E"), true);
             TintRenderers(casket.model, Ink("F2C14E")); GoldenCoffinFx(casket.model.transform, shrine);
@@ -175,7 +176,7 @@ namespace PocketDungeon
             Sign(tomb.model.transform, grave + new Vector3(0, .85f, -.42f), "20", Ink("8B2F47"), .11f);
             tomb.hit = () =>
             {
-                Sfx("block"); Burst(grave + Vector3.up, Ink("C9C2B5"), 5);
+                Sfx("trap_rocks", .50f, .95f, 1.05f); Burst(grave + Vector3.up, Ink("C9C2B5"), 5);
                 if (++dice20.step < 3) return;
                 Retire(tomb);
                 Model("dungeon/table_medium_decorated_A", grave, world, 1.05f, 0, maxFootprint: 2.2f);
@@ -255,7 +256,7 @@ namespace PocketDungeon
                 Conceal(pad);
             }
             prize = Put(planks, "baú das pontes", "dungeon/chest", SpotNear(at, 6, 4), .95f, "Abrir baú");
-            prize.use = () => { Retire(prize, false); CompleteMission(planks); };
+            prize.use = () => { Retire(prize, false); Sfx("scene_chest"); CompleteMission(planks); };
             Conceal(prize);
             planks.tick = dt =>
             {
@@ -275,7 +276,7 @@ namespace PocketDungeon
                 journal.gold--; pot.use = null; int luck = Roll(3);
                 CompleteMission(wild); Burst(pot.position + Vector3.up * 1.4f, Ink("A5F25E"), 14);
                 if (luck == 1) { attackTime90 = 90; Say("Fúria borbulhante: +30% de ataque por 90 s", 5); }
-                else if (luck == 2) { health = MaxNow; Say("O caldo curou toda a sua vida", 5); }
+                else if (luck == 2) { health = MaxNow; Sfx("hero_heal"); Say("O caldo curou toda a sua vida", 5); }
                 else { BecomeToad(); Say("Croac! Sapo por 5 s. A esquiva ainda funciona.", 5); }
             });
 
@@ -306,13 +307,13 @@ namespace PocketDungeon
             Trigger cache = null;
             cache = Put(trio, "baú das libélulas", "dungeon/chest", hoard, .95f, "Abrir baú", () =>
             {
-                Retire(cache, false); DropChestLoot(cache.position + Vector3.back * 1.2f, false); Advance(trio, "Ao lado, um toco com marcas de sapo. Ele parece com fome.");
+                Retire(cache, false); Sfx("scene_chest"); DropChestLoot(cache.position + Vector3.back * 1.2f, false); Advance(trio, "Ao lado, um toco com marcas de sapo. Ele parece com fome.");
             });
             var stump = Put(trio, "toco", "swamp/swamp_stump", SpotNear(hoard, 3, 4), .85f, "Jogar peixe");
             stump.use = () =>
             {
                 if (!mudFish) { Discover(trio, "O toco cheira a peixe-lama. Falta trazer um."); return; }
-                if (!cache.live) { mudFish = false; stump.use = null; CompleteMission(trio); UnlockCosmetic("sapo_cavalheiro"); Model(Swap("pet_sapo_cartola", "swamp/frog"), stump.position + Vector3.up * .85f, world, 1.15f, 180); Sfx("croak"); }
+                if (!cache.live) { mudFish = false; stump.use = null; CompleteMission(trio); UnlockCosmetic("sapo_cavalheiro"); Model(Swap("pet_sapo_cartola", "swamp/frog"), stump.position + Vector3.up * .85f, world, 1.15f, 180); Sfx("monster_toad_croak"); }
                 else Say("Um baú ainda está fechado por perto.", 3);
             };
         }
@@ -332,7 +333,7 @@ namespace PocketDungeon
             arm = Primitive(PrimitiveType.Cylinder, "Haste", p + Vector3.up * .8f, new Vector3(.12f, .55f, .12f), Ink("B88A4C"), lever.model.transform).transform;
             var knob = Primitive(PrimitiveType.Sphere, "Punho", p + Vector3.up * 1.35f, Vector3.one * .28f, Ink("E2574C"), lever.model.transform).transform;
             arm.rotation = Quaternion.Euler(0, 0, 25); arm.position += Vector3.left * .22f; knob.position += Vector3.left * .45f;
-            lever.use = () => { arm.rotation = Quaternion.Euler(0, 0, -25); Sfx("door"); pull(); };
+            lever.use = () => { arm.rotation = Quaternion.Euler(0, 0, -25); Sfx("scene_lever"); pull(); };
             return lever;
         }
 
@@ -346,7 +347,7 @@ namespace PocketDungeon
             {
                 if (cart.step == 0) { Discover(cart, "O trilho está virado. Puxe a alavanca na sala a oeste."); return; }
                 if (push.active) return;
-                push.active = true; wagon.prompt = "Empurrando"; Sfx("door"); Advance(cart, "Fique junto do vagonete.");
+                push.active = true; wagon.prompt = "Empurrando"; Sfx("scene_door"); Advance(cart, "Fique junto do vagonete.");
             });
             Model("dungeon/barrel_small", dock + Vector3.up * .55f, wagon.model.transform, .75f, 0);
             push = Lead(wagon, PathBetween(dock, rubble), 3.8f, 5, () => { Boom(wagon.position); Retire(wagon); Advance(cart); });
@@ -396,9 +397,9 @@ namespace PocketDungeon
             var back = Put(blast, "atalho de volta", "dungeon/wall_arched", exit, 2.4f, "Voltar pelo atalho", () => Travel(face + Vector3.back * 1.2f, false), footprint: 2.6f); Conceal(back);
             void OpenShortcut() { if (open) return; open = true; Boom(face); Retire(crystalWall); Reveal(shortcut); Reveal(back); CompleteMission(blast); }
             crystalWall.blast = OpenShortcut;
-            crystalWall.hit = () => { Discover(blast, "A lâmina nem arranha. Só uma explosão abre isto."); Sfx("block"); };
+            crystalWall.hit = () => { Discover(blast, "A lâmina nem arranha. Só uma explosão abre isto."); Sfx("hero_block"); };
             Guide roll = null; Trigger keg = null;
-            keg = Put(blast, "barril aceso", "dungeon/barrel_large", fuse, 1.15f, "Empurrar barril", () => { Discover(blast); roll.active = true; keg.use = null; keg.prompt = ""; Sfx("dash"); });
+            keg = Put(blast, "barril aceso", "dungeon/barrel_large", fuse, 1.15f, "Empurrar barril", () => { Discover(blast); roll.active = true; keg.use = null; keg.prompt = ""; Sfx("hero_charge"); });
             Tint(Primitive(PrimitiveType.Sphere, "Pavio", fuse + Vector3.up * 1.28f, Vector3.one * .22f, Ink("FF9B3D"), keg.model.transform), Ink("FF9B3D"), true);
             roll = Lead(keg, PathBetween(fuse, face), 6, 99, () => { Retire(keg); OpenShortcut(); });
 
@@ -442,7 +443,7 @@ namespace PocketDungeon
 
         void Boom(Vector3 p)
         {
-            Burst(p + Vector3.up * .6f, Ink("FFB347"), 16); Burst(p + Vector3.up * 1.4f, Ink("F2F0E8"), 10); Sfx("slam");
+            Burst(p + Vector3.up * .6f, Ink("FFB347"), 16); Burst(p + Vector3.up * 1.4f, Ink("F2F0E8"), 10); Sfx("scene_barrel_explosion");
         }
 
         void SandMissions()
@@ -469,7 +470,7 @@ namespace PocketDungeon
                 Aim();
                 glass[i].use = () =>
                 {
-                    turns[index]--; Sfx("block"); aligned[index] = turns[index] <= 0; Aim();
+                    turns[index]--; Sfx("scene_lever"); aligned[index] = turns[index] <= 0; Aim();
                     if (aligned[index]) { Retire(glass[index], false); Advance(sun, $"Espelho alinhado: {sun.step + 1}/3"); } else Discover(sun);
                 };
             }

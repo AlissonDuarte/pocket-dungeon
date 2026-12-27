@@ -260,6 +260,20 @@ namespace PocketDungeon
                     targetY = Mathf.Lerp(0.05f, -1.05f, down);
                     warnOn = false;
                 }
+                bool nowUp = phase > 2.9f;
+                if (nowUp && !tileSpikesWereUp && hero)
+                {
+                    for (int i = 0; i < tileSpikes.Count; i++)
+                    {
+                        if (Distance(tileSpikes[i].pos, hero.position) < 13.5f)
+                        {
+                            Sfx("trap_spikes", .76f, .97f, 1.03f);
+                            break;
+                        }
+                    }
+                }
+                tileSpikesWereUp = nowUp;
+
                 for (int i = 0; i < tileSpikes.Count; i++)
                 {
                     var ts = tileSpikes[i];
@@ -450,7 +464,7 @@ namespace PocketDungeon
                 });
                 VfxDustBurst(s.center, new Color(0.68f, 0.62f, 0.56f, 0.72f), s.width * 0.85f, 10);
                 VfxRadialSparks(s.center + Vector3.up * 0.35f, new Color(1f, 0.92f, 0.72f), new Color(0.85f, 0.55f, 0.25f), 10);
-                Sfx("block");
+                Sfx("trap_spikes", 1f, .96f, 1.04f);
                 return;
             }
 
@@ -471,6 +485,7 @@ namespace PocketDungeon
                 bolt.transform.position = a;
                 activeTrapAnims.Add(new ActiveTrapAnim { root = holder, movable = bolt.transform, startPos = a, endPos = b, hold = 0.22f, isDart = true });
                 VfxLineBlast(s.center, s.axis, s.width, s.length, c);
+                Sfx("trap_darts", 1f, .96f, 1.04f);
                 return;
             }
 
@@ -479,6 +494,7 @@ namespace PocketDungeon
                 VfxGroundRing(s.center, s.width * 2.2f, "scorch_01", new Color(0.95f, 0.72f, 0.42f, 0.9f), 0.55f);
                 VfxDustBurst(s.center, new Color(0.62f, 0.54f, 0.44f, 0.82f), s.width * 1.15f, 14);
                 VfxRadialSparks(s.center + Vector3.up * 0.4f, new Color(1f, 0.82f, 0.45f), new Color(0.65f, 0.45f, 0.28f), 14);
+                Sfx("trap_rocks", 1f, .96f, 1.04f);
                 return;
             }
 

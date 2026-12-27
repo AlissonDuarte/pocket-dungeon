@@ -1,0 +1,387 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PocketDungeon
+{
+    // Studio SFX & Ambient mixer (50 ElevenLabs WAVs, MAPA.md):
+    // - Polyphonic 2D voice pool so per-sound pitch variation never bends already-ringing clips
+    // - Non-repeating random variations for sword swings (3), stone/mud footsteps (3+3) and monster hits (2)
+    // - Per-group anti-stacking cooldowns so multi-hit cleaves or simultaneous floor traps never clip
+    // - Separate stereo ambient loop channel (amb_cave_drips_loop in Cripta/Minas, amb_swamp_loop in Pântano)
+    // - Full respect for sounds.volume, sounds.mute, AudioListener.volume and AudioListener.pause
+    public sealed partial class PocketGame
+    {
+        const float SfxBaseGain = 0.38f;
+        const float AmbientCaveGain = 0.25f;
+        const float AmbientSwampGain = 0.27f;
+        const float AmbientFadeSpeed = 1.15f;
+
+        static readonly string[] AllMappedSfxFiles =
+        {
+            "hero_sword_swing_1", "hero_sword_swing_2", "hero_sword_swing_3",
+            "hero_dodge", "hero_charge", "hero_block", "hero_hurt", "hero_death",
+            "hero_step_stone_1", "hero_step_stone_2", "hero_step_stone_3",
+            "hero_step_mud_1", "hero_step_mud_2", "hero_step_mud_3",
+            "hero_heal", "hero_shield",
+            "monster_hit_1", "monster_hit_2", "monster_death", "monster_attack_warning",
+            "monster_witch_cackle", "monster_witch_potion", "monster_toad_croak", "monster_toad_king_jump",
+            "monster_horsefly", "monster_slime", "monster_ghost", "monster_boss_roar", "monster_boss_fall",
+            "trap_spikes", "trap_rocks", "trap_darts",
+            "scene_door", "scene_lever", "scene_chest", "scene_bell_A", "scene_barrel_explosion",
+            "status_poison", "status_freeze", "status_burn", "status_stun",
+            "ui_coin", "ui_page", "ui_button", "ui_quest_complete", "ui_upgrade_choice", "ui_victory", "ui_defeat",
+            "amb_cave_drips_loop", "amb_swamp_loop"
+        };
+
+        readonly Dictionary<string, AudioClip> sfxClipCache = new();
+        readonly Dictionary<string, float> lastSfxPlayedAt = new();
+        readonly List<string> sfxHistoryLog = new();
+        bool recordSfxHistory;
+
+        AudioSource[] sfxVoices;
+        int nextSfxVoice;
+        AudioSource ambientSource;
+        string currentAmbientKey;
+        float ambientFadeWeight;
+
+        float sfxClock;
+        int lastSwingVariant = -1;
+        int lastStoneStepVariant = -1;
+        int lastMudStepVariant = -1;
+        int lastHitVariant = -1;
+        float stepDistanceAccum;
+        float stepCooldown;
+        bool heroDeathSfxPlayed;
+        bool tileSpikesWereUp;
+
+        void EnsureSfxVoices()
+        {
+            if (sfxVoices == null)
+            {
+                sfxVoices = new AudioSource[10];
+                for (int i = 0; i < sfxVoices.Length; i++)
+                {
+                    var go = new GameObject($"SfxVoice_{i}");
+                    go.transform.SetParent(transform, false);
+                    var src = go.AddComponent<AudioSource>();
+                    src.playOnAwake = false;
+                    src.loop = false;
+                    src.spatialBlend = 0f;
+                    src.priority = 110;
+                    src.ignoreListenerVolume = false;
+                    src.ignoreListenerPause = false;
+                    sfxVoices[i] = src;
+                }
+            }
+            if (!ambientSource)
+            {
+                var go = new GameObject("AmbientLoop");
+                go.transform.SetParent(transform, false);
+                ambientSource = go.AddComponent<AudioSource>();
+                ambientSource.playOnAwake = false;
+                ambientSource.loop = true;
+                ambientSource.spatialBlend = 0f;
+                ambientSource.priority = 200;
+                ambientSource.volume = 0f;
+                ambientSource.ignoreListenerVolume = false;
+                ambientSource.ignoreListenerPause = false;
+            }
+        }
+
+        AudioClip GetSfxClip(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (sfxClipCache.TryGetValue(name, out var cached) && cached) return cached;
+            var clip = Resources.Load<AudioClip>("Pocket/Audio/" + name);
+            if (clip) sfxClipCache[name] = clip;
+            return clip;
+        }
+
+        bool IsSfxMuted() =>
+            AudioListener.pause || AudioListener.volume <= 0.0001f || (sounds != null && sounds.mute);
+
+        float MasterSfxScale() =>
+            IsSfxMuted() ? 0f : (sounds != null ? Mathf.Clamp01(sounds.volume) : 1f);
+
+        static string SfxAntiStackGroup(string clipName)
+        {
+            if (clipName.StartsWith("monster_hit_", StringComparison.Ordinal)) return "monster_hit";
+            if (clipName.StartsWith("hero_sword_swing_", StringComparison.Ordinal)) return "hero_sword_swing";
+            if (clipName.StartsWith("hero_step_", StringComparison.Ordinal)) return "hero_step";
+            return clipName;
+        }
+
+        static float SfxMinInterval(string group) => group switch
+        {
+            "hero_sword_swing" => 0.06f,
+            "hero_step" => 0.18f,
+            "monster_hit" => 0.055f,
+            "monster_death" => 0.075f,
+            "monster_attack_warning" => 0.18f,
+            "monster_horsefly" => 0.28f,
+            "monster_slime" => 0.14f,
+            "monster_ghost" => 0.25f,
+            "monster_witch_cackle" => 0.35f,
+            "trap_spikes" => 0.14f,
+            "trap_rocks" => 0.14f,
+            "trap_darts" => 0.14f,
+            "status_burn" => 0.16f,
+            "status_stun" => 0.16f,
+            "status_freeze" => 0.16f,
+            "status_poison" => 0.16f,
+            "ui_coin" => 0.065f,
+            "ui_button" => 0.055f,
+            "ui_page" => 0.070f,
+            "scene_bell_A" => 0.025f, // Bell puzzle plays distinct notes in sequence
+            _ => 0.045f
+        };
+
+        bool PlaySfx(string name, float relativeVolume = 1f, float pitchMin = 1f, float pitchMax = 1f, string groupOverride = null)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            EnsureSfxVoices();
+
+            string group = groupOverride ?? SfxAntiStackGroup(name);
+            float minGap = SfxMinInterval(group);
+            if (lastSfxPlayedAt.TryGetValue(group, out float lastAt) && sfxClock - lastAt < minGap)
+                return false;
+
+            var clip = GetSfxClip(name);
+            if (!clip) return false;
+
+            lastSfxPlayedAt[group] = sfxClock;
+            if (recordSfxHistory) sfxHistoryLog.Add(name);
+
+            if (IsSfxMuted()) return true;
+            float master = MasterSfxScale();
+            if (master <= 0.0001f) return true;
+
+            AudioSource voice = null;
+            for (int i = 0; i < sfxVoices.Length; i++)
+            {
+                var cand = sfxVoices[(nextSfxVoice + i) % sfxVoices.Length];
+                if (!cand.isPlaying)
+                {
+                    voice = cand;
+                    nextSfxVoice = (nextSfxVoice + i + 1) % sfxVoices.Length;
+                    break;
+                }
+            }
+            if (!voice)
+            {
+                voice = sfxVoices[nextSfxVoice];
+                nextSfxVoice = (nextSfxVoice + 1) % sfxVoices.Length;
+                voice.Stop();
+            }
+
+            float pitch = Mathf.Approximately(pitchMin, pitchMax) ? pitchMin : UnityEngine.Random.Range(pitchMin, pitchMax);
+            voice.pitch = pitch;
+            voice.volume = Mathf.Clamp01(SfxBaseGain * relativeVolume * master);
+            voice.mute = false;
+            voice.clip = clip;
+            voice.timeSamples = 0;
+            voice.Play();
+            return true;
+        }
+
+        static int PickNonRepeatingVariant(int count, ref int lastPicked)
+        {
+            if (count <= 1) return 0;
+            int pick = UnityEngine.Random.Range(0, count);
+            if (pick == lastPicked)
+                pick = (pick + 1 + UnityEngine.Random.Range(0, count - 1)) % count;
+            lastPicked = pick;
+            return pick;
+        }
+
+        void SfxSwordSwing()
+        {
+            int idx = PickNonRepeatingVariant(3, ref lastSwingVariant) + 1;
+            PlaySfx("hero_sword_swing_" + idx, 0.96f, 0.96f, 1.04f);
+        }
+
+        void SfxMonsterHit()
+        {
+            int idx = PickNonRepeatingVariant(2, ref lastHitVariant) + 1;
+            PlaySfx("monster_hit_" + idx, 0.94f, 0.96f, 1.04f);
+        }
+
+        void SfxFootstep(bool mud)
+        {
+            if (mud)
+            {
+                int idx = PickNonRepeatingVariant(3, ref lastMudStepVariant) + 1;
+                PlaySfx("hero_step_mud_" + idx, 0.50f, 0.96f, 1.04f);
+            }
+            else
+            {
+                int idx = PickNonRepeatingVariant(3, ref lastStoneStepVariant) + 1;
+                PlaySfx("hero_step_stone_" + idx, 0.46f, 0.96f, 1.04f);
+            }
+        }
+
+        bool HasStoneFootsteps() =>
+            book != null && (book.theme == "cripta" || book.theme == "minas" || book.theme == "vulcao" || book.theme == "torre");
+
+        void UpdateFootstepSfx(float dt, float movedDist, bool inMud)
+        {
+            stepCooldown = Mathf.Max(0f, stepCooldown - dt);
+            if (dying > 0f || health <= 0f || toadTime > 0f || rideDuration > 0f || (action != 0 && action != 2) || movedDist <= 0.002f)
+            {
+                if (movedDist <= 0.002f) stepDistanceAccum = Mathf.Min(stepDistanceAccum, 0.6f);
+                return;
+            }
+
+            bool playMud = inMud || (book != null && book.theme == "pantano");
+            if (!playMud && !HasStoneFootsteps()) return;
+
+            stepDistanceAccum += movedDist;
+            const float strideMeters = 1.55f;
+            if (stepDistanceAccum >= strideMeters && stepCooldown <= 0f)
+            {
+                stepDistanceAccum = 0f;
+                stepCooldown = 0.23f;
+                SfxFootstep(playMud);
+            }
+        }
+
+        // Tuned cathedral bell for Os Sinos da Catacumba (1.4): dominant partial ~895 Hz
+        void PlayBellNote(int note)
+        {
+            int[] scale = { 0, 2, 4, 7, 9, 12, 14, 16 };
+            int semitone = scale[Mathf.Abs(note) % scale.Length];
+            float pitch = 523.25f * Mathf.Pow(2f, semitone / 12f) / 895f;
+            PlaySfx("scene_bell_A", 0.95f, pitch, pitch, "scene_bell_note_" + (Mathf.Abs(note) % scale.Length));
+        }
+
+        // Status onset helpers: trigger sound ONLY when transitioning from inactive (<= 0) to active (> 0)
+        void ApplyFoeBurn(Opponent foe, float seconds)
+        {
+            if (foe == null || seconds <= 0f) return;
+            bool onset = foe.burn <= 0.001f;
+            foe.burn = Mathf.Max(foe.burn, seconds);
+            if (onset) PlaySfx("status_burn", 0.88f, 0.97f, 1.03f);
+        }
+
+        void ApplyFoeStun(Opponent foe, float seconds)
+        {
+            if (foe == null || seconds <= 0f) return;
+            bool onset = foe.stun <= 0.001f;
+            foe.stun = Mathf.Max(foe.stun, seconds);
+            if (onset) PlaySfx("status_stun", 0.88f, 0.97f, 1.03f);
+        }
+
+        void ApplyFoeSlow(Opponent foe, float seconds)
+        {
+            if (foe == null || seconds <= 0f) return;
+            bool onset = foe.slow <= 0.001f;
+            foe.slow = Mathf.Max(foe.slow, seconds);
+            if (onset) PlaySfx("status_freeze", 0.88f, 0.97f, 1.03f);
+        }
+
+        void ApplyHeroPoison(float seconds)
+        {
+            if (poisonProof > 0f || seconds <= 0f) return;
+            bool onset = poison <= 0.001f;
+            poison = Mathf.Max(poison, seconds);
+            if (onset) PlaySfx("status_poison", 0.92f, 0.98f, 1.02f);
+        }
+
+        void ApplyHeroChill(float seconds)
+        {
+            if (freezeProof > 0f || seconds <= 0f) return;
+            bool onset = chill <= 0.001f;
+            chill = Mathf.Max(chill, seconds);
+            if (onset) PlaySfx("status_freeze", 0.92f, 0.98f, 1.02f);
+        }
+
+        // ---------- Ambient loop (cave drips & swamp ambience) ----------
+        string DesiredAmbientKey()
+        {
+            if (book == null || (mode != 1 && mode != 3 && mode != 5 && mode != 6 && mode != 7))
+                return null;
+            if (book.theme == "cripta" || book.theme == "minas")
+                return "amb_cave_drips_loop";
+            if (book.theme == "pantano")
+                return "amb_swamp_loop";
+            return null;
+        }
+
+        void ResetRunSfxState()
+        {
+            stepDistanceAccum = 0f;
+            stepCooldown = 0f;
+            heroDeathSfxPlayed = false;
+            tileSpikesWereUp = false;
+        }
+
+        void StopAmbientImmediate()
+        {
+            currentAmbientKey = null;
+            ambientFadeWeight = 0f;
+            if (ambientSource)
+            {
+                ambientSource.volume = 0f;
+                ambientSource.Stop();
+                ambientSource.clip = null;
+            }
+        }
+
+        void UpdateSfxAndAmbience(float dt)
+        {
+            sfxClock += Mathf.Max(0f, dt);
+            EnsureSfxVoices();
+
+            string desired = DesiredAmbientKey();
+            if (desired != currentAmbientKey)
+            {
+                if (desired == null)
+                {
+                    ambientFadeWeight = Mathf.MoveTowards(ambientFadeWeight, 0f, dt * AmbientFadeSpeed);
+                    if (ambientFadeWeight <= 0.001f)
+                    {
+                        currentAmbientKey = null;
+                        ambientSource.volume = 0f;
+                        ambientSource.Stop();
+                        ambientSource.clip = null;
+                    }
+                }
+                else
+                {
+                    // Fade out previous ambient if any before swapping clip
+                    if (currentAmbientKey != null && ambientFadeWeight > 0.01f)
+                    {
+                        ambientFadeWeight = Mathf.MoveTowards(ambientFadeWeight, 0f, dt * AmbientFadeSpeed * 1.6f);
+                    }
+                    else
+                    {
+                        var clip = GetSfxClip(desired);
+                        currentAmbientKey = desired;
+                        ambientFadeWeight = 0f;
+                        if (clip)
+                        {
+                            ambientSource.clip = clip;
+                            ambientSource.loop = true;
+                            ambientSource.volume = 0f;
+                            ambientSource.Play();
+                        }
+                    }
+                }
+            }
+            else if (currentAmbientKey != null)
+            {
+                ambientFadeWeight = Mathf.MoveTowards(ambientFadeWeight, 1f, dt * AmbientFadeSpeed);
+            }
+
+            if (ambientSource && ambientSource.clip)
+            {
+                bool muted = IsSfxMuted();
+                float baseAmb = currentAmbientKey == "amb_swamp_loop" ? AmbientSwampGain : AmbientCaveGain;
+                float duck = mode == 5 ? 0.65f : 1f;
+                ambientSource.mute = muted;
+                ambientSource.volume = muted ? 0f : ambientFadeWeight * baseAmb * MasterSfxScale() * duck;
+            }
+        }
+    }
+}

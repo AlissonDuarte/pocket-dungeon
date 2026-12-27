@@ -17,9 +17,9 @@ namespace PocketDungeon
 
         // Sfx() plays at 0.36f (-30.8 to -18.9 dBFS active RMS). These gains keep music at ~-35.5 dBFS,
         // clearly audible yet always underneath combat/UI SFX.
-        const float SfxReferenceGain = 0.36f;
-        const float BaseCaveMusicGain = 0.18f;
-        const float TenseCaveMusicGain = 0.21f;
+        const float SfxReferenceGain = 0.38f;
+        const float BaseCaveMusicGain = 0.17f;
+        const float TenseCaveMusicGain = 0.20f;
 
         const float LoopCrossfadeSeconds = 1.80f;
         const float SwitchCrossfadeSeconds = 1.40f;

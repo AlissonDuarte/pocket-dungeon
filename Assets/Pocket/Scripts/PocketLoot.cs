@@ -129,8 +129,8 @@ namespace PocketDungeon
                     Mathf.Abs(hero.position.y - pickup.ground.y) > 1.1f) continue;
                 switch (pickup.kind)
                 {
-                    case LootKind.Coins: journal.gold += pickup.quantity; break;
-                    case LootKind.Crystals: journal.earnedCrystals += pickup.quantity; break;
+                    case LootKind.Coins: journal.gold += pickup.quantity; Sfx("ui_coin", .90f, .97f, 1.05f); break;
+                    case LootKind.Crystals: journal.earnedCrystals += pickup.quantity; Sfx("ui_coin", .95f, 1.05f, 1.12f); break;
                     case LootKind.Outfit:
                         if (!OwnsDrop(pickup.outfitId))
                         {

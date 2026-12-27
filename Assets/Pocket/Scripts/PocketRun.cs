@@ -159,14 +159,14 @@ namespace PocketDungeon
             switch(item.kind)
             {
                 case "baú":
-                    DropChestLoot(item.position, book.areas[item.area].type is "bau" or "tesouro");health=Mathf.Min(MaxNow,health+18);VfxHealBurst(hero.position);item.used=true;Say("Suprimentos recolhidos");
+                    DropChestLoot(item.position, book.areas[item.area].type is "bau" or "tesouro");health=Mathf.Min(MaxNow,health+18);VfxHealBurst(hero.position);item.used=true;Say("Suprimentos recolhidos");Sfx("scene_chest");
                     if(book.areas[item.area].type=="bau")Complete(item.area);
                     break;
                 case "relíquia":
-                    carried.Add(item.id);item.used=true;item.model.SetActive(false);Say(book.quests[item.id].item+" recolhido");
+                    carried.Add(item.id);item.used=true;item.model.SetActive(false);Say(book.quests[item.id].item+" recolhido");Sfx("ui_coin");
                     break;
                 case "pedestal":
-                    carried.Remove(item.id);delivered.Add(item.id);item.used=true;Say(book.quests[item.id].item+" encaixado");Sfx("door");
+                    carried.Remove(item.id);delivered.Add(item.id);item.used=true;Say(book.quests[item.id].item+" encaixado");Sfx("scene_door");
                     break;
                 case "placa":
                     LearnPlates(item.area);
@@ -175,10 +175,10 @@ namespace PocketDungeon
                 case "alavanca":
                     item.used=true;
                     foreach(var cage in items.Where(x=>x.area==item.area&&x.kind=="jaula")){cage.used=true;cage.model.SetActive(false);}
-                    Say("Jaulas abertas");Sfx("door");break;
+                    Say("Jaulas abertas");Sfx("scene_lever");break;
                 case "fogueira":case "fonte":
                     health=Mathf.Min(MaxNow,health+32);poison=chill=0;areaClock=Mathf.Min(areaClock,15);
-                    VfxHealBurst(hero.position);
+                    VfxHealBurst(hero.position);Sfx("hero_heal");
                     item.used=item.kind=="fonte";Say("Vida recuperada");break;
                 case "salto":
                     Travel(ZoneCenter(item.id),false);break;
@@ -222,6 +222,7 @@ namespace PocketDungeon
                 journal.AwardGear(UnityEngine.Random.Range(0,3),selectedBook,difficulty);
             }
             if(!captureMode)journal.Write();
+            Sfx(victory ? "ui_victory" : "ui_defeat");
             DrawResult();
         }
         void OfferBlessings()
@@ -235,7 +236,7 @@ namespace PocketDungeon
         {
             blessings.Add(Blessings[index]);
             if(Blessings[index]=="pedra"){maxHealth+=25;health=Mathf.Min(MaxNow,health+40);}
-            mode=1;BuildPlayUI();Sfx("bless");
+            mode=1;BuildPlayUI();Sfx("ui_upgrade_choice");
         }
     }
 }

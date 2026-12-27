@@ -72,7 +72,7 @@ namespace PocketDungeon
         {
             if (sandHits <= 0 || action == 2 || fighting < 0 || book.areas[fighting].type != "chefe") return false;
             sandHits--; invincible = .28f;
-            Burst(hero.position + Vector3.up, Ink("E9C56F")); Sfx("block");
+            Burst(hero.position + Vector3.up, Ink("E9C56F")); Sfx("hero_shield");
             Say($"Escudo de areia: {sandHits} golpes restantes", 2);
             return true;
         }
@@ -81,7 +81,7 @@ namespace PocketDungeon
 
         void BeginBossBonuses()
         {
-            if (squireGift == 2) { squireGift = 0; barrier = Mathf.Max(barrier, 20); Burst(hero.position + Vector3.up, Ink("8FC6E8")); }
+            if (squireGift == 2) { squireGift = 0; barrier = Mathf.Max(barrier, 20); Burst(hero.position + Vector3.up, Ink("8FC6E8")); Sfx("hero_shield"); }
             if (acidFlask) { acidFlask = false; poisonProof = 90; }
         }
 
@@ -104,7 +104,7 @@ namespace PocketDungeon
             if (costume) costume.gameObject.SetActive(false);
             toadBody = new GameObject("Herói sapo"); toadBody.transform.SetParent(world); toadBody.transform.position = hero.position;
             Model("swamp/frog", hero.position, toadBody.transform, .8f, 180, maxFootprint: 1.2f);
-            Sfx("croak");
+            Sfx("monster_toad_croak");
         }
         void EndToad()
         {

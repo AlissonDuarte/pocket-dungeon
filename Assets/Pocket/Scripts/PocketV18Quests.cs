@@ -93,7 +93,7 @@ namespace PocketDungeon
                 trackedMissionId = m.id;
                 Say($"Rastreando: {m.title}", 2.8f);
             }
-            Sfx("page");
+            Sfx("ui_page");
         }
 
         int CurrentStepIndex(Mission m, QuestLoreEntry lore)
@@ -175,7 +175,7 @@ namespace PocketDungeon
             if (string.IsNullOrEmpty(selectedQuestPanelId) || !missions.Any(m => m.id == selectedQuestPanelId && m.found))
                 selectedQuestPanelId = tracked?.id ?? missions.FirstOrDefault(m => m.found)?.id ?? "";
             DrawQuestPanel();
-            Sfx("page");
+            Sfx("ui_page");
         }
 
         void CloseQuestPanel()
