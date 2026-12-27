@@ -160,9 +160,10 @@ namespace PocketDungeon
             if (third && kind == ArmKind.Axe) { dot = -1.1f; reach = 2.9f; degrees = 360f; }
             if (third && kind == ArmKind.Halberd) { dot = -.3f; reach = 3.6f; degrees = 220f; }
             if (spell == SpellBlade) BladeSwing(reach, degrees);
-            else SpawnSwoosh(hero.position, forward, reach, degrees, new Color(.95f, .97f, 1f, .70f));
-            if (kind == ArmKind.Daggers || kind == ArmKind.Fists)
-                SpawnSwoosh(hero.position + Vector3.up * .25f, Quaternion.Euler(0, third ? -30 : 30, 0) * forward, reach * .8f, 80f, new Color(.95f, .97f, 1f, .55f));
+            else if (kind == ArmKind.Daggers) VfxDaggerCrossSlash(reach, third);
+            else if (kind == ArmKind.Fists) VfxFistBlast(reach, third);
+            else if (kind == ArmKind.Spear) VfxSpearThrust(reach, third);
+            else VfxWeaponArc(kind, reach, degrees, third);
 
             var hit = new List<Opponent>();
             Opponent first = null;
@@ -173,13 +174,14 @@ namespace PocketDungeon
                 hit.Add(foe);
                 first ??= foe;
                 StrikeFoe(foe, strength, third, delta.sqrMagnitude > .01f ? delta.normalized : forward, kind);
+                if (spell != SpellBlade) VfxMeleeHitAccent(foe.body.position, kind, third);
             }
 
             if (third && kind == ArmKind.Hammer)
             {
                 var center = hero.position + forward * 1.6f;
-                SpellBurst(center, new Color(1f, .75f, .4f), 2.6f);
-                shake = Mathf.Max(shake, .3f);
+                VfxHammerCrater(center, 2.7f);
+                shake = Mathf.Max(shake, .32f);
                 foreach (var foe in foes.ToArray())
                 {
                     if (foe.hp <= 0 || hit.Contains(foe) || Distance(foe.body.position, center) > 2.6f) continue;
@@ -188,7 +190,11 @@ namespace PocketDungeon
                 }
             }
             if (third && kind == ArmKind.Daggers && first != null && first.body && first.hp > 0) StepBehind(first);
-            if (third && kind == ArmKind.Fists && hit.Count > 0) health = Mathf.Min(MaxNow, health + 2);
+            if (third && kind == ArmKind.Fists && hit.Count > 0)
+            {
+                health = Mathf.Min(MaxNow, health + 2);
+                VfxHealBurst(hero.position);
+            }
         }
 
         void StepBehind(Opponent foe)
@@ -204,10 +210,10 @@ namespace PocketDungeon
                 at = next;
             }
             if (at == from) return;
+            VfxDaggerShadowDash(from, at, foe.body.position);
             hero.position = at;
             forward = -through;
             hero.rotation = Quaternion.LookRotation(forward);
-            SpellBurst(from, new Color(.6f, .4f, 1f), 1.2f);
         }
 
         // Efeitos de um acerto, iguais para lâmina e projétil.
@@ -246,15 +252,326 @@ namespace PocketDungeon
             else if (kind == ArmKind.Halberd) foe.push = -direction * 9f * (foe.boss ? .1f : foe.elite ? .5f : 1f);
         }
 
-        // ---------- projéteis ----------
+        // ---------- VFX AAA de golpes corpo a corpo (3 valores: gêmeo escuro + corpo saturado + fio branco) ----------
+        static Texture2D shotRibbonTex, spearLanceTex;
+
+        static Texture2D ShotRibbonTexture()
+        {
+            if (shotRibbonTex) return shotRibbonTex;
+            const int w = 256, h = 64;
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = Mathf.Abs((y / (float)(h - 1)) * 2f - 1f); // 0 centro, 1 borda
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1); // 0 cabeça, 1 cauda
+                    float headFade = Mathf.Clamp01(u / .06f);
+                    float tailFade = Mathf.Pow(Mathf.Clamp01(1f - u), .85f);
+                    float wave = .12f * Mathf.Sin(u * 28f + v * 4f) + .07f * Mathf.Cos(u * 53f - y * .25f);
+                    float core = Mathf.Exp(-Mathf.Pow(v / Mathf.Max(.18f, .42f * tailFade + wave * .2f), 2f));
+                    float wisps = Mathf.Clamp01(1f - v * 1.05f) * (.55f + .45f * Mathf.Sin(u * 36f + v * 7f)) * .45f;
+                    float a = Mathf.Clamp01((core * 1.05f + wisps) * headFade * tailFade);
+                    float hot = Mathf.Lerp(.88f, 1.32f, core * (1f - u * .6f));
+                    px[y * w + x] = new Color(hot, hot, hot, a);
+                }
+            }
+            shotRibbonTex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "PocketShotRibbon" };
+            shotRibbonTex.SetPixels(px); shotRibbonTex.Apply();
+            return shotRibbonTex;
+        }
+
+        static Texture2D SpearLanceTexture()
+        {
+            if (spearLanceTex) return spearLanceTex;
+            const int w = 128, h = 256;
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = y / (float)(h - 1); // 0 base, 1 ponta da lança/projétil (+Z em FlatQuad)
+                float profile = v < .72f ? Mathf.Lerp(.18f, .92f, Mathf.Pow(v / .72f, .65f)) : Mathf.Lerp(.92f, 0f, (v - .72f) / .28f);
+                for (int x = 0; x < w; x++)
+                {
+                    float u = Mathf.Abs((x / (float)(w - 1)) * 2f - 1f);
+                    float norm = profile > .001f ? u / profile : 2f;
+                    float body = Mathf.Clamp01(1f - norm) * Mathf.Clamp01(v * 6f);
+                    float spine = Mathf.Exp(-Mathf.Pow(u / Mathf.Max(.05f, profile * .26f), 2f)) * Mathf.Sin(Mathf.Clamp01(v) * Mathf.PI);
+                    float fins = Mathf.Exp(-Mathf.Pow((norm - .82f) / .16f, 2f)) * Mathf.Clamp01(1f - Mathf.Abs(v - .58f) * 2.4f) * .75f;
+                    float a = Mathf.Clamp01(body * .68f + spine * 1.1f + fins);
+                    float hot = Mathf.Lerp(.85f, 1.38f, spine);
+                    px[y * w + x] = new Color(hot, hot, hot, a);
+                }
+            }
+            spearLanceTex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "PocketSpearLance" };
+            spearLanceTex.SetPixels(px); spearLanceTex.Apply();
+            return spearLanceTex;
+        }
+
+        Fading FadeOrientedQuad(string name, Vector3 pos, Quaternion rot, Vector3 scale, Texture2D tex, bool additive, Color colour, float life, float grow)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(world, false);
+            go.transform.SetPositionAndRotation(pos, rot);
+            go.transform.localScale = scale;
+            go.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
+            var mat = new Material(PocketFx.Mat(additive, tex, name + (additive ? "_add" : "_mix")));
+            mat.SetColor("_BaseColor", colour);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            var f = new Fading { body = go, material = mat, color = colour, life = life, grow = grow };
+            fades.Add(f);
+            return f;
+        }
+
+        (Color dark, Color main, Color edge, Color spark) MeleePalette(ArmKind kind) => kind switch
+        {
+            ArmKind.Axe => (new Color(.16f, .03f, .01f, .86f), new Color(2.35f, .62f, .12f, .96f), new Color(2.85f, 1.85f, .45f, .98f), new Color(1f, .64f, .18f)),
+            ArmKind.Hammer => (new Color(.16f, .08f, .01f, .86f), new Color(2.45f, 1.35f, .22f, .96f), new Color(2.95f, 2.35f, .85f, .98f), new Color(1f, .82f, .32f)),
+            ArmKind.Halberd => (new Color(.11f, .02f, .18f, .86f), new Color(1.85f, .52f, 2.65f, .96f), new Color(2.65f, 1.75f, 2.95f, .98f), new Color(.82f, .52f, 1f)),
+            _ => (new Color(.02f, .08f, .18f, .84f), new Color(.42f, 1.58f, 2.75f, .96f), new Color(2.25f, 2.75f, 3.05f, .98f), new Color(.55f, .88f, 1f))
+        };
+
+        void VfxWeaponArc(ArmKind kind, float reach, float degrees, bool third)
+        {
+            if (!world || !hero) return;
+            Vector3 dir = forward.sqrMagnitude > .001f ? Flat(forward).normalized : Vector3.forward;
+            Quaternion look = Quaternion.LookRotation(dir);
+            var (dark, main, edge, sparkCol) = MeleePalette(kind);
+            float bank = combo == 1 ? -10f : 10f;
+            float wide = Mathf.Max(155f, degrees * 1.12f);
+            float r = reach * (third ? 1.20f : 1.14f);
+
+            FadeArc(hero.position + Vector3.up * .88f, look * Quaternion.Euler(-4f, 0, bank * .5f),
+                r, .26f, 1.24f, Mathf.Min(360f, wide + 12f), FireSlashTexture(), false, dark, .36f, .45f);
+            FadeArc(hero.position + Vector3.up * .08f, look,
+                r, .42f, 1.16f, wide, FireSlashTexture(), true, new Color(main.r * .55f, main.g * .55f, main.b * .55f, .55f), .38f, .38f);
+            FadeArc(hero.position + Vector3.up * 1.00f, look * Quaternion.Euler(-6f, 0, bank),
+                r, .30f, 1.18f, wide, FireSlashTexture(), true, main, .30f, .78f);
+            FadeArc(hero.position + Vector3.up * 1.05f, look * Quaternion.Euler(-6f, 0, bank),
+                r, .86f, 1.18f, wide * .95f, PocketVfxTex.SlashArc(), true, edge, .18f, .88f);
+
+            if (third && kind == ArmKind.Axe)
+                FadeQuad(hero.position + Vector3.up * .12f, PocketVfxTex.Ring(), main, reach * 1.75f, .38f, 2.2f);
+
+            var sparks = OneShotFx("VFX_ArcoArmaFaiscas", hero.position + Vector3.up, true, EmberStreakTexture(), .65f);
+            if (sparks)
+            {
+                var sm = sparks.main; sm.maxParticles = 24; sm.gravityModifier = .65f;
+                var sc = sparks.colorOverLifetime; sc.enabled = true;
+                sc.color = PocketFx.Fade(Color.white, sparkCol, 1f, .04f, .48f);
+                var ssz = sparks.sizeOverLifetime; ssz.enabled = true;
+                ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var sr = sparks.GetComponent<ParticleSystemRenderer>();
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.lengthScale = 2.6f; sr.velocityScale = .13f;
+                int count = third ? 20 : 14;
+                for (int i = 0; i < count; i++)
+                {
+                    var ray = Quaternion.Euler(0, UnityEngine.Random.Range(-wide * .5f, wide * .5f), 0) * dir;
+                    Vector3 tangent = Vector3.Cross(Vector3.up, ray) * (combo == 1 ? -1f : 1f);
+                    Vector3 vel = third && kind == ArmKind.Halberd
+                        ? -ray * UnityEngine.Random.Range(3.2f, 6.2f) + tangent * 2.2f
+                        : tangent * UnityEngine.Random.Range(3.2f, 6.5f) + ray * UnityEngine.Random.Range(1.2f, 2.8f);
+                    sm.startLifetime = UnityEngine.Random.Range(.22f, .42f);
+                    sm.startSize = UnityEngine.Random.Range(.14f, .26f);
+                    Puff(sparks, hero.position + Vector3.up * .98f + ray * (r * UnityEngine.Random.Range(.82f, 1.14f)),
+                        vel + Vector3.up * UnityEngine.Random.Range(-.1f, 1.2f));
+                }
+            }
+            FadeFlashLight(hero.position + dir * (reach * .6f) + Vector3.up * 1.2f, sparkCol, reach * 2.3f, third ? 3.8f : 2.8f, .18f);
+        }
+
+        // Adagas: corte cruzado duplo em X com gêmeo escuro, lâminas esmeralda-prata e riscas velozes.
+        void VfxDaggerCrossSlash(float reach, bool third)
+        {
+            if (!world || !hero) return;
+            Vector3 dir = forward.sqrMagnitude > .001f ? Flat(forward).normalized : Vector3.forward;
+            Quaternion look = Quaternion.LookRotation(dir);
+            float r = Mathf.Max(2.45f, reach * 1.24f);
+            Color dark = new Color(.03f, .14f, .11f, .88f);
+            Color main = third ? new Color(.55f, 2.65f, 1.65f, .98f) : new Color(.45f, 2.35f, 1.85f, .96f);
+            Color edge = new Color(2.35f, 2.95f, 2.65f, 1f);
+            Vector3 origin = hero.position + dir * .35f;
+
+            foreach (float tilt in new[] { 24f, -24f })
+            {
+                Quaternion rot = look * Quaternion.Euler(tilt * .35f, tilt * .45f, tilt);
+                FadeArc(origin + Vector3.up * .92f, rot, r, .22f, 1.24f, 152f, FireSlashTexture(), false, dark, .32f, .52f);
+                FadeArc(origin + Vector3.up * .98f, rot, r, .28f, 1.18f, 146f, FireSlashTexture(), true, main, .26f, .92f);
+                FadeArc(origin + Vector3.up * 1.02f, rot, r, .84f, 1.18f, 140f, PocketVfxTex.SlashArc(), true, edge, .16f, 1.05f);
+            }
+            // Estocada frontal em cruz para leitura imediata de longe na câmera do celular.
+            FadeOrientedQuad("AdagaPontaSombra", origin + dir * (r * .62f) + Vector3.up * .94f, look,
+                new Vector3(1.55f, 1f, r * 1.08f), SpearLanceTexture(), false, dark, .28f, .65f);
+            FadeOrientedQuad("AdagaPontaLuz", origin + dir * (r * .66f) + Vector3.up * .98f, look,
+                new Vector3(1.25f, 1f, r * 1.12f), SpearLanceTexture(), true, main, .22f, .95f);
+
+            var sparks = OneShotFx("VFX_AdagasFaiscas", origin + Vector3.up, true, EmberStreakTexture(), .55f);
+            if (sparks)
+            {
+                var sm = sparks.main; sm.maxParticles = 22; sm.gravityModifier = .3f;
+                var sc = sparks.colorOverLifetime; sc.enabled = true;
+                sc.color = PocketFx.Fade(Color.white, new Color(.35f, 1f, .72f), 1f, .03f, .45f);
+                var ssz = sparks.sizeOverLifetime; ssz.enabled = true;
+                ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var sr = sparks.GetComponent<ParticleSystemRenderer>();
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.lengthScale = 3.1f; sr.velocityScale = .16f;
+                for (int i = 0; i < (third ? 20 : 14); i++)
+                {
+                    var spread = Quaternion.Euler(0, UnityEngine.Random.Range(-48f, 48f), 0) * dir;
+                    sm.startLifetime = UnityEngine.Random.Range(.18f, .34f);
+                    sm.startSize = UnityEngine.Random.Range(.13f, .25f);
+                    Puff(sparks, origin + Vector3.up * UnityEngine.Random.Range(.75f, 1.2f) + spread * .6f,
+                        spread * UnityEngine.Random.Range(5.5f, 9.8f) + Vector3.up * UnityEngine.Random.Range(-.2f, .9f));
+                }
+            }
+            FadeFlashLight(origin + dir * 1.1f + Vector3.up * 1.15f, new Color(.4f, 1f, .75f), 4.8f, third ? 4.0f : 3.0f, .18f);
+        }
+
+        void VfxDaggerShadowDash(Vector3 from, Vector3 to, Vector3 foePos)
+        {
+            if (!world) return;
+            Vector3 span = Flat(to - from);
+            float len = Mathf.Max(1.2f, span.magnitude);
+            Quaternion look = Quaternion.LookRotation(span.sqrMagnitude > .001f ? span.normalized : forward);
+            Vector3 mid = Vector3.Lerp(from, to, .5f);
+            FadeOrientedQuad("PassoSombraBase", mid + Vector3.up * .88f, look, new Vector3(1.65f, 1f, len + 1.1f),
+                SpearLanceTexture(), false, new Color(.06f, .02f, .14f, .88f), .42f, .25f);
+            FadeOrientedQuad("PassoSombraFeixe", mid + Vector3.up * .96f, look, new Vector3(1.18f, 1f, len + 1.2f),
+                SpearLanceTexture(), true, new Color(.75f, 2.55f, 1.85f, .96f), .34f, .35f);
+            FadeQuad(from + Vector3.up * .12f, PocketVfxTex.Ring(), new Color(.55f, 2.25f, 1.65f, .95f), 1.75f, .36f, 3.2f);
+            FadeQuad(to + Vector3.up * .12f, PocketVfxTex.Ring(), new Color(.65f, 2.55f, 1.85f, 1f), 1.95f, .38f, 3.6f);
+            FadeQuad(foePos + Vector3.up * 1.05f, VfxPackTex("slash_02"), new Color(1.1f, 2.85f, 2.05f, 1f), 2.35f, .26f, 1.8f, false);
+        }
+
+        // Punhos: rajada dupla de ondas de impacto de chi dourado-âmbar à frente do herói.
+        void VfxFistBlast(float reach, bool third)
+        {
+            if (!world || !hero) return;
+            Vector3 dir = forward.sqrMagnitude > .001f ? Flat(forward).normalized : Vector3.forward;
+            Quaternion look = Quaternion.LookRotation(dir);
+            Vector3 side = Vector3.Cross(Vector3.up, dir);
+            float r = Mathf.Max(2.35f, reach * 1.25f);
+            Color dark = new Color(.16f, .06f, .01f, .86f);
+            Color gold = third ? new Color(2.65f, 1.95f, .42f, .98f) : new Color(2.45f, 1.45f, .24f, .96f);
+
+            foreach (float s in new[] { -.34f, .34f })
+            {
+                Vector3 fist = hero.position + side * s + dir * .45f + Vector3.up * .98f;
+                FadeOrientedQuad("SocoSombra", fist + dir * (r * .44f) - Vector3.up * .05f, look,
+                    new Vector3(1.45f, 1f, r * .98f), SpearLanceTexture(), false, dark, .28f, .65f);
+                FadeOrientedQuad("SocoCone", fist + dir * (r * .48f), look,
+                    new Vector3(1.18f, 1f, r * 1.04f), SpearLanceTexture(), true, gold, .24f, 1.05f);
+            }
+            // Ondas sônicas verticais atravessadas pelo soco.
+            Quaternion ringRot = look * Quaternion.Euler(90f, 0, 0);
+            FadeOrientedQuad("SocoOnda1", hero.position + dir * 1.05f + Vector3.up * 1.0f, ringRot,
+                new Vector3(1.45f, 1f, 1.45f), PocketVfxTex.Ring(), true, new Color(2.75f, 2.25f, .75f, .96f), .24f, 2.8f);
+            FadeOrientedQuad("SocoOnda2", hero.position + dir * 1.75f + Vector3.up * 1.0f, ringRot,
+                new Vector3(1.85f, 1f, 1.85f), PocketVfxTex.Ring(), true, gold, .28f, 3.2f);
+            FadeQuad(hero.position + dir * 1.25f + Vector3.up * .10f, PocketVfxTex.Ring(), gold, 1.85f, .30f, 3.4f);
+
+            var sparks = OneShotFx("VFX_PunhosFaiscas", hero.position + Vector3.up, true, EmberStreakTexture(), .55f);
+            if (sparks)
+            {
+                var sm = sparks.main; sm.maxParticles = 20; sm.gravityModifier = .4f;
+                var sc = sparks.colorOverLifetime; sc.enabled = true;
+                sc.color = PocketFx.Fade(Color.white, new Color(1f, .74f, .18f), 1f, .03f, .45f);
+                var ssz = sparks.sizeOverLifetime; ssz.enabled = true;
+                ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var sr = sparks.GetComponent<ParticleSystemRenderer>();
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.lengthScale = 2.8f; sr.velocityScale = .14f;
+                for (int i = 0; i < (third ? 18 : 12); i++)
+                {
+                    var spread = Quaternion.Euler(0, UnityEngine.Random.Range(-36f, 36f), 0) * dir;
+                    sm.startLifetime = UnityEngine.Random.Range(.18f, .34f);
+                    sm.startSize = UnityEngine.Random.Range(.14f, .26f);
+                    Puff(sparks, hero.position + Vector3.up * 1.0f + dir * .65f,
+                        spread * UnityEngine.Random.Range(5.2f, 9.4f) + Vector3.up * UnityEngine.Random.Range(-.2f, 1.0f));
+                }
+            }
+            FadeFlashLight(hero.position + dir * 1.3f + Vector3.up * 1.15f, new Color(1f, .78f, .25f), 4.6f, 3.4f, .18f);
+        }
+
+        // Lança: estocada perfurante longa com lança de energia, gêmeo escuro e anéis de vento sônico.
+        void VfxSpearThrust(float reach, bool third)
+        {
+            if (!world || !hero) return;
+            Vector3 dir = forward.sqrMagnitude > .001f ? Flat(forward).normalized : Vector3.forward;
+            Quaternion look = Quaternion.LookRotation(dir);
+            float len = reach * (third ? 1.22f : 1.14f);
+            Color dark = new Color(.02f, .08f, .16f, .88f);
+            Color body = third ? new Color(2.55f, 1.95f, .48f, .98f) : new Color(.48f, 1.85f, 2.85f, .96f);
+            Color core = new Color(2.75f, 2.85f, 3.05f, 1f);
+            Vector3 mid = hero.position + dir * (len * .54f);
+
+            FadeOrientedQuad("LancaSombra", mid + Vector3.up * .92f, look, new Vector3(1.85f, 1f, len), SpearLanceTexture(), false, dark, .34f, .32f);
+            FadeOrientedQuad("LancaChao", mid + Vector3.up * .09f, look, new Vector3(1.45f, 1f, len * .95f), SpearLanceTexture(), true,
+                new Color(body.r * .5f, body.g * .5f, body.b * .5f, .55f), .36f, .28f);
+            FadeOrientedQuad("LancaCorpo", mid + Vector3.up * 1.00f, look, new Vector3(1.42f, 1f, len * 1.04f), SpearLanceTexture(), true, body, .28f, .45f);
+            FadeOrientedQuad("LancaNucleo", mid + dir * .22f + Vector3.up * 1.04f, look, new Vector3(.64f, 1f, len * 1.08f), SpearLanceTexture(), true, core, .18f, .52f);
+
+            Quaternion ringRot = look * Quaternion.Euler(90f, 0, 0);
+            FadeOrientedQuad("LancaAnel1", hero.position + dir * 1.25f + Vector3.up * 1.0f, ringRot,
+                new Vector3(1.55f, 1f, 1.55f), PocketVfxTex.Ring(), true, core, .24f, 2.6f);
+            FadeOrientedQuad("LancaAnel2", hero.position + dir * (len * .62f) + Vector3.up * 1.0f, ringRot,
+                new Vector3(1.95f, 1f, 1.95f), PocketVfxTex.Ring(), true, body, .28f, 3.0f);
+
+            var sparks = OneShotFx("VFX_LancaFaiscas", hero.position + Vector3.up, true, EmberStreakTexture(), .6f);
+            if (sparks)
+            {
+                var sm = sparks.main; sm.maxParticles = 22; sm.gravityModifier = .25f;
+                var sc = sparks.colorOverLifetime; sc.enabled = true;
+                sc.color = PocketFx.Fade(Color.white, third ? new Color(1f, .82f, .3f) : new Color(.45f, .88f, 1f), 1f, .03f, .48f);
+                var ssz = sparks.sizeOverLifetime; ssz.enabled = true;
+                ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var sr = sparks.GetComponent<ParticleSystemRenderer>();
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.lengthScale = 3.4f; sr.velocityScale = .16f;
+                for (int i = 0; i < 18; i++)
+                {
+                    var cone = Quaternion.Euler(0, UnityEngine.Random.Range(-16f, 16f), 0) * dir;
+                    sm.startLifetime = UnityEngine.Random.Range(.18f, .36f);
+                    sm.startSize = UnityEngine.Random.Range(.13f, .24f);
+                    Puff(sparks, hero.position + Vector3.up * 1.0f + dir * UnityEngine.Random.Range(.8f, len * .85f),
+                        cone * UnityEngine.Random.Range(6.5f, 12.5f) + Vector3.up * UnityEngine.Random.Range(-.2f, .7f));
+                }
+            }
+            FadeFlashLight(mid + Vector3.up * 1.2f, third ? new Color(1f, .82f, .3f) : new Color(.45f, .88f, 1f), len * 1.4f, 3.6f, .18f);
+        }
+
+        void VfxMeleeHitAccent(Vector3 foePos, ArmKind kind, bool heavy)
+        {
+            if (!world) return;
+            float s = heavy ? 1.25f : 1f;
+            Color accent = kind == ArmKind.Daggers ? new Color(.55f, 2.55f, 1.75f, 1f)
+                : kind == ArmKind.Fists ? new Color(2.65f, 1.85f, .38f, 1f)
+                : kind == ArmKind.Halberd ? new Color(2.05f, .75f, 2.75f, 1f)
+                : kind == ArmKind.Axe || kind == ArmKind.Hammer ? new Color(2.55f, 1.35f, .28f, 1f)
+                : new Color(.85f, 2.15f, 2.95f, 1f);
+            FadeQuad(foePos + Vector3.up * .11f, PocketVfxTex.Ring(), accent, 1.55f * s, .28f, 3.8f);
+            string slashTex = kind == ArmKind.Daggers ? "slash_02" : kind == ArmKind.Fists ? "muzzle_03" : "star_06";
+            FadeQuad(foePos + Vector3.up * 1.0f, VfxPackTex(slashTex), accent, 1.75f * s, .18f, 2.4f, false);
+        }
+
+        void VfxHammerCrater(Vector3 center, float radius)
+        {
+            if (!world) return;
+            Vector3 floor = center + Vector3.up * .10f;
+            FadeOrientedQuad("CrateraSombra", floor, Quaternion.identity, new Vector3(radius * 1.85f, 1f, radius * 1.85f),
+                VfxPackTex("scorch_01"), false, new Color(.14f, .06f, .01f, .82f), .75f, .25f);
+            SpellBurst(center, new Color(1f, .75f, .32f), radius);
+            FadeQuad(floor + Vector3.up * .03f, VfxPackTex("circle_01"), new Color(2.65f, 1.85f, .45f, .95f), radius * 1.15f, .34f, 4.2f);
+        }
+
+        // ---------- projéteis (3 valores: gêmeo escuro + núcleo/aura brilhante + rastro duplo preservado + clarão + explosão) ----------
         enum ShotLook { Arrow, Orb, Spark, Arcane, Knife }
 
         sealed class Shot
         {
-            public Transform body;
+            public Transform body, head, spinRing;
+            public TrailRenderer coreTrail, wideTrail, darkTrail;
             public ParticleSystem sparks;
             public Vector3 direction;
-            public float speed, life, damage, blast, charge;
+            public float speed, life, damage, blast, charge, ringClock;
             public bool pierce, third;
             public ShotLook look;
             public ArmKind kind;
@@ -265,19 +582,262 @@ namespace PocketDungeon
 
         void FireWeapon(ArmKind kind, float strength, bool third)
         {
-            if (kind == ArmKind.Bow) Fire(forward, strength, 19f, .42f, ShotLook.Arrow, pierce: third, third: third, kind: kind);
-            else if (kind == ArmKind.Staff) Fire(forward, strength, 11f, .65f, ShotLook.Orb, third: third, blast: third ? 2.3f : 1.4f, kind: kind);
-            else Fire(forward, strength, 17f, .42f, ShotLook.Spark, third: third, charge: .6f, kind: kind);
+            if (kind == ArmKind.Bow) Fire(forward, strength, 19f, .44f, ShotLook.Arrow, pierce: third, third: third, kind: kind);
+            else if (kind == ArmKind.Staff) Fire(forward, strength, 12f, .65f, ShotLook.Orb, third: third, blast: third ? 2.5f : 1.6f, kind: kind);
+            else Fire(forward, strength, 17f, .44f, ShotLook.Spark, third: third, charge: .6f, kind: kind);
         }
 
         static Color ShotColour(ShotLook look) => look switch
         {
-            ShotLook.Arrow => new Color(1f, .93f, .7f),
-            ShotLook.Orb => new Color(.45f, .85f, 1f),
-            ShotLook.Spark => new Color(1f, .6f, .95f),
-            ShotLook.Knife => new Color(.75f, .55f, 1f),
-            _ => new Color(.6f, .45f, 1f)
+            ShotLook.Arrow => new Color(1f, .74f, .16f),
+            ShotLook.Orb => new Color(.18f, .78f, 1f),
+            ShotLook.Spark => new Color(1f, .26f, .84f),
+            ShotLook.Knife => new Color(.38f, .96f, .66f),
+            _ => new Color(.58f, .36f, 1f)
         };
+
+        static Color ShotAccent(ShotLook look) => look switch
+        {
+            ShotLook.Arrow => new Color(1f, .38f, .05f),
+            ShotLook.Orb => new Color(.12f, .34f, 1f),
+            ShotLook.Spark => new Color(.52f, .16f, 1f),
+            ShotLook.Knife => new Color(.12f, .62f, .48f),
+            _ => new Color(.34f, .14f, .92f)
+        };
+
+        static Color ShotDark(ShotLook look) => look switch
+        {
+            ShotLook.Arrow => new Color(.18f, .07f, .01f, .86f),
+            ShotLook.Orb => new Color(.02f, .08f, .22f, .88f),
+            ShotLook.Spark => new Color(.16f, .02f, .20f, .88f),
+            ShotLook.Knife => new Color(.02f, .14f, .10f, .85f),
+            _ => new Color(.09f, .03f, .18f, .86f)
+        };
+
+        static TrailRenderer MakeShotTrail(Transform parent, string name, bool additive, Texture2D tex, float time, float width, Color start, Color end, Vector3 localOffset)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localOffset;
+            var tr = go.AddComponent<TrailRenderer>();
+            tr.material = PocketFx.Mat(additive, tex, name);
+            tr.textureMode = LineTextureMode.Stretch;
+            tr.time = time;
+            tr.minVertexDistance = .06f;
+            tr.numCapVertices = 3;
+            tr.widthCurve = new AnimationCurve(new Keyframe(0f, width * .85f), new Keyframe(.18f, width), new Keyframe(1f, 0f));
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(new Color(start.r, start.g, start.b), 0f), new GradientColorKey(new Color(end.r, end.g, end.b), .65f), new GradientColorKey(new Color(end.r * .5f, end.g * .5f, end.b * .5f), 1f) },
+                new[] { new GradientAlphaKey(start.a, 0f), new GradientAlphaKey(start.a * .82f, .38f), new GradientAlphaKey(0f, 1f) });
+            tr.colorGradient = g;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return tr;
+        }
+
+        static GameObject AddHeadQuad(Transform parent, string name, Vector3 localPos, Quaternion localRot, Vector3 scale, Texture2D tex, bool additive, Color hdrColor)
+        {
+            var q = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            q.transform.SetParent(parent, false);
+            q.transform.SetLocalPositionAndRotation(localPos, localRot);
+            q.transform.localScale = scale;
+            q.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
+            var mat = new Material(PocketFx.Mat(additive, tex, "head_" + name));
+            mat.SetColor("_BaseColor", hdrColor);
+            var r = q.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return q;
+        }
+
+        void VfxShotMuzzle(Vector3 pos, Vector3 dir, ShotLook look, bool third)
+        {
+            if (!world) return;
+            Color primary = ShotColour(look), accent = ShotAccent(look), dark = ShotDark(look);
+            float s = third ? 1.32f : 1f;
+            Quaternion rot = Quaternion.LookRotation(dir);
+            Quaternion ringRot = rot * Quaternion.Euler(90f, 0, 0);
+
+            // 1. Gêmeo escuro + cone direcional de disparo + anel vertical de boca.
+            FadeOrientedQuad("DisparoSombra", pos + dir * .45f - Vector3.up * .04f, rot, new Vector3(1.55f * s, 1f, 2.05f * s),
+                SpearLanceTexture(), false, dark, .26f, .85f);
+            FadeOrientedQuad("DisparoCone", pos + dir * .55f, rot, new Vector3(1.25f * s, 1f, 2.15f * s),
+                SpearLanceTexture(), true, primary * 2.55f, .22f, 1.45f);
+            FadeOrientedQuad("DisparoAnel", pos + dir * .15f, ringRot, new Vector3(1.45f * s, 1f, 1.45f * s),
+                PocketVfxTex.Ring(), true, Color.Lerp(primary, Color.white, .35f) * 2.4f, .26f, 2.8f);
+
+            // 2. Assinatura visual própria por arma no momento do disparo.
+            Vector3 feet = new Vector3(pos.x, hero ? hero.position.y + .09f : pos.y - 1f, pos.z);
+            if (look == ShotLook.Arrow)
+            {
+                FadeArc(feet - dir * .35f, rot, 1.85f * s, .55f, 1.15f, 135f, PocketVfxTex.SlashArc(), true, primary * 2.1f, .26f, 1.35f);
+                FadeQuad(pos, VfxPackTex("star_08"), new Color(2.8f, 2.35f, .95f, 1f), 1.65f * s, .20f, 2.2f, false);
+            }
+            else if (look == ShotLook.Orb)
+            {
+                FadeQuad(feet, RuneTexture(), primary * 2.35f, 2.35f * s, .34f, 1.35f);
+                FadeQuad(pos, VfxPackTex("flare_01"), Color.Lerp(primary, Color.white, .45f) * 2.5f, 2.15f * s, .24f, 2.4f, false);
+            }
+            else
+            {
+                FadeQuad(pos, VfxPackTex("magic_05"), primary * 2.55f, 1.95f * s, .24f, 2.5f, false);
+                FadeQuad(pos, VfxPackTex("star_06"), Color.Lerp(primary, Color.white, .6f) * 2.6f, 1.45f * s, .18f, 2.2f, false);
+            }
+
+            // 3. Fagulhas rápidas de saída + luz curta de disparo.
+            var burst = OneShotFx("VFX_BocaDisparo", pos, true, EmberStreakTexture(), .48f);
+            if (burst)
+            {
+                var bm = burst.main; bm.maxParticles = 14; bm.gravityModifier = .2f;
+                var bc = burst.colorOverLifetime; bc.enabled = true;
+                bc.color = PocketFx.Fade(Color.white, accent, 1f, .03f, .45f);
+                var bsz = burst.sizeOverLifetime; bsz.enabled = true;
+                bsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var br = burst.GetComponent<ParticleSystemRenderer>();
+                br.renderMode = ParticleSystemRenderMode.Stretch; br.lengthScale = 2.6f; br.velocityScale = .14f;
+                for (int i = 0; i < (third ? 12 : 8); i++)
+                {
+                    var cone = Quaternion.Euler(UnityEngine.Random.Range(-18f, 18f), UnityEngine.Random.Range(-28f, 28f), 0) * dir;
+                    bm.startLifetime = UnityEngine.Random.Range(.14f, .28f);
+                    bm.startSize = UnityEngine.Random.Range(.12f, .22f) * s;
+                    Puff(burst, pos, cone * UnityEngine.Random.Range(4.5f, 8.8f));
+                }
+            }
+            FadeFlashLight(pos + Vector3.up * .25f, primary, 5.2f * s, third ? 4.2f : 3.2f, .20f);
+        }
+
+        void VfxShotImpact(Vector3 hitPos, Vector3 dir, ShotLook look, bool third, float blast)
+        {
+            if (!world) return;
+            Color primary = ShotColour(look), accent = ShotAccent(look), dark = ShotDark(look);
+            float baseY = hero ? hero.position.y : hitPos.y - 1.05f;
+            if (board != null) baseY = board.Height(hitPos.x, hitPos.z);
+            Vector3 floor = new Vector3(hitPos.x, baseY + .10f, hitPos.z);
+            Vector3 chest = new Vector3(hitPos.x, baseY + 1.02f, hitPos.z);
+            Quaternion rot = Quaternion.LookRotation(dir.sqrMagnitude > .001f ? dir : Vector3.forward);
+
+            if (blast > 0)
+            {
+                // Explosão em área do Cajado (cratera escura + runa nítida + ondas concêntricas + colunas ascendentes, sem estourar o centro para branco).
+                float r = blast * (third ? 1.15f : 1.05f);
+                FadeOrientedQuad("OrbeCrateraSombra", floor, Quaternion.identity, new Vector3(r * 2.10f, 1f, r * 2.10f),
+                    VfxPackTex("scorch_01"), false, new Color(.02f, .06f, .18f, .92f), .62f, .32f);
+                FadeQuad(floor + Vector3.up * .02f, RuneTexture(), new Color(.22f, 1.45f, 2.35f, .96f), r * 1.78f, .48f, 1.35f);
+                FadeQuad(floor + Vector3.up * .04f, PocketVfxTex.Ring(), new Color(.45f, 1.85f, 2.75f, 1f), r * 1.35f, .42f, 4.8f);
+                FadeQuad(floor + Vector3.up * .05f, VfxPackTex("circle_01"), accent * 1.75f, r * .92f, .30f, 3.6f);
+                FadeQuad(chest, VfxPackTex("star_06"), new Color(.75f, 2.05f, 2.85f, .92f), r * 1.15f, .18f, 2.4f, false);
+
+                var plumes = OneShotFx("VFX_OrbeColunas", floor, true, VfxPackTex("flame_02"), .72f);
+                if (plumes)
+                {
+                    var pm = plumes.main; pm.maxParticles = 16; pm.gravityModifier = -.55f;
+                    var pc = plumes.colorOverLifetime; pc.enabled = true;
+                    pc.color = PocketFx.Fade(new Color(.25f, .88f, 1f), accent, .92f, .05f, .45f);
+                    var psz = plumes.sizeOverLifetime; psz.enabled = true;
+                    psz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, .45f), new Keyframe(.26f, 1.15f), new Keyframe(1, .10f)));
+                    int count = third ? 14 : 10;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float a = (i / (float)count) * 360f + UnityEngine.Random.Range(-12f, 12f);
+                        var away = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                        pm.startLifetime = UnityEngine.Random.Range(.28f, .50f);
+                        pm.startSize = UnityEngine.Random.Range(.68f, 1.18f) * (third ? 1.15f : 1f);
+                        pm.startRotation = UnityEngine.Random.Range(-.28f, .28f);
+                        Puff(plumes, floor + away * (r * .42f) + Vector3.up * .35f,
+                            away * UnityEngine.Random.Range(1.4f, 3.0f) + Vector3.up * UnityEngine.Random.Range(1.8f, 3.8f));
+                    }
+                }
+                var sparks = OneShotFx("VFX_OrbeFaiscas", chest, true, EmberStreakTexture(), .70f);
+                if (sparks)
+                {
+                    var sm = sparks.main; sm.maxParticles = 24; sm.gravityModifier = .45f;
+                    var sc = sparks.colorOverLifetime; sc.enabled = true;
+                    sc.color = PocketFx.Fade(new Color(.75f, .96f, 1f), primary, 1f, .04f, .50f);
+                    var ssz = sparks.sizeOverLifetime; ssz.enabled = true;
+                    ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                    var sr = sparks.GetComponent<ParticleSystemRenderer>();
+                    sr.renderMode = ParticleSystemRenderMode.Stretch; sr.lengthScale = 2.6f; sr.velocityScale = .14f;
+                    for (int i = 0; i < 20; i++)
+                    {
+                        var away = UnityEngine.Random.onUnitSphere; away.y = Mathf.Abs(away.y) * .8f + .2f;
+                        sm.startLifetime = UnityEngine.Random.Range(.24f, .48f);
+                        sm.startSize = UnityEngine.Random.Range(.14f, .26f);
+                        Puff(sparks, chest, away.normalized * UnityEngine.Random.Range(3.8f, 8.2f));
+                    }
+                }
+                FadeFlashLight(chest + Vector3.up * .5f, primary, r * 2.5f, 4.2f, .22f);
+                return;
+            }
+
+            float s = third ? 1.32f : 1.05f;
+            // 1. Gêmeo escuro de impacto + anel de choque no piso + estrela/clarão frontal.
+            FadeOrientedQuad("ImpactoTiroSombra", floor, Quaternion.identity, new Vector3(1.95f * s, 1f, 1.95f * s),
+                VfxPackTex("scorch_02"), false, dark, .42f, .45f);
+            FadeQuad(floor + Vector3.up * .03f, PocketVfxTex.Ring(), primary * 2.65f, 1.65f * s, .34f, 4.4f);
+
+            if (look == ShotLook.Arrow || look == ShotLook.Knife)
+            {
+                // Cone perfurante de saída + anel vertical de choque.
+                FadeOrientedQuad("ImpactoFlechaCone", chest + dir * .55f, rot, new Vector3(1.35f * s, 1f, 2.35f * s),
+                    SpearLanceTexture(), true, primary * 2.65f, .24f, 1.85f);
+                FadeOrientedQuad("ImpactoFlechaAnel", chest, rot * Quaternion.Euler(90f, 0, 0), new Vector3(1.55f * s, 1f, 1.55f * s),
+                    PocketVfxTex.Ring(), true, Color.Lerp(primary, Color.white, .45f) * 2.6f, .24f, 3.2f);
+                FadeQuad(chest, VfxPackTex("star_08"), new Color(2.9f, 2.35f, .9f, 1f), 2.05f * s, .18f, 2.6f, false);
+            }
+            else
+            {
+                // Estouro arcano da Varinha / Pena Arcana.
+                FadeQuad(floor + Vector3.up * .04f, VfxPackTex("magic_05"), Color.Lerp(primary, Color.white, .3f) * 2.5f, 1.55f * s, .28f, 2.8f);
+                FadeQuad(chest, VfxPackTex("flare_01"), primary * 2.75f, 2.25f * s, .20f, 3.0f, false);
+                FadeQuad(chest, VfxPackTex("star_06"), Color.Lerp(primary, Color.white, .65f) * 2.85f, 1.65f * s, .16f, 2.4f, false);
+            }
+
+            var shards = OneShotFx("VFX_ImpactoTiroFaiscas", chest, true, EmberStreakTexture(), .62f);
+            if (shards)
+            {
+                var sm = shards.main; sm.maxParticles = 22; sm.gravityModifier = look == ShotLook.Arrow ? .9f : .35f;
+                var sc = shards.colorOverLifetime; sc.enabled = true;
+                sc.color = PocketFx.Fade(Color.white, primary, 1f, .04f, .50f);
+                var ssz = shards.sizeOverLifetime; ssz.enabled = true;
+                ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var sr = shards.GetComponent<ParticleSystemRenderer>();
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.lengthScale = 2.7f; sr.velocityScale = .14f;
+                int count = third ? 18 : 14;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 away = look == ShotLook.Arrow
+                        ? (Quaternion.Euler(UnityEngine.Random.Range(-28f, 28f), UnityEngine.Random.Range(-42f, 42f), 0) * dir)
+                        : UnityEngine.Random.onUnitSphere;
+                    away.y = Mathf.Abs(away.y) * .75f + .18f;
+                    sm.startLifetime = UnityEngine.Random.Range(.20f, .42f);
+                    sm.startSize = UnityEngine.Random.Range(.14f, .26f) * s;
+                    Puff(shards, chest, away.normalized * UnityEngine.Random.Range(4.4f, 8.8f) * s);
+                }
+            }
+            FadeFlashLight(chest + Vector3.up * .3f, primary, 5.4f * s, third ? 4.4f : 3.4f, .20f);
+        }
+
+        void RetireShot(Shot s)
+        {
+            if (s.sparks) { s.sparks.Stop(); Destroy(s.sparks.gameObject, .65f); }
+            if (!s.body) return;
+            if (s.head)
+            {
+                foreach (var r in s.head.GetComponentsInChildren<MeshRenderer>())
+                    if (r.sharedMaterial && r.sharedMaterial.name.StartsWith("head_")) Destroy(r.sharedMaterial);
+                s.head.gameObject.SetActive(false);
+            }
+            float linger = 0f;
+            foreach (var tr in new[] { s.coreTrail, s.wideTrail, s.darkTrail })
+            {
+                if (!tr) continue;
+                tr.emitting = false;
+                tr.autodestruct = false;
+                linger = Mathf.Max(linger, tr.time);
+            }
+            Destroy(s.body.gameObject, linger + .06f);
+        }
 
         void Fire(Vector3 direction, float damage, float speed, float life, ShotLook look, bool pierce = false, bool third = false,
             float blast = 0, float charge = 0, ArmKind? kind = null)
@@ -286,38 +846,60 @@ namespace PocketDungeon
             direction = Flat(direction).normalized;
             var go = new GameObject("Projetil");
             go.transform.SetParent(world, false);
-            go.transform.position = hero.position + Vector3.up * 1.15f + direction * .7f;
+            go.transform.position = hero.position + Vector3.up * 1.12f + direction * .72f;
             go.transform.rotation = Quaternion.LookRotation(direction);
-            var colour = ShotColour(look);
+            Color primary = ShotColour(look), accent = ShotAccent(look), dark = ShotDark(look);
+            float mult = third ? 1.28f : 1f;
 
-            var trail = go.AddComponent<TrailRenderer>();
-            trail.material = PocketFx.Mat(true, PocketFx.SoftDot(), "shottrail");
-            trail.time = look == ShotLook.Arrow || look == ShotLook.Knife ? .12f : .2f;
-            trail.minVertexDistance = .08f; trail.numCapVertices = 3;
-            trail.widthCurve = new AnimationCurve(new Keyframe(0, look == ShotLook.Orb ? .6f : look == ShotLook.Arcane ? .5f : .2f), new Keyframe(1, 0));
-            trail.startColor = new Color(colour.r, colour.g, colour.b, .95f);
-            trail.endColor = new Color(colour.r, colour.g, colour.b, 0);
-            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // Rastro triplo: gêmeo escuro por baixo (silhueta em qualquer piso) + fita larga texturizada + fio branco-quente.
+            float wideW = (look == ShotLook.Orb ? 1.05f : look == ShotLook.Arcane ? .78f : look == ShotLook.Spark ? .68f : .62f) * mult;
+            float trailTime = look == ShotLook.Orb ? .34f : .26f;
+            var darkTrail = MakeShotTrail(go.transform, "RastroSombra", false, ShotRibbonTexture(), trailTime * .92f, wideW * 1.24f,
+                new Color(dark.r, dark.g, dark.b, .72f), new Color(dark.r, dark.g, dark.b, 0f), new Vector3(0, -.04f, 0));
+            var wideTrail = MakeShotTrail(go.transform, "RastroEnergia", true, ShotRibbonTexture(), trailTime, wideW,
+                new Color(primary.r * 1.6f, primary.g * 1.6f, primary.b * 1.6f, .96f), new Color(accent.r * 1.3f, accent.g * 1.3f, accent.b * 1.3f, 0f), Vector3.zero);
+            var coreTrail = MakeShotTrail(go.transform, "RastroNucleo", true, PocketFx.SoftDot(), trailTime * .75f, wideW * .36f,
+                Color.Lerp(primary, Color.white, .72f) * 2.1f, new Color(primary.r, primary.g, primary.b, 0f), new Vector3(0, .02f, 0));
+
+            var head = new GameObject("Cabeca").transform;
+            head.SetParent(go.transform, false);
+            Transform spinRing = null;
 
             if (look == ShotLook.Arrow || look == ShotLook.Knife)
             {
                 var asset = Resources.Load<GameObject>("Pocket/Models/weapons/" + (look == ShotLook.Arrow ? "arrow_A" : "dagger_B"));
                 if (asset)
                 {
-                    var model = Instantiate(asset, go.transform, false);
+                    var model = Instantiate(asset, head, false);
                     model.transform.localRotation = Quaternion.Euler(90, 0, 0);
-                    model.transform.localScale *= look == ShotLook.Arrow ? 1.5f : .9f;
+                    model.transform.localScale *= (look == ShotLook.Arrow ? 1.85f : 1.15f) * mult;
                     var texture = Resources.Load<Texture2D>("Pocket/Models/weapons/weapons_bits_texture");
                     foreach (var renderer in model.GetComponentsInChildren<Renderer>())
                         renderer.sharedMaterials = renderer.sharedMaterials.Select(_ => WeaponMaterial("shot", texture, Color.white, null)).ToArray();
                 }
+                // Ponta de energia luminosa + gêmeo escuro para a flecha/adaga brilhar na tela do celular.
+                AddHeadQuad(head, "PontaSombra", new Vector3(0, -.03f, .15f), Quaternion.identity,
+                    new Vector3(1.25f * mult, 1f, 2.05f * mult), SpearLanceTexture(), false, dark);
+                AddHeadQuad(head, "PontaEnergia", new Vector3(0, .01f, .20f), Quaternion.identity,
+                    new Vector3(.98f * mult, 1f, 2.15f * mult), SpearLanceTexture(), true, primary * 2.45f);
+                AddHeadQuad(head, "PontaNucleo", new Vector3(0, .03f, .42f), Quaternion.identity,
+                    new Vector3(.45f * mult, 1f, 1.35f * mult), SpearLanceTexture(), true, new Color(2.85f, 2.65f, 1.85f, 1f));
             }
-            else
+            else if (look == ShotLook.Orb)
             {
-                float size = look == ShotLook.Orb ? 1.1f : look == ShotLook.Arcane ? 1f : .6f;
-                foreach (var (tex, s, tint) in new[] { ("light_02", size, colour), ("star_06", size * .6f, Color.white) })
+                // Orbe em 5 camadas do Cajado: fundo escuro, halo rúnico giratório, plasma safira, redemoinho e estrela branca.
+                AddHeadQuad(head, "OrbeSombra", new Vector3(0, -.04f, 0), Quaternion.identity,
+                    Vector3.one * (1.95f * mult), VfxPackTex("light_02"), false, dark);
+                spinRing = AddHeadQuad(head, "OrbeRunas", new Vector3(0, .01f, 0), Quaternion.identity,
+                    Vector3.one * (1.85f * mult), RuneTexture(), true, primary * 2.35f).transform;
+                foreach (var (tex, s, tint) in new[]
                 {
-                    var core = PocketFx.Make("Nucleo", go.transform, go.transform.position, true, VfxPackTex(tex));
+                    ("light_02", 1.55f * mult, primary * 1.65f),
+                    ("twirl_01", 1.25f * mult, Color.Lerp(primary, Color.white, .28f) * 1.95f),
+                    ("star_06", .88f * mult, new Color(2.2f, 2.75f, 3.0f, 1f))
+                })
+                {
+                    var core = PocketFx.Make("Nucleo", head, go.transform.position, true, VfxPackTex(tex));
                     var main = core.main; main.simulationSpace = ParticleSystemSimulationSpace.Local;
                     main.startSpeed = 0; main.startLifetime = 9f; main.startSize = s; main.startColor = tint; main.maxParticles = 1;
                     var emission = core.emission; emission.enabled = false;
@@ -325,13 +907,33 @@ namespace PocketDungeon
                     core.Emit(1);
                 }
             }
+            else
+            {
+                // Disparo arcano da Varinha / Pena Arcana: gêmeo escuro + lança de plasma + símbolo mágico girando + núcleo estrela.
+                AddHeadQuad(head, "BoltSombra", new Vector3(0, -.03f, .05f), Quaternion.identity,
+                    new Vector3(1.38f * mult, 1f, 1.75f * mult), VfxPackTex("light_02"), false, dark);
+                AddHeadQuad(head, "BoltLanca", new Vector3(0, .01f, .12f), Quaternion.identity,
+                    new Vector3(1.08f * mult, 1f, 1.85f * mult), SpearLanceTexture(), true, primary * 2.5f);
+                spinRing = AddHeadQuad(head, "BoltSelo", new Vector3(0, .02f, 0), Quaternion.identity,
+                    Vector3.one * (1.28f * mult), VfxPackTex("magic_05"), true, Color.Lerp(primary, Color.white, .25f) * 2.35f).transform;
+                var core = PocketFx.Make("NucleoEstrela", head, go.transform.position, true, VfxPackTex("star_08"));
+                var main = core.main; main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                main.startSpeed = 0; main.startLifetime = 9f; main.startSize = .92f * mult;
+                main.startColor = new Color(2.7f, 2.35f, 2.95f, 1f); main.maxParticles = 1;
+                var emission = core.emission; emission.enabled = false;
+                core.Play();
+                core.Emit(1);
+            }
+
             shots.Add(new Shot
             {
-                body = go.transform, direction = direction, speed = speed, life = life, damage = damage, pierce = pierce, third = third,
+                body = go.transform, head = head, spinRing = spinRing,
+                coreTrail = coreTrail, wideTrail = wideTrail, darkTrail = darkTrail,
+                direction = direction, speed = speed, life = life, damage = damage, pierce = pierce, third = third,
                 blast = blast, charge = charge, look = look, kind = kind ?? Kind,
-                sparks = Stream("VFX_TiroFaiscas", "star_04", Color.Lerp(colour, Color.white, .5f), colour, .35f, .2f, .4f, .1f, 20)
+                sparks = Stream("VFX_TiroFaiscas", "star_04", Color.Lerp(primary, Color.white, .6f), accent, .38f, .28f * mult, .55f, .08f, 28)
             });
-            FadeQuad(go.transform.position, VfxPackTex("flare_01"), colour * 1.8f, third ? 1.8f : 1.1f, .12f, 2f, false);
+            VfxShotMuzzle(go.transform.position, direction, look, third);
         }
 
         void UpdateShots(float dt)
@@ -343,31 +945,45 @@ namespace PocketDungeon
                 s.life -= dt;
                 var from = s.body.position;
                 var to = from + s.direction * s.speed * dt;
-                bool gone = s.life <= 0 || ConstructionBlocks(from - Vector3.up * 1.15f, to - Vector3.up * 1.15f);
+                bool hitWall = ConstructionBlocks(from - Vector3.up * 1.12f, to - Vector3.up * 1.12f);
+                bool gone = s.life <= 0 || hitWall;
+                bool hitAny = false;
                 s.body.position = to;
-                Puff(s.sparks, to, UnityEngine.Random.insideUnitSphere * .6f);
+                if (s.spinRing) s.spinRing.Rotate(0f, 340f * dt, 0f, Space.Self);
+                s.ringClock += dt * s.speed;
+                if (s.ringClock >= 2.1f)
+                {
+                    s.ringClock = 0f;
+                    FadeOrientedQuad("AnelVentoTiro", to, Quaternion.LookRotation(s.direction) * Quaternion.Euler(90f, 0, 0),
+                        Vector3.one * (s.third ? 1.25f : .95f), PocketVfxTex.Ring(), true, ShotColour(s.look) * 2.0f, .20f, 2.4f);
+                }
+                for (int p = 0; p < 2; p++)
+                    Puff(s.sparks, Vector3.Lerp(from, to, p * .5f), -s.direction * 1.2f + UnityEngine.Random.insideUnitSphere * .85f);
                 if (!gone)
                     foreach (var foe in foes.ToArray())
                     {
-                        if (foe.hp <= 0 || !foe.body || s.hit.Contains(foe) || Distance(foe.body.position, to) > foe.data.radius + .4f) continue;
+                        if (foe.hp <= 0 || !foe.body || s.hit.Contains(foe) || Distance(foe.body.position, to) > foe.data.radius + .45f) continue;
                         s.hit.Add(foe);
+                        hitAny = true;
                         if (s.blast > 0) { gone = true; break; }
                         StrikeFoe(foe, s.damage, s.third, s.direction, s.kind);
                         if (s.charge > 0) special = Mathf.Min(100, special + s.damage * .27f * s.charge);
-                        FadeQuad(to, VfxPackTex("star_06"), ShotColour(s.look) * 2f, 1.3f, .15f, 2f, false);
+                        VfxShotImpact(foe.body.position + Vector3.up * 1.0f, s.direction, s.look, s.third, 0);
                         if (!s.pierce) { gone = true; break; }
                     }
                 if (!gone) continue;
                 if (s.blast > 0)
                 {
-                    var ground = new Vector3(to.x, hero.position.y, to.z);
-                    SpellBurst(ground, ShotColour(s.look), s.blast);
+                    var ground = new Vector3(to.x, hero ? hero.position.y : to.y, to.z);
+                    if (board != null) ground.y = board.Height(to.x, to.z);
+                    VfxShotImpact(to, s.direction, s.look, s.third, s.blast);
                     foreach (var foe in foes.ToArray())
                         if (foe.hp > 0 && foe.body && Distance(foe.body.position, ground) <= s.blast + foe.data.radius)
                             StrikeFoe(foe, s.damage, s.third, Flat(foe.body.position - ground).normalized, s.kind);
                 }
-                if (s.sparks) Destroy(s.sparks.gameObject, .6f);
-                Destroy(s.body.gameObject);
+                else if (hitWall && !hitAny)
+                    VfxShotImpact(to, s.direction, s.look, false, 0);
+                RetireShot(s);
                 shots.RemoveAt(i);
             }
         }

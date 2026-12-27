@@ -68,6 +68,33 @@ namespace PocketDungeon
             UpdateBurnRigs(.05f);
             check(burnRigs.Any(r => r.foe == dummy && r.ring != null && r.flames != null && r.tongues != null && r.smoke != null),
                 "Inimigo queimando exibe coroa de brasa, labaredas, fumaça de contraste e fagulhas");
+
+            // Golpes à distância e leves com VFX em camadas (núcleo, gêmeo escuro, rastro triplo preservado, clarão e explosão).
+            spell = 0;
+            foreach (string rangedId in new[] { "6:Arco Longo", "7:Cajado do Bosque", "8:Varinha Gélida" })
+            {
+                runArm = rangedId; RefreshHeroWeapons();
+                int fades0 = fades.Count, shots0 = shots.Count;
+                combo = 0; HeroHit();
+                check(shots.Count == shots0 + 1, $"{rangedId}: projétil disparado");
+                var shot = shots[shots.Count - 1];
+                check(shot.head != null && shot.coreTrail != null && shot.wideTrail != null && shot.darkTrail != null,
+                    $"{rangedId}: projétil possui cabeça brilhante + rastro triplo (sombra, energia e núcleo)");
+                check(fades.Count >= fades0 + 4, $"{rangedId}: clarão direcional de disparo em camadas");
+                var trailGo = shot.body.gameObject;
+                dummy.body.position = hero.position + forward * 1.6f;
+                for (int step = 0; step < 6 && shots.Contains(shot); step++) UpdateShots(.04f);
+                check(trailGo != null && !shot.head.gameObject.activeSelf && !shot.wideTrail.emitting,
+                    $"{rangedId}: rastro permanece visível no impacto sem sumir instantaneamente");
+            }
+
+            foreach (string meleeId in new[] { "3:Adagas de Prata", "4:Lança Gélida", "9:Garras de Ferro" })
+            {
+                runArm = meleeId; RefreshHeroWeapons();
+                int fadesM = fades.Count;
+                combo = 2; HeroHit();
+                check(fades.Count >= fadesM + 5, $"{meleeId}: golpe leve/estocada gera camadas AAA legíveis");
+            }
         }
     }
 }

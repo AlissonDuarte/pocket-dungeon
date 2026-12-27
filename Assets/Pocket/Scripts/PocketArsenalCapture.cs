@@ -52,12 +52,38 @@ namespace PocketDungeon
                 PlayHero("Attack_C", 1.35f, true);
                 for (int i = 0; i < 6; i++) { SpellFrame(dt); yield return null; }
                 forward = Vector3.right;
-                HeroHit(); hitStop = 0;
-                for (int i = 0; i < (Arm.ranged ? 6 : 2); i++) { SpellFrame(dt); yield return null; }
-                var home = view.transform.position;
-                view.transform.position += view.transform.forward * Vector3.Distance(home, hero.position) * .2f;
-                Still(folder, $"arsenal_golpe_{kind}");
-                view.transform.position = home;
+                if (kind == (int)ArmKind.Wand)
+                {
+                    // Varinha dispara em cadência rápida: mostra projétil vivo no ar + explosão do disparo anterior + rastro e clarão, em zoom normal.
+                    combo = 1; HeroHit(); hitStop = 0;
+                    for (int i = 0; i < 3; i++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"arsenal_golpe_{kind}_voo");
+                    combo = 2; HeroHit(); hitStop = 0;
+                    for (int i = 0; i < 3; i++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"arsenal_golpe_{kind}");
+                }
+                else if (kind == (int)ArmKind.Staff)
+                {
+                    HeroHit(); hitStop = 0;
+                    for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"arsenal_golpe_{kind}_voo");
+                    for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"arsenal_golpe_{kind}");
+                }
+                else if (kind == (int)ArmKind.Bow)
+                {
+                    HeroHit(); hitStop = 0;
+                    for (int i = 0; i < 3; i++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"arsenal_golpe_{kind}_voo");
+                    for (int i = 0; i < 2; i++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"arsenal_golpe_{kind}");
+                }
+                else
+                {
+                    HeroHit(); hitStop = 0;
+                    for (int i = 0; i < 2; i++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"arsenal_golpe_{kind}");
+                }
             }
             // O herói da Biblioteca de perto, com cada tipo na mão.
             for (int kind = 0; kind < 10; kind++)
