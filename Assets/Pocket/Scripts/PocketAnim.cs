@@ -189,7 +189,7 @@ namespace PocketDungeon
         void PlayHero(string name, float speed = 1f, bool restart = false) => PlayChar(costume, name, speed, restart);
 
         // ---------- Per-frame presentation ----------
-        sealed class Corpse { public Transform body; public float age; public bool rigged; public Vector3 size; }
+        sealed class Corpse { public Transform body; public float age, life; public bool rigged, major; public Vector3 size; }
         sealed class Slash { public GameObject body; public Mesh mesh; public Material material; public Color color; public float age; }
         sealed class Popup { public TextMesh text, shade; public float age, size; public Vector3 from, drift; }
         sealed class Flash { public Renderer[] parts; public float left; }
@@ -221,9 +221,21 @@ namespace PocketDungeon
             {
                 var c = corpses[i]; c.age += dt;
                 if (!c.body) { corpses.RemoveAt(i); continue; }
-                if (c.rigged) { if (c.age > 1.1f) c.body.position += Vector3.down * (dt * 2.4f); }
-                else c.body.localScale = c.size * Mathf.Lerp(1, .05f, c.age / .2f);
-                if (c.age < (c.rigged ? 1.6f : .2f)) continue;
+                float total = c.life > 0f ? c.life : (c.rigged ? 1.6f : 0.55f);
+                if (c.rigged)
+                {
+                    float sinkStart = c.major ? 1.45f : 1.05f;
+                    if (c.age > sinkStart) c.body.position += Vector3.down * (dt * (c.major ? 1.8f : 2.4f));
+                }
+                else
+                {
+                    float t = Mathf.Clamp01(c.age / total);
+                    c.body.Rotate(dt * 210f, dt * 130f, dt * 180f, Space.Self);
+                    c.body.position += Vector3.up * (Mathf.Sin(t * Mathf.PI) * dt * 1.1f);
+                    float shrink = t < 0.45f ? 1f : Mathf.Lerp(1f, 0.05f, (t - 0.45f) / 0.55f);
+                    c.body.localScale = c.size * shrink;
+                }
+                if (c.age < total) continue;
                 rigs.Remove(c.body); Destroy(c.body.gameObject); corpses.RemoveAt(i);
             }
             for (int i = slashes.Count - 1; i >= 0; i--)
@@ -312,9 +324,10 @@ namespace PocketDungeon
         {
             if (!foe.model || !world) return;
             foe.model.SetParent(world, true);
-            if (foe.rigged) { rigs.Remove(foe.model); PlayChar(foe.model, "Death_A", 1.3f, true); }
-            else Burst(foe.model.position + Vector3.up * .7f, Ink(book.theme == "pantano" ? "B46BE0" : "8D7A82"), 14);
-            corpses.Add(new Corpse { body = foe.model, rigged = foe.rigged, size = foe.model.localScale });
+            bool major = foe.boss || IsMiniBoss(foe);
+            if (foe.rigged) { rigs.Remove(foe.model); PlayChar(foe.model, "Death_A", major ? 0.95f : 1.3f, true); }
+            else Burst(foe.model.position + Vector3.up * .7f, Ink(book.theme == "pantano" ? "B46BE0" : "8D7A82"), major ? 24 : 14);
+            corpses.Add(new Corpse { body = foe.model, rigged = foe.rigged, major = major, life = foe.rigged ? (major ? 2.1f : 1.6f) : (major ? 0.85f : 0.55f), size = foe.model.localScale });
         }
 
         // ---------- Opponents ----------
@@ -345,7 +358,8 @@ namespace PocketDungeon
         // The clip starts with the wind-up and lands together with the blow.
         void StartWindup(Opponent e)
         {
-            PlayLote1Windup(e);
+            TryPlayEnemyAudioHook(e, EnemyAudioEvent.Windup);
+            VfxEnemyCharge(e);
             if (!e.rigged) return;
             string kind = e.data.attack;
             float total = e.windup + (kind == "shoot" || kind == "lob" ? .5f : .27f);
@@ -430,6 +444,7 @@ namespace PocketDungeon
                     prop.model.transform.localScale *= 1.32f; // residents stand next to a 2.3 m traveller
                 PlayChar(prop.model.transform, "Idle_A", .92f + (Mathf.Abs(prop.tag.GetHashCode()) % 9) * .02f);
             }
+            WakeLivingNpcs();
         }
 
         // People look at the traveller who comes close to talk.
@@ -450,6 +465,7 @@ namespace PocketDungeon
                 if (at != last || to.sqrMagnitude > 49 || to.sqrMagnitude < .1f) continue;
                 body.rotation = Quaternion.Slerp(body.rotation, Quaternion.LookRotation(to), 1 - Mathf.Exp(-6 * dt));
             }
+            UpdateLivingNpcs(dt);
         }
 
         // Crescent that follows the blade and fades in .2 s (v16: UV-mapped gradient slash + additive spark trail)

@@ -147,9 +147,9 @@ namespace PocketDungeon
         void UseNearest()
         {
             var item=NextInteractable();
-            if(UseMission(item))return;
+            if(UseMission(item)){TriggerNpcReaction(hero.position);return;}
             if(item==null)return;
-            if (item.kind == "guia") { Say(GeographyAdvice[selectedBook], 7f); return; }
+            if (item.kind == "guia") { TriggerNpcReaction(item.position); Say(GeographyAdvice[selectedBook], 7f); return; }
             switch(item.kind)
             {
                 case "baú":

@@ -281,6 +281,7 @@ namespace PocketDungeon
             stop.onClick.AddListener(()=>{if(mode==1){mode=5;DrawPause();}});
             BuildMissionHelper();
             BuildTouchControls();
+            BuildBossIntroBanner();
             BuildQuestMarks(); // on top, so a mark is never hidden by the HUD
             DrawPlayStatus();
         }
@@ -305,9 +306,14 @@ namespace PocketDungeon
             DrawSustainUI();
             Stretch(chargeBar,ChargeWidth*Mathf.Clamp01(special/100));
             coinText.text=journal.gold.ToString();gemText.text=journal.earnedCrystals.ToString();
-            var boss=foes.Find(e=>e.boss&&e.hp>0);
+            var boss=foes.Find(e=>e.boss&&e.hp>0) ?? foes.Find(e=>IsMiniBoss(e)&&e.hp>0);
             if(bossPanel.gameObject.activeSelf!=(boss!=null))bossPanel.gameObject.SetActive(boss!=null);
-            if(boss!=null)Stretch(bossBar,BossWidth*Mathf.Clamp01(boss.hp/boss.max));
+            if(boss!=null)
+            {
+                Stretch(bossBar,BossWidth*Mathf.Clamp01(boss.hp/boss.max));
+                var bImg=bossBar.GetComponent<Image>();
+                if(bImg)bImg.color=boss.boss?Ink("9B59D0"):Ink("D96B27");
+            }
             waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
             hint.text=statusClock>0?notice:missionPrompt!=""?"Interagir: "+missionPrompt:"";
             DrawMissionHelper();

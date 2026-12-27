@@ -112,7 +112,7 @@ namespace PocketDungeon
                 return false;
             string resource = ResolveLote1Resource(key);
             if (string.IsNullOrEmpty(resource)) return false;
-            return PlaySfx(resource, relativeVolume, pitchMin, pitchMax, groupOverride ?? key);
+            return PlaySfx(resource, relativeVolume, pitchMin, pitchMax, groupOverride ?? key, protectLongTail: true);
         }
 
         // ---------- Ganchos de Spawn ----------

@@ -331,7 +331,7 @@ namespace PocketDungeon
 
         void BuildStyledStrike(Strike s)
         {
-            Color c = StrikeColor(s.style, s.player);
+            Color c = s.customTint ?? StrikeColor(s.style, s.player);
             var root = new GameObject("Telegraph_" + s.style);
             root.transform.SetParent(world, false);
             root.transform.position = s.center;
@@ -341,24 +341,30 @@ namespace PocketDungeon
 
             if (s.line)
             {
+                // Contraste escuro ("black twin") sob a trilha para legibilidade AAA em qualquer piso
+                var darkLane = MakeGroundQuad("ContrasteChao", root.transform,
+                    root.transform.TransformPoint(new Vector3(0f, 0.025f, s.length * 0.5f)),
+                    s.width * 2.25f, s.length * 1.02f, VfxPackTex("trace_05"), new Color(0.06f, 0.03f, 0.08f, 0.48f), false);
+                darkLane.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
                 // Styled energy lane / rune corridor (not a solid red box!)
                 var baseTex = VfxPackTex(s.style == StrikeStyle.Dart ? "trace_03" : "trace_05");
                 var outer = MakeGroundQuad("TrilhaBase", root.transform,
-                    root.transform.TransformPoint(new Vector3(0f, 0.04f, s.length * 0.5f)),
-                    s.width * 2.1f, s.length, baseTex, new Color(c.r, c.g, c.b, 0.42f), true);
+                    root.transform.TransformPoint(new Vector3(0f, 0.045f, s.length * 0.5f)),
+                    s.width * 2.1f, s.length, baseTex, new Color(c.r, c.g, c.b, 0.48f), true);
                 outer.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 
                 var fillQuad = MakeGroundQuad("TrilhaCarga", root.transform,
-                    root.transform.TransformPoint(new Vector3(0f, 0.06f, 0.1f)),
-                    s.width * 1.45f, s.length, VfxPackTex("muzzle_04"), new Color(c.r * 1.2f, c.g * 1.15f, c.b * 1.1f, 0.72f), true);
+                    root.transform.TransformPoint(new Vector3(0f, 0.065f, 0.1f)),
+                    s.width * 1.45f, s.length, VfxPackTex("muzzle_04"), new Color(c.r * 1.25f, c.g * 1.2f, c.b * 1.15f, 0.78f), true);
                 fillQuad.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 fillQuad.transform.localScale = new Vector3(s.width * 1.45f, 0.15f, 1f);
                 s.fill = fillQuad.transform;
 
                 // Origin muzzle rune
                 MakeGroundQuad("RunaOrigem", root.transform,
-                    root.transform.TransformPoint(new Vector3(0f, 0.07f, 0.35f)),
-                    s.width * 1.8f, s.width * 1.8f, VfxPackTex("magic_04"), new Color(c.r, c.g, c.b, 0.65f), true)
+                    root.transform.TransformPoint(new Vector3(0f, 0.075f, 0.35f)),
+                    s.width * 1.9f, s.width * 1.9f, VfxPackTex("magic_04"), new Color(c.r * 1.2f, c.g * 1.2f, c.b * 1.2f, 0.72f), true)
                     .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             }
             else
@@ -374,12 +380,16 @@ namespace PocketDungeon
                     _ => "circle_02"
                 };
                 float dia = s.width * 2.05f;
-                MakeGroundQuad("RunaBase", root.transform, s.center + Vector3.up * 0.04f,
-                    dia, dia, VfxPackTex(baseName), new Color(c.r, c.g, c.b, 0.52f), true);
+                // Disco escuro de contraste ("black twin") para destacar o aviso mesmo em areia/neve
+                MakeGroundQuad("ContrasteChao", root.transform, s.center + Vector3.up * 0.025f,
+                    dia * 1.08f, dia * 1.08f, DiscTexture(), new Color(0.06f, 0.03f, 0.08f, 0.44f), false);
 
-                var fillQuad = MakeGroundQuad("RunaCarga", root.transform, s.center + Vector3.up * 0.065f,
-                    dia, dia, VfxPackTex(s.style == StrikeStyle.Spike ? "circle_03" : "magic_03"),
-                    new Color(c.r * 1.15f, c.g * 1.1f, c.b * 1.05f, 0.78f), true);
+                MakeGroundQuad("RunaBase", root.transform, s.center + Vector3.up * 0.045f,
+                    dia, dia, VfxPackTex(baseName), new Color(c.r * 1.1f, c.g * 1.1f, c.b * 1.1f, 0.56f), true);
+
+                var fillQuad = MakeGroundQuad("RunaCarga", root.transform, s.center + Vector3.up * 0.07f,
+                    dia, dia, s.style == StrikeStyle.Spike ? VfxPackTex("circle_03") : RuneTexture(),
+                    new Color(c.r * 1.25f, c.g * 1.2f, c.b * 1.15f, 0.84f), true);
                 fillQuad.transform.localScale = new Vector3(0.15f, 0.15f, 1f);
                 s.fill = fillQuad.transform;
 
@@ -500,11 +510,13 @@ namespace PocketDungeon
 
             if (s.line)
             {
-                VfxLineBlast(s.center, s.axis, s.width, s.length, c);
+                VfxLineBlast(s.center, s.axis, s.width, s.length, s.customTint ?? c);
+                if (!s.player) VfxEnemyPowerDetonation(s);
                 return;
             }
 
             // Circular / ring detonation: shockwave + elemental particles
+            Color detCol = s.customTint ?? c;
             string ringTex = s.style switch
             {
                 StrikeStyle.Fire => "fire_01",
@@ -513,10 +525,11 @@ namespace PocketDungeon
                 StrikeStyle.Arcane => "magic_05",
                 _ => "circle_03"
             };
-            VfxGroundRing(s.center, s.width * 2.15f, ringTex, c, 0.48f);
-            VfxRadialSparks(s.center + Vector3.up * 0.35f, Color.Lerp(c, Color.white, 0.45f), c, s.width > 2.2f ? 18 : 11);
-            if (s.style is StrikeStyle.Fire or StrikeStyle.Poison or StrikeStyle.EnemyMelee or StrikeStyle.Shockwave)
-                VfxDustBurst(s.center, new Color(c.r, c.g, c.b, 0.55f), s.width * 0.9f, 8);
+            VfxGroundRing(s.center, s.width * 2.15f, ringTex, detCol, 0.48f);
+            VfxRadialSparks(s.center + Vector3.up * 0.35f, Color.Lerp(detCol, Color.white, 0.45f), detCol, s.width > 2.2f ? 18 : 11);
+            if (!s.player) VfxEnemyPowerDetonation(s);
+            else if (s.style is StrikeStyle.Fire or StrikeStyle.Poison or StrikeStyle.EnemyMelee or StrikeStyle.Shockwave)
+                VfxDustBurst(s.center, new Color(detCol.r, detCol.g, detCol.b, 0.55f), s.width * 0.9f, 8);
         }
 
         void VfxGroundRing(Vector3 pos, float size, string texName, Color color, float life)

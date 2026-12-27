@@ -105,6 +105,7 @@ namespace PocketDungeon
             ClearAmbientFauna();
             ResetV16Vfx();
             ResetV23World();
+            ResetV24Juice();
             constructionColliders.Clear();
             loot.Clear(); ResetSustain(true); ResetPresentation();
             world=new GameObject("Cenário").transform;
@@ -289,6 +290,7 @@ namespace PocketDungeon
             UpdateLightPlateRigs(dt);
             UpdateSpells(dt);
             UpdateArsenal(dt);
+            UpdateV24Juice(dt);
             UpdateV17AmbientFauna(dt);
             UpdateMissions(dt);
             CameraFollow(false);

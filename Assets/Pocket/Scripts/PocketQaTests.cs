@@ -23,8 +23,8 @@ namespace PocketDungeon
             Directory.CreateDirectory(tmpDir);
 
             string norm = (scenarioArg ?? "all").Trim().ToLowerInvariant();
-            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "weapon_grip", "cave_music", "cripta_sfx", "missions", "perf" };
-            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "cave_music", "cripta_sfx" };
+            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "weapon_grip", "cave_music", "cripta_sfx", "missions", "perf" };
+            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "cave_music", "cripta_sfx" };
             string[] toRun = norm == "all" ? allScenarios
                 : norm == "fast" ? fastScenarios
                 : new[] { norm };
@@ -84,6 +84,7 @@ namespace PocketDungeon
                             case "v21": TestV21(Check); break;
                             case "v22": TestV22(Check); break;
                             case "v23": TestV23(Check); break;
+                            case "v24": TestV24(Check); break;
                             case "weapon_grip": TestWeaponGrip(Check); break;
                             case "cave_music": TestCaveMusic(Check); break;
                             case "cripta_sfx": TestCriptaSfx(Check); break;

@@ -38,6 +38,7 @@ namespace PocketDungeon
             if (Environment.CommandLine.Contains("--v21")) { yield return V21Film(folder); yield break; }
             if (Environment.CommandLine.Contains("--v20")) { yield return V20Film(folder); yield break; }
             if (Environment.CommandLine.Contains("--v23")) { yield return V23Film(folder); yield break; }
+            if (Environment.CommandLine.Contains("--v24")) { yield return V24Film(folder); yield break; }
             OpenBook(0); yield return Film(40);
             Still(folder, "idle");
             touchMove = Vector2.right; yield return Film(15);

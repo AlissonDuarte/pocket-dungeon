@@ -27,19 +27,22 @@ namespace PocketDungeon
             // Presentation only
             public Transform model;
             public bool rigged;
-            public float flinch, swing, emerge, clock, pace;
-            public Vector3 lastPos, restPos, restSize;
+            public float flinch, swing, emerge, clock, pace, recoil, introTime;
+            public Vector3 lastPos, restPos, restSize, recoilDir;
             public Quaternion restTurn;
+            public Transform auraRoot;
             public Dictionary<string, (Transform, Quaternion)> limbs;
         }
         sealed class Strike
         {
             public GameObject mark;
-            public Vector3 center, axis;
+            public Vector3 center, axis, origin;
             public float width,length,delay,damage,inner,lead;public Transform fill, prop;
-            public bool player, line, blade;
+            public bool player, line, blade, heavyImpact;
             public StrikeStyle style;
-            public string impactSfx;
+            public string impactSfx, powerKind;
+            public Color? customTint;
+            public Opponent caster;
         }
         float DamageScale => difficulty switch {1=>1.3f,2=>1.9f,_=>.68f};
         float HealthScale => difficulty switch {1=>1.6f,2=>2.4f,_=>1};
@@ -295,13 +298,10 @@ namespace PocketDungeon
             float hp=data.hp*book.hp*HealthScale*(elite?3.2f:1);
             foe.hp=foe.max=hp;
             foes.Add(foe);
-            if(!TryPlayLote1Spawn(foe))
+            TriggerEnemyEntrance(foe);
+            if(!TryPlayEnemyAudioHook(foe, EnemyAudioEvent.Appear))
             {
-                if(boss)Sfx("monster_boss_roar");
-                else if(data.id=="bruxa")Sfx("monster_witch_cackle",.86f,.97f,1.03f);
-                else if(hi3d=="mutuca")Sfx("monster_horsefly",.76f,.96f,1.04f);
-                else if(data.id=="fantasma")Sfx("monster_ghost",.82f,.97f,1.03f);
-                else if(data.id is "lodo" or "lodao")Sfx("monster_slime",.76f,.96f,1.04f);
+                if(hi3d=="mutuca")Sfx("monster_horsefly",.76f,.96f,1.04f);
             }
         }
         void Damage(Opponent foe,float amount,bool tick=false,bool crit=false)
@@ -315,7 +315,7 @@ namespace PocketDungeon
             if(!tick)
             {
                 SfxMonsterHit();
-                if(foe.hp>0)TryPlayLote1Hurt(foe);
+                if(foe.hp>0)TryPlayEnemyAudioHook(foe, EnemyAudioEvent.Hurt);
             }
             if(!tick&&foe.model)
             {
@@ -323,13 +323,13 @@ namespace PocketDungeon
                 PopNumber(foe.body.position+Vector3.up*(1.65f*Mathf.Max(1,foe.data.scale)),amount,crit?Ink("FFD84A"):Color.white,crit?.15f:.11f,crit?"!":"");
                 if(crit)shake=Mathf.Max(shake,.26f);
                 VfxHitImpact(foe.body.position+Vector3.up*.95f,crit,foe.data.model.Contains("skeletons/"));
+                ApplyEnemyHitReaction(foe, crit);
                 if(foe.rigged&&!foe.boss&&foe.windup<=0&&foe.hp>0){foe.flinch=.35f;foe.swing=0;PlayChar(foe.model,"Hit_B",2.4f,true);}
             }
             if(foe.hp>0)return;
-            if(!TryPlayLote1Death(foe))
-                Sfx(foe.boss?"monster_boss_fall":"monster_death",foe.boss?1f:.94f,foe.boss?1f:.96f,foe.boss?1f:1.04f);
+            TryPlayEnemyAudioHook(foe, EnemyAudioEvent.Death);
             Fell(foe);
-            VfxDeathBurst(foe.body.position,foe.boss||foe.elite);
+            VfxDramaticDeath(foe);
             Vector3 p=foe.body.position;
             if(!foe.summoned)
             {
@@ -357,6 +357,7 @@ namespace PocketDungeon
                     var helpers=e.data.helpers[e.phase-2].kinds;
                     foreach(var kind in helpers)Spawn(kind,SpawnSpot(fighting));
                     PlayLote1BossPhase(e, helpers.Length>0);
+                    TriggerBossPhaseVfx(e);
                     Say($"{e.data.title} · fase {e.phase}");
                 }
                 UpdateLote1Taunts(e, dt);
@@ -437,24 +438,29 @@ namespace PocketDungeon
             if(!e.boss)
             {
                 Sfx("monster_attack_warning",HasDedicatedAttackVoice(e)?.24f:.72f,.97f,1.03f);
-                PlayLote1AttackRelease(e);
+                TryPlayEnemyAudioHook(e, EnemyAudioEvent.Attack);
                 if(e.data.id=="sapo")Sfx("monster_toad_croak",.84f,.96f,1.04f);
                 else if(selectedBook==1&&e.data.id=="morcego")Sfx("monster_horsefly",.74f,.96f,1.04f);
                 else if(e.data.id is "lodo" or "lodinho" or "lodao")Sfx("monster_slime",.78f,.96f,1.04f);
                 else if(e.data.id=="fantasma")Sfx("monster_ghost",.80f,.97f,1.03f);
 
                 int before=strikes.Count;
-                if(e.data.attack is "shoot" or "lob")Schedule(e.data.attack=="lob"?e.aim:p,axis,1.1f,e.data.reach,.50f,dmg,false,e.data.attack=="shoot");
+                var eStyle=StrikeStyleForEnemy(e);
+                if(e.data.attack is "shoot" or "lob")Schedule(e.data.attack=="lob"?e.aim:p,axis,1.1f,e.data.reach,.50f,dmg,false,e.data.attack=="shoot",eStyle);
                 else if(e.data.attack is "leap" or "jump")
                 {
                     // Same landing spot as before, now reached through the air.
                     e.jumpFrom=p;e.jumpTo=Move(p,axis*Mathf.Min(2,Distance(p,e.aim)*.7f));
                     e.jumpTime=e.jumpDuration=.33f;e.jumpArc=e.data.attack=="jump"?1.8f:.9f;
-                    Schedule(e.jumpTo,axis,e.data.attack=="jump"?2.2f:1.45f,2,.33f,dmg,false,false);
+                    Schedule(e.jumpTo,axis,e.data.attack=="jump"?2.2f:1.45f,2,.33f,dmg,false,false,eStyle);
                 }
-                else Schedule(p+axis*.85f,axis,e.data.attack=="slam"?2.65f:1.4f,2,.27f,dmg,false,false);
+                else Schedule(p+axis*.85f,axis,e.data.attack=="slam"?2.65f:1.4f,2,.27f,dmg,false,false,eStyle);
                 string imp=ImpactSfxForEnemy(e);
-                if(!string.IsNullOrEmpty(imp))for(int si=before;si<strikes.Count;si++)strikes[si].impactSfx=imp;
+                for(int si=before;si<strikes.Count;si++)
+                {
+                    if(!string.IsNullOrEmpty(imp))strikes[si].impactSfx=imp;
+                    OnEnemyStrikeScheduled(strikes[si], e, e.data.attack, e.data.attack=="slam" || IsMiniBoss(e));
+                }
                 return;
             }
             BossAttack(e,p,axis,dmg);

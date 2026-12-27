@@ -40,6 +40,8 @@ namespace PocketDungeon
         bool recordSfxHistory;
 
         AudioSource[] sfxVoices;
+        bool[] sfxVoiceProtected;
+        float[] sfxVoiceStartedAt;
         int nextSfxVoice;
         AudioSource ambientSource;
         string currentAmbientKey;
@@ -57,7 +59,9 @@ namespace PocketDungeon
         {
             if (sfxVoices == null)
             {
-                sfxVoices = new AudioSource[24];
+                sfxVoices = new AudioSource[32];
+                sfxVoiceProtected = new bool[32];
+                sfxVoiceStartedAt = new float[32];
                 for (int i = 0; i < sfxVoices.Length; i++)
                 {
                     var go = new GameObject($"SfxVoice_{i}");
@@ -139,10 +143,13 @@ namespace PocketDungeon
             "ui_button" => 0.055f,
             "ui_page" => 0.070f,
             "scene_bell_A" => 0.025f, // Bell puzzle plays distinct notes in sequence
+            _ when group.StartsWith("enemy_hurt_", StringComparison.Ordinal) => 1.60f,
+            _ when group.StartsWith("enemy_appear_", StringComparison.Ordinal) => 1.80f,
+            _ when group.StartsWith("enemy_power_", StringComparison.Ordinal) => 0.75f,
             _ => 0.045f
         };
 
-        bool PlaySfx(string name, float relativeVolume = 1f, float pitchMin = 1f, float pitchMax = 1f, string groupOverride = null)
+        bool PlaySfx(string name, float relativeVolume = 1f, float pitchMin = 1f, float pitchMax = 1f, string groupOverride = null, bool protectLongTail = false)
         {
             if (string.IsNullOrEmpty(name)) return false;
             EnsureSfxVoices();
@@ -162,23 +169,52 @@ namespace PocketDungeon
             float master = MasterSfxScale();
             if (master <= 0.0001f) return true;
 
-            AudioSource voice = null;
+            bool isLongTail = protectLongTail || clip.length >= 1.2f;
+            int chosen = -1;
+            // 1) Prefer any idle voice (clear protection flag once finished)
             for (int i = 0; i < sfxVoices.Length; i++)
             {
-                var cand = sfxVoices[(nextSfxVoice + i) % sfxVoices.Length];
-                if (!cand.isPlaying)
+                int idx = (nextSfxVoice + i) % sfxVoices.Length;
+                if (!sfxVoices[idx].isPlaying)
                 {
-                    voice = cand;
-                    nextSfxVoice = (nextSfxVoice + i + 1) % sfxVoices.Length;
+                    sfxVoiceProtected[idx] = false;
+                    chosen = idx;
+                    nextSfxVoice = (idx + 1) % sfxVoices.Length;
                     break;
                 }
             }
-            if (!voice)
+            // 2) If all 32 voices are busy, steal the oldest NON-protected voice so 1.5–4 s tails are never cut
+            if (chosen < 0)
             {
-                voice = sfxVoices[nextSfxVoice];
-                nextSfxVoice = (nextSfxVoice + 1) % sfxVoices.Length;
-                voice.Stop();
+                float oldest = float.MaxValue;
+                for (int i = 0; i < sfxVoices.Length; i++)
+                {
+                    if (!sfxVoiceProtected[i] && sfxVoiceStartedAt[i] < oldest)
+                    {
+                        oldest = sfxVoiceStartedAt[i];
+                        chosen = i;
+                    }
+                }
             }
+            // 3) Absolute last resort: oldest protected voice
+            if (chosen < 0)
+            {
+                float oldest = float.MaxValue;
+                for (int i = 0; i < sfxVoices.Length; i++)
+                {
+                    if (sfxVoiceStartedAt[i] < oldest)
+                    {
+                        oldest = sfxVoiceStartedAt[i];
+                        chosen = i;
+                    }
+                }
+            }
+
+            var voice = sfxVoices[chosen];
+            if (voice.isPlaying) voice.Stop();
+            sfxVoiceProtected[chosen] = isLongTail;
+            sfxVoiceStartedAt[chosen] = sfxClock;
+            voice.priority = isLongTail ? 48 : 120;
 
             float pitch = Mathf.Approximately(pitchMin, pitchMax) ? pitchMin : UnityEngine.Random.Range(pitchMin, pitchMax);
             voice.pitch = pitch;

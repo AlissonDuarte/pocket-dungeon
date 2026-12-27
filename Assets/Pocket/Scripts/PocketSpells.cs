@@ -157,7 +157,7 @@ namespace PocketDungeon
             return light;
         }
 
-        Fading FadeQuad(Vector3 position, Texture2D texture, Color colour, float size, float life, float grow, bool flat = true)
+        Fading FadeQuad(Vector3 position, Texture2D texture, Color colour, float size, float life, float grow, bool flat = true, bool additive = true)
         {
             var go = new GameObject("Clarao", typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(world, false);
@@ -165,7 +165,7 @@ namespace PocketDungeon
             go.transform.rotation = flat ? Quaternion.identity : view.transform.rotation * Quaternion.Euler(-90, 0, 0);
             go.transform.localScale = Vector3.one * size;
             go.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
-            var material = new Material(PocketFx.Mat(true, texture, "spellfade"));
+            var material = new Material(PocketFx.Mat(additive, texture, additive ? "spellfade" : "spellfade_dark"));
             material.SetColor("_BaseColor", colour);
             var renderer = go.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = material; renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
