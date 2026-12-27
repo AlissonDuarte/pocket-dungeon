@@ -309,10 +309,6 @@ namespace PocketDungeon
             missionPlate.gameObject.SetActive(tracked != null);
             if (tracked == null) return;
 
-            var lore = LoreFor(tracked);
-            int stepIdx = CurrentStepIndex(tracked, lore);
-            int totalSteps = lore?.etapas != null && lore.etapas.Length > 0 ? lore.etapas.Length : Mathf.Max(1, tracked.goal);
-            string stepText = CurrentStepText(tracked);
             string modeTag = IsManuallyTracked(tracked) ? "Rastreada" : "Auto";
 
             string distStr = "";
@@ -321,8 +317,7 @@ namespace PocketDungeon
 
             var lines = new List<string>
             {
-                $"<color=#FFD468><b>★ {tracked.title}</b></color>  <size=14><color=#B8B0C4>[{modeTag} · Passo {stepIdx + 1}/{totalSteps}]</color></size>{distStr}",
-                $"<size=16>▶ {stepText}</size>"
+                $"<color=#FFD468><b>★ {tracked.title}</b></color>  <size=14><color=#B8B0C4>[{modeTag}]</color></size>{distStr}"
             };
             foreach (var other in shown)
             {

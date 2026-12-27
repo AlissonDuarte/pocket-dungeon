@@ -15,11 +15,11 @@ namespace PocketDungeon
         const string TrackCaveBase = "caverna_2_sombria";
         const string TrackCaveTense = "caverna_3_tensa";
 
-        // Sfx() plays at 0.36f (-30.8 to -18.9 dBFS active RMS). These gains keep music at ~-35.5 dBFS,
-        // clearly audible yet always underneath combat/UI SFX.
-        const float SfxReferenceGain = 0.38f;
-        const float BaseCaveMusicGain = 0.17f;
-        const float TenseCaveMusicGain = 0.20f;
+        // The MP3s sit at about -20 LUFS, so these gains put the music near -28 LUFS in game.
+        // SFX gain went up together (0.38 -> 0.55) so hits and steps stay on top.
+        const float SfxReferenceGain = 0.55f;
+        const float BaseCaveMusicGain = 0.43f;
+        const float TenseCaveMusicGain = 0.47f;
 
         const float LoopCrossfadeSeconds = 1.80f;
         const float SwitchCrossfadeSeconds = 1.40f;

@@ -278,6 +278,7 @@ namespace PocketDungeon
             stop.onClick.AddListener(()=>{if(mode==1){mode=5;DrawPause();}});
             BuildMissionHelper();
             BuildTouchControls();
+            BuildQuestMarks(); // on top, so a mark is never hidden by the HUD
             DrawPlayStatus();
         }
         const float LifeWidth=420, ChargeWidth=294, BossWidth=532;
@@ -307,6 +308,7 @@ namespace PocketDungeon
             waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
             hint.text=statusClock>0?notice:missionPrompt!=""?"Interagir: "+missionPrompt:"";
             DrawMissionHelper();
+            DrawQuestMarks();
             DrawTouchControls();
             RefreshMinimap();
         }

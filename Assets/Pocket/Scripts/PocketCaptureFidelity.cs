@@ -33,6 +33,7 @@ namespace PocketDungeon
             if (Environment.CommandLine.Contains("--v17")) { yield return V17Film(folder); yield break; }
             if (Environment.CommandLine.Contains("--v18")) { yield return V18Film(folder); yield break; }
             if (Environment.CommandLine.Contains("--v19")) { yield return V19Film(folder); yield break; }
+            if (Environment.CommandLine.Contains("--v21")) { yield return V21Film(folder); yield break; }
             if (Environment.CommandLine.Contains("--v20")) { yield return V20Film(folder); yield break; }
             OpenBook(0); yield return Film(40);
             Still(folder, "idle");

@@ -166,8 +166,10 @@ namespace PocketDungeon
             hero.position=Move(before,velocity*dt);
             if(hero.position==before&&velocity.sqrMagnitude>.03f)
                 hero.position=Move(Move(before,new Vector3(velocity.x*dt,0,0)),new Vector3(0,0,velocity.z*dt));
-            UpdateFootstepSfx(dt, Flat(hero.position - before).magnitude, inMud);
-            if(action==0)PlayHero(move.sqrMagnitude>.01f?"Running_A":"Idle_A",1f,false);
+            float stepped=Flat(hero.position - before).magnitude;
+            bool running=move.sqrMagnitude>.01f && stepped>.002f;
+            if(action==0)PlayHero(running?RunClip:"Idle_A",running?RunAnimSpeed(stepped,dt):1f,false);
+            UpdateFootstepSfx(stepped, inMud);
 
             if(action==1&&!landed)
             {

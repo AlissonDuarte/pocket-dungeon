@@ -116,14 +116,14 @@ namespace PocketDungeon
         GameObject heroShieldAura;
         ParticleSystem heroShieldSparks;
         Transform heroShieldRingA, heroShieldRingB;
-        float footstepVfxClock, chargeTrailClock, dodgeTrailClock;
+        float chargeTrailClock, dodgeTrailClock;
 
         void ResetV16Vfx()
         {
             heroShieldAura = null;
             heroShieldSparks = null;
             heroShieldRingA = heroShieldRingB = null;
-            footstepVfxClock = chargeTrailClock = dodgeTrailClock = 0f;
+            chargeTrailClock = dodgeTrailClock = 0f;
         }
 
         ParticleSystem OneShotFx(string name, Vector3 pos, bool additive, Texture2D tex, float destroyAfter)
@@ -648,7 +648,6 @@ namespace PocketDungeon
         {
             UpdateShieldVfx(dt);
             if (!hero || health <= 0 || won) return;
-            footstepVfxClock -= dt;
             chargeTrailClock -= dt;
             dodgeTrailClock -= dt;
 
@@ -662,13 +661,6 @@ namespace PocketDungeon
                 dodgeTrailClock = 0.07f;
                 if (HeroInSwampWater()) VfxWaterSplash(hero.position, big: false);
                 else VfxFootstepDust(hero.position, dash);
-            }
-            if (action == 0 && moveInput > 0.2f && footstepVfxClock <= 0f)
-            {
-                bool wet = HeroInSwampWater();
-                footstepVfxClock = wet ? 0.22f : 0.26f;
-                if (wet) VfxWaterSplash(hero.position, big: false);
-                else VfxFootstepDust(hero.position, forward);
             }
         }
     }

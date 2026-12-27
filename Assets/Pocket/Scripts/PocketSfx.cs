@@ -12,7 +12,7 @@ namespace PocketDungeon
     // - Full respect for sounds.volume, sounds.mute, AudioListener.volume and AudioListener.pause
     public sealed partial class PocketGame
     {
-        const float SfxBaseGain = 0.38f;
+        const float SfxBaseGain = 0.55f;
         const float AmbientCaveGain = 0.25f;
         const float AmbientSwampGain = 0.27f;
         const float AmbientFadeSpeed = 1.15f;
@@ -50,8 +50,6 @@ namespace PocketDungeon
         int lastStoneStepVariant = -1;
         int lastMudStepVariant = -1;
         int lastHitVariant = -1;
-        float stepDistanceAccum;
-        float stepCooldown;
         bool heroDeathSfxPlayed;
         bool tileSpikesWereUp;
 
@@ -212,38 +210,92 @@ namespace PocketDungeon
             if (mud)
             {
                 int idx = PickNonRepeatingVariant(3, ref lastMudStepVariant) + 1;
-                PlaySfx("hero_step_mud_" + idx, 0.50f, 0.96f, 1.04f);
+                PlaySfx("hero_step_mud_" + idx, 0.62f, 0.96f, 1.04f);
             }
             else
             {
                 int idx = PickNonRepeatingVariant(3, ref lastStoneStepVariant) + 1;
-                PlaySfx("hero_step_stone_" + idx, 0.46f, 0.96f, 1.04f);
+                PlaySfx("hero_step_stone_" + idx, 0.66f, 0.96f, 1.04f);
             }
         }
 
         bool HasStoneFootsteps() =>
             book != null && (book.theme == "cripta" || book.theme == "minas" || book.theme == "vulcao" || book.theme == "torre");
 
-        void UpdateFootstepSfx(float dt, float movedDist, bool inMud)
+        // Steps follow the feet: they fire when the run clip crosses a touchdown frame, so cadence
+        // tracks the animation speed (and so the hero's speed) and stops the moment the hero stops.
+        const string RunClip = "Running_A";
+        float[] runContacts;
+        float lastRunPhase = -1f;
+
+        float RunAnimSpeed(float movedDist, float dt) =>
+            Mathf.Clamp(movedDist / Mathf.Max(0.0001f, dt) / Mathf.Max(0.1f, journal.Move), 0.55f, 1.25f);
+
+        // Normalized times at which each foot touches the ground, sampled once from the clip itself.
+        float[] RunContacts(CharRig rig, AnimationState st)
         {
-            stepCooldown = Mathf.Max(0f, stepCooldown - dt);
-            if (dying > 0f || health <= 0f || toadTime > 0f || rideDuration > 0f || (action != 0 && action != 2) || movedDist <= 0.002f)
+            if (runContacts != null) return runContacts;
+            var feet = new List<Transform>();
+            foreach (var part in rig.anim.GetComponentsInChildren<Transform>(true))
             {
-                if (movedDist <= 0.002f) stepDistanceAccum = Mathf.Min(stepDistanceAccum, 0.6f);
+                string n = part.name.ToLowerInvariant();
+                if (n == "foot.l" || n == "foot.r") feet.Add(part);
+            }
+            var found = new List<float>();
+            const int samples = 96;
+            var body = rig.anim.gameObject;
+            foreach (var foot in feet)
+            {
+                var height = new float[samples];
+                float min = float.MaxValue, max = float.MinValue;
+                for (int i = 0; i < samples; i++)
+                {
+                    st.clip.SampleAnimation(body, st.length * i / samples);
+                    height[i] = body.transform.InverseTransformPoint(foot.position).y;
+                    min = Mathf.Min(min, height[i]); max = Mathf.Max(max, height[i]);
+                }
+                float floor = min + (max - min) * 0.15f;
+                for (int i = 0; i < samples; i++)
+                    if (height[i] <= floor && height[(i + samples - 1) % samples] > floor) { found.Add(i / (float)samples); break; }
+            }
+            if (feet.Count > 0) st.clip.SampleAnimation(body, 0f);
+            if (found.Count < 2) { found.Clear(); found.Add(0f); found.Add(0.5f); }
+            found.Sort();
+            return runContacts = found.ToArray();
+        }
+
+        void UpdateFootstepSfx(float movedDist, bool inMud)
+        {
+            var rig = RigOf(costume);
+            var st = rig != null && rig.now == RunClip ? rig.anim[RunClip] : null;
+            if (st == null || dying > 0f || health <= 0f || toadTime > 0f || rideDuration > 0f || action != 0 || movedDist <= 0.002f)
+            {
+                lastRunPhase = -1f;
                 return;
             }
 
-            bool playMud = inMud || (book != null && book.theme == "pantano");
-            if (!playMud && !HasStoneFootsteps()) return;
+            var contacts = RunContacts(rig, st);
+            float phase = Mathf.Repeat(st.normalizedTime, 1f);
+            float previous = lastRunPhase;
+            lastRunPhase = phase;
+            if (previous < 0f) return;
 
-            stepDistanceAccum += movedDist;
-            const float strideMeters = 1.55f;
-            if (stepDistanceAccum >= strideMeters && stepCooldown <= 0f)
+            float advanced = Mathf.Repeat(phase - previous, 1f);
+            foreach (float contact in contacts)
             {
-                stepDistanceAccum = 0f;
-                stepCooldown = 0.23f;
-                SfxFootstep(playMud);
+                float ahead = Mathf.Repeat(contact - previous, 1f);
+                if (ahead <= 0f || ahead > advanced) continue;
+                OnFootContact(inMud);
+                return;
             }
+        }
+
+        void OnFootContact(bool inMud)
+        {
+            if (HeroInSwampWater()) VfxWaterSplash(hero.position, big: false);
+            else VfxFootstepDust(hero.position, forward);
+            bool playMud = inMud || (book != null && book.theme == "pantano");
+            if (playMud || HasStoneFootsteps()) SfxFootstep(playMud);
         }
 
         // Tuned cathedral bell for Os Sinos da Catacumba (1.4): dominant partial ~895 Hz
@@ -310,8 +362,7 @@ namespace PocketDungeon
 
         void ResetRunSfxState()
         {
-            stepDistanceAccum = 0f;
-            stepCooldown = 0f;
+            lastRunPhase = -1f;
             heroDeathSfxPlayed = false;
             tileSpikesWereUp = false;
         }
