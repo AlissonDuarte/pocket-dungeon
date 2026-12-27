@@ -296,8 +296,12 @@ namespace PocketDungeon
             questBtnLabel = qBtn.GetComponentInChildren<Text>();
         }
 
-        IEnumerable<Mission> ShownMissions() => missions.Where(m => m.found && m.Active)
-            .OrderBy(m => IsManuallyTracked(m) ? -1 : m.rank == MissionRank.Mandatory ? 0 : 1);
+        IEnumerable<Mission> ShownMissions()
+        {
+            var followed = ActiveTrackedMission();
+            return missions.Where(m => m.Active && (m.found || m == followed))
+                .OrderBy(m => m == followed ? -1 : m.rank == MissionRank.Mandatory ? 0 : 1);
+        }
 
         void DrawMissionHelper()
         {

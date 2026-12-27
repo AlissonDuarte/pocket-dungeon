@@ -60,11 +60,13 @@ namespace PocketDungeon
         void ResetQuestTracking()
         {
             trackedMissionId = "";
-            selectedQuestPanelId = "";
+            selectedQuestPanelId = ""; autoMissionId = "";
             questPanelOpen = false;
         }
 
-        // Returns the manually tracked active quest, or automatically picks the best active discovered quest.
+        // Quest Help follows exactly one quest: the manual pick while it lasts, else one at a time in order
+        // (main first, then discovered ones, then the next one still to be found; secrets stay hidden).
+        string autoMissionId = "";
         Mission ActiveTrackedMission()
         {
             if (!string.IsNullOrEmpty(trackedMissionId))
@@ -74,7 +76,14 @@ namespace PocketDungeon
                 // Auto-clear stale manual track if completed/failed
                 trackedMissionId = "";
             }
-            return ShownMissions().FirstOrDefault();
+            var current = missions.FirstOrDefault(m => m.id == autoMissionId && m.Active);
+            // An undiscovered quest never holds the helper while a discovered one is waiting.
+            if (current != null && (current.found || !missions.Any(m => m.found && m.Active))) return current;
+            var next = missions.FirstOrDefault(m => m.Active && m.rank == MissionRank.Mandatory)
+                ?? missions.FirstOrDefault(m => m.Active && m.found)
+                ?? missions.FirstOrDefault(m => m.Active && m.rank != MissionRank.Secret);
+            autoMissionId = next?.id ?? "";
+            return next;
         }
 
         bool IsManuallyTracked(Mission m) => m != null && !string.IsNullOrEmpty(trackedMissionId) && trackedMissionId == m.id;
@@ -101,11 +110,8 @@ namespace PocketDungeon
             if (m == null || lore?.etapas == null || lore.etapas.Length == 0) return 0;
             int total = lore.etapas.Length;
             if (m.done) return total;
-            if (m.goal > 1)
-            {
-                float ratio = Mathf.Clamp01(m.step / (float)m.goal);
-                return Mathf.Clamp(Mathf.FloorToInt(ratio * total), 0, total - 1);
-            }
+            if (MainStage(m) is int main) return Mathf.Clamp(main, 0, total - 1);
+            if (m.goal > 1) return Mathf.Clamp(m.step, 0, total - 1);
             // Single-goal multi-step quest: infer progression from retired props or active guide
             int liveProps = m.props.Count(p => p.live);
             int retiredProps = m.props.Count - liveProps;
@@ -115,6 +121,22 @@ namespace PocketDungeon
             if (activeGuide != null && total > 1)
                 return Mathf.Clamp(total - 2, 0, total - 1);
             return 0;
+        }
+
+        // The eight main quests: the step shown is read from the same state the marker reads.
+        int? MainStage(Mission m)
+        {
+            if (m.stage != null) return m.stage();
+            bool Near(string tag, float range) => m.props.Any(p => p.live && p.tag.StartsWith(tag) && hero && Distance(p.position, hero.position) < range);
+            switch (m.id)
+            {
+                case "1.1": case "3.1": return Mathf.Min(m.step, 2);
+                case "4.1": return m.step >= 2 ? 2 : m.step > 0 || Near("espelho", 5) ? 1 : 0;
+                case "5.1": return Near("bloco de gelo", 4) ? 1 : 0;
+                case "6.1": return !guides.Any(g => g.prop.owner == m && (g.active || g.leg > 0)) ? 0 : m.step == 0 ? 1 : 2;
+                case "8.1": return m.step < 2 ? 0 : Near("pedestal", 4) ? 2 : 1;
+                default: return null;
+            }
         }
 
         string CurrentStepText(Mission m)
@@ -158,8 +180,6 @@ namespace PocketDungeon
                 // If step > 0 and there are later props (e.g., return to NPC or deliver to gate/pedestal), pick the next appropriate one
                 var actionable = liveProps.Where(p => p.use != null || p.hit != null || p.step != null).ToList();
                 var pool = actionable.Count > 0 ? actionable : liveProps;
-                if (m.step > 0 && pool.Count > 1)
-                    return pool[Mathf.Clamp(m.step, 0, pool.Count - 1)].position;
                 return pool[0].position;
             }
             return m.origin.sqrMagnitude > 0.001f ? m.origin : (Vector3?)null;

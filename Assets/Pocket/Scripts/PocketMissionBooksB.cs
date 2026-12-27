@@ -369,7 +369,8 @@ namespace PocketDungeon
             Tint(Primitive(PrimitiveType.Cube, "Veio", quarry + Vector3.up * .8f, new Vector3(1.84f, .14f, 1.84f), Ink("FF7A3C"), basalt.model.transform), Ink("FF7A3C"), true);
             var plate = Put(gates, "encaixe", null, socket, 1); Tint(Slab(plate, Ink("FFB45A"), 2.6f), Ink("FFB45A"), true);
             basalt.radius = 2.8f; PushRail(gates, basalt, PathBetween(quarry, socket), () => Advance(gates, "Comporta oeste aberta. Falta a corrente a leste."));
-            Trigger chain = null; chain = Lever(gates, "corrente", Spot(6), () => { Retire(chain, false); Advance(gates, "Corrente puxada. Falta o bloco a oeste."); }); chain.prompt = "Puxar corrente";
+            Trigger chain = null; gates.stage = () => basalt.live ? 0 : chain != null && chain.live ? 1 : 2;
+            chain = Lever(gates, "corrente", Spot(6), () => { Retire(chain, false); Advance(gates, "Corrente puxada. Falta o bloco a oeste."); }); chain.prompt = "Puxar corrente";
             gates.target = () => basalt.live && (!chain.live || Distance(basalt.position, hero.position) < Distance(chain.position, hero.position)) ? basalt.position : chain.position;
 
             coreGear = false;

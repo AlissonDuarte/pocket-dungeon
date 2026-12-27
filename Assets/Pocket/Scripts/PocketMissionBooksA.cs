@@ -216,9 +216,10 @@ namespace PocketDungeon
             }
             seals.target = () =>
             {
-                for (int i = 0; i < 2; i++) if (held[i] && altar[i].live) return altar[i].position;
-                return seal.Where(s => s.live).OrderBy(s => Distance(s.position, hero.position)).Select(s => s.position).DefaultIfEmpty(altar[0].position).First();
+                if (!seal.Any(s => s.live)) for (int i = 0; i < 2; i++) if (held[i] && altar[i].live) return altar[i].position;
+                return seal.Where(s => s.live).Select(s => s.position).DefaultIfEmpty(altar[0].position).First();
             };
+            seals.stage = () => seal[0].live ? 0 : seal[1].live ? 1 : 2;
 
             var cure = Quest("2.2", "O Antídoto do Herborista", "Colha 3 ervas do lodo e volte ao herborista.", MissionRank.Optional, 4, 0, 18);
             var herbalist = PutNpc(cure, "herborista", "npc_herborista", "adventurers/Mage", Spot(1), .62f, 1.5f); // v15: KayKit herbalist, Hi3D swap point
@@ -467,7 +468,7 @@ namespace PocketDungeon
                     disc.transform.rotation = Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(90, 0, 0);
                     rays[index] = Beam(p, aligned[index] ? goal : p + Quaternion.Euler(0, yaw, 0) * Vector3.forward * 3.4f, Ink(aligned[index] ? "FFE27A" : "D98A4A"));
                 }
-                Aim();
+                Aim(); restoreHooks.Add(Aim);
                 glass[i].use = () =>
                 {
                     turns[index]--; Sfx("scene_lever"); aligned[index] = turns[index] <= 0; Aim();

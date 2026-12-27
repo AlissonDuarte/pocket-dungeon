@@ -122,6 +122,7 @@ namespace PocketDungeon
             var body=Panel(1080,696);
             Label("A Biblioteca de Bolso",body,38,22,780,58,41,parchment,true);
             Label($"Ouro  {journal.gold}     Tinta  {journal.ink}     Nível  {journal.level}",body,40,84,720,34,21,golden);
+            DrawContinue(body);
             Label("Estante",body,40,132,680,34,26,parchment,true);
             var btnSp = UiSprite("ui_button_9slice", 26f);
             for(int i=0;i<8;i++)
@@ -135,7 +136,7 @@ namespace PocketDungeon
                 Label(atlas.books[i].title,card.transform,28,10,446,30,23,ready?parchment:new Color(.72f,.68f,.77f),true);
                 string meta=ready?(journal.best[i]>0?$"Melhor tempo  {System.TimeSpan.FromSeconds(journal.best[i]):mm\\:ss}":"Livro disponível"):"Sele o livro anterior";
                 Label(meta,card.transform,28,43,446,26,16,ready?golden:new Color(.64f,.60f,.70f));
-                if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>{Sfx("ui_page");OpenBook(id);});}
+                if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>{Sfx("ui_page");ChooseBook(id);});}
             }
             UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,248,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:18);
             UI("Build",body,300,592,166,62,DrawBuild);
@@ -365,11 +366,12 @@ namespace PocketDungeon
         }
         void DrawPause()
         {
-            var body=Panel(460,296);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
+            var body=Panel(460,356);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
             UI("Voltar ao livro",body,90,91,280,56,()=>{mode=1;BuildPlayUI();});
-            UI("Biblioteca",body,90,160,280,56,OpenHub);
+            UI("Biblioteca",body,90,160,280,56,()=>{SaveRun();OpenHub();});
+            UI(RunSaveLabel,body,90,229,280,50,()=>{ToggleRunSave();DrawPause();},size:18);
             if(!Application.isMobilePlatform)
-                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir",body,20,226,420,52,15,parchment,false,true);
+                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir",body,20,292,420,52,15,parchment,false,true);
         }
     }
 }

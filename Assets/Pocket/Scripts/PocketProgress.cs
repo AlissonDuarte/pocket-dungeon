@@ -40,6 +40,8 @@ namespace PocketDungeon
             }
         }
         internal static string OverrideFilePath;
+        internal static Action<Journal> BeforeWrite;
+        public string run; public bool saveRunOff;
         static string FilePath => !string.IsNullOrEmpty(OverrideFilePath) ? OverrideFilePath : Path.Combine(Application.persistentDataPath,"journal.json");
         public static Journal Read()
         {
@@ -48,6 +50,7 @@ namespace PocketDungeon
         }
         public void Write()
         {
+            BeforeWrite?.Invoke(this);
             string path = FilePath, pending = path + ".new";
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(pending,JsonUtility.ToJson(this,true));

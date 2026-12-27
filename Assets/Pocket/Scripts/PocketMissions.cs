@@ -20,7 +20,7 @@ namespace PocketDungeon
             public Vector3 origin;
             public Action<float> tick;
             public Action finish;
-            public Func<Vector3> target;
+            public Func<Vector3> target; public Func<int> stage;
             public readonly List<Trigger> props = new();
             public readonly List<Opponent> foes = new();
             public bool Active => !done && !failed;

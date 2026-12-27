@@ -95,7 +95,7 @@ namespace PocketDungeon
         }
 
         // The quest shown to the player: the tracked one, or the mandatory one before it is discovered.
-        Mission MarkedMission() => ActiveTrackedMission() ?? (mandatory != null && mandatory.Active ? mandatory : null);
+        Mission MarkedMission() => ActiveTrackedMission();
 
         void CollectSideTargets(Mission main, Vector3? mainAt)
         {
@@ -135,7 +135,7 @@ namespace PocketDungeon
         void DrawStepBanner(Mission main)
         {
             if (!stepBanner) return;
-            bool show = main != null && main.found;
+            bool show = main != null;
             stepBanner.gameObject.SetActive(show);
             if (!show) return;
             var lore = LoreFor(main);

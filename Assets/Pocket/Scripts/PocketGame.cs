@@ -14,7 +14,7 @@ namespace PocketDungeon
         Theme theme;
         Board board;
         Camera view;
-        Transform world, hero, costume, goalArrow;
+        Transform world, hero, costume;
         AudioSource sounds;
         readonly Dictionary<string,Material> materials = new();
         readonly Dictionary<string,GameObject> models = new();
@@ -53,6 +53,8 @@ namespace PocketDungeon
                 StartCoroutine(RunPdTests(scenario,outDir));
                 return;
             }
+            int pdsave=Array.FindIndex(arguments,a=>a=="-pdsave"||a=="-pdresume");
+            if(pdsave>=0&&pdsave+1<arguments.Length){StartCoroutine(RunSaveProcess(arguments[pdsave+1],arguments[pdsave]=="-pdresume"));return;}
             if(Array.IndexOf(arguments,"--verify")>=0){StartCoroutine(VerifyPlayer());return;}
             int swampCapture=Array.IndexOf(arguments,"--capture-swamp");
             if(swampCapture>=0&&swampCapture+1<arguments.Length){StartCoroutine(CaptureSwamp(arguments[swampCapture+1]));return;}
@@ -70,7 +72,7 @@ namespace PocketDungeon
             if (atlas != null) return;
             atlas=JsonUtility.FromJson<AtlasData>(Resources.Load<TextAsset>("Pocket/Atlas").text);
             foreach(var b in atlas.books)MirrorToGodotView(b);
-            journal=Journal.Read();
+            journal=Journal.Read(); Journal.BeforeWrite=RefreshRun;
             sounds=gameObject.AddComponent<AudioSource>();
             view=new GameObject("Câmera",typeof(Camera),typeof(AudioListener)).GetComponent<Camera>();
             view.fieldOfView=49;
@@ -104,7 +106,7 @@ namespace PocketDungeon
             loot.Clear(); ResetSustain(true); ResetPresentation();
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
-            carried.Clear(); delivered.Clear(); blessings.Clear(); goalArrow=null;
+            carried.Clear(); delivered.Clear(); blessings.Clear(); runNodes.Clear();
             ResetMissions();
         }
 
@@ -198,8 +200,10 @@ namespace PocketDungeon
             SyncMusicTarget();
         }
 
-        public void OpenBook(int index)
+        public void OpenBook(int index) => OpenBook(index, UnityEngine.Random.Range(1, int.MaxValue));
+        void OpenBook(int index, int seed)
         {
+            runSeed=seed; pendingChoices=null; restoreHooks.Clear(); UnityEngine.Random.InitState(seed);
             selectedBook=index; book=atlas.books[index]; theme=Array.Find(atlas.themes,t=>t.id==book.theme);
             ClearWorld(); board=new Board(book);
             mode=1; time=0; fighting=-1; currentArea=0; action=0; skillTimerReset();
@@ -224,13 +228,10 @@ namespace PocketDungeon
             var trinkets=hero.Find("Enfeites");
             if(trinkets)trinkets.localScale=Vector3.one*1.32f;
             HeroLantern(hero);
-            goalArrow=Primitive(PrimitiveType.Cylinder,"Objetivo",hero.position,Vector3.one*.18f,Ink("EFBD52"),world).transform;
-            var arrow=new GameObject("Seta dourada",typeof(TextMesh)).GetComponent<TextMesh>();
-            arrow.transform.SetParent(goalArrow,false); arrow.transform.localRotation=Quaternion.Euler(90,0,0);
-            arrow.characterSize=1.5f; arrow.fontSize=52; arrow.text="↑"; arrow.color=Ink("FFD468"); arrow.anchor=TextAnchor.MiddleCenter;
             cameraVelocity=Vector3.zero;
             visited.Add(0); cleared.Add(0);
             SetupMissions(); WakeResidents();
+            RecordBaseline();
             BuildPlayUI(); CameraFollow(true);
             ResetRunSfxState();
             SyncMusicTarget();
@@ -247,6 +248,7 @@ namespace PocketDungeon
 
         void Update()
         {
+            TickRunSave();
             if(!captureMode){float udt=Mathf.Min(Time.unscaledDeltaTime,.05f);UpdateMusic(udt);UpdateSfxAndAmbience(udt);}
             if(!captureMode && mode==7){UpdateQuestPanelInput();return;}
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}

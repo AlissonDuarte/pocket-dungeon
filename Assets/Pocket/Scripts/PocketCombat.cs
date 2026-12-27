@@ -11,7 +11,7 @@ namespace PocketDungeon
         sealed class Opponent
         {
             public Transform body;
-            public Foe data;
+            public Foe data; public string skin; public float skinSize;
             public float hp, max, windup, rest, stun, burn, slow, mark;
             public Vector3 aim, detour;
             public float nextDetour;

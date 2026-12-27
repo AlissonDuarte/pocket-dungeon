@@ -600,6 +600,7 @@ namespace PocketDungeon
         void Reskin(Opponent foe, string model, float size)
         {
             foreach (var part in foe.body.GetComponentsInChildren<Renderer>()) part.enabled = false;
+            foe.skin = model; foe.skinSize = size;
             var skin = Model(model, foe.body.position, foe.body, size, 180);
             if (!skin) return;
             foe.model = skin.transform; foe.rigged = false; foe.limbs = null;

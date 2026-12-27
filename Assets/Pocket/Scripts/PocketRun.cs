@@ -101,14 +101,6 @@ namespace PocketDungeon
                 if(pair.Value.activeSelf!=visible)pair.Value.SetActive(visible);
             }
             UpdateMacroWards();
-            Vector3 objective=Objective();
-            var vector=Flat(objective-hero.position);
-            goalArrow.gameObject.SetActive(vector.sqrMagnitude>2);
-            if(vector.sqrMagnitude>2)
-            {
-                goalArrow.position=hero.position+vector.normalized*1.68f+Vector3.up*.16f;
-                goalArrow.rotation=Quaternion.LookRotation(vector.normalized);
-            }
         }
 
         void NextWave()
@@ -189,29 +181,11 @@ namespace PocketDungeon
                     if(book.areas.Any(z=>z.type=="chefe"&&cleared.Contains(Array.IndexOf(book.areas,z))))Finish(true);break;
             }
         }
-        Vector3 Objective()
-        {
-            if(fighting>=0)return ZoneCenter(fighting);
-            if(!string.IsNullOrEmpty(trackedMissionId) && ActiveTrackedMission() is Mission manual && SequentialQuestTarget(manual) is Vector3 manualPos)
-                return manualPos;
-            var relic=items.FirstOrDefault(x=>x.kind=="relíquia"&&!x.used);
-            if(relic!=null)return relic.position;
-            var next=items.FirstOrDefault(x=>x.kind=="pedestal"&&carried.Contains(x.id));
-            if(next!=null)return next.position;
-            var plate=items.FirstOrDefault(x=>x.area==currentArea&&!x.used&&x.kind is "placa" or "alavanca");
-            if(plate!=null)return plate.position;
-            if(MissionObjective() is Vector3 mission)return mission;
-            var path=book.areas.Select((zone,i)=>(zone,i)).Where(x=>!x.zone.optional&&!cleared.Contains(x.i)&&GateOpen(x.i)
-                &&(x.zone.parent<0||cleared.Contains(x.zone.parent))).OrderBy(x=>Distance(ZoneCenter(x.i),hero.position)).FirstOrDefault();
-            if(path.zone!=null)return ZoneCenter(path.i);
-            var portal=items.FirstOrDefault(x=>x.kind=="portal");
-            return portal!=null?portal.position:ZoneCenter(currentArea);
-        }
         void Say(string line,float seconds=2.3f){notice=line;statusClock=seconds;}
         void Finish(bool victory)
         {
             if(mode==4)return;
-            mode=4;won=victory;
+            mode=4;won=victory;journal.run="";
             if(victory)
             {
                 int seconds=Mathf.CeilToInt(time);
@@ -221,7 +195,7 @@ namespace PocketDungeon
                 journal.ink+=15+difficulty*8;journal.gold+=25+difficulty*15;
                 journal.AwardGear(UnityEngine.Random.Range(0,3),selectedBook,difficulty);
             }
-            if(!captureMode)journal.Write();
+            if(SavingAllowed)journal.Write();
             Sfx(victory ? "ui_victory" : "ui_defeat");
             DrawResult();
         }
@@ -230,7 +204,7 @@ namespace PocketDungeon
             var choices=Enumerable.Range(0,Blessings.Length).Where(x=>!blessings.Contains(Blessings[x]))
                 .OrderBy(_=>UnityEngine.Random.value).Take(3).ToArray();
             if(choices.Length==0)return;
-            mode=3;DrawBlessings(choices);
+            mode=3;pendingChoices=choices;DrawBlessings(choices);
         }
         void Bless(int index)
         {
