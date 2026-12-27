@@ -159,6 +159,7 @@ namespace PocketDungeon
             if (slot < 0) slot = UnityEngine.Random.Range(0, 3);
             int tier = Mathf.Min(2, difficulty + (rare ? 1 : 0));
             journal.AwardGear(slot, selectedBook, tier);
+            RefreshHeroWeapons();
             string name = slot == 0 ? "arma" : slot == 1 ? "armadura" : "amuleto";
             Say($"Peça {(rare ? "rara " : "")}recebida: {name}", 4f);
             lastItem = slot * 100 + selectedBook * 3 + tier;

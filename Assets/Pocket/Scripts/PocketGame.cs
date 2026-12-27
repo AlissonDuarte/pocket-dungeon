@@ -56,6 +56,8 @@ namespace PocketDungeon
             int pdsave=Array.FindIndex(arguments,a=>a=="-pdsave"||a=="-pdresume");
             if(pdsave>=0&&pdsave+1<arguments.Length){StartCoroutine(RunSaveProcess(arguments[pdsave+1],arguments[pdsave]=="-pdresume"));return;}
             if(Array.IndexOf(arguments,"--verify")>=0){StartCoroutine(VerifyPlayer());return;}
+            int weapons=Array.IndexOf(arguments,"--capture-weapons");
+            if(weapons>=0&&weapons+1<arguments.Length){StartCoroutine(CaptureWeapons(arguments[weapons+1]));return;}
             int swampCapture=Array.IndexOf(arguments,"--capture-swamp");
             if(swampCapture>=0&&swampCapture+1<arguments.Length){StartCoroutine(CaptureSwamp(arguments[swampCapture+1]));return;}
             int fidelity=Array.IndexOf(arguments,"--capture-fidelity");
@@ -172,6 +174,7 @@ namespace PocketDungeon
             if (hubModel) { SetupCharacterAnim(hubModel); PlayChar(hubHero, "Idle_A"); }
             Glow(new Vector3(-5.8f, 2.6f, -5.0f), Ink("FDE3BD"), 6f, 3.1f);
             RefreshHubOutfit();
+            RefreshHeroWeapons();
 
             // Os 8 Tomos Mágicos em atriles nas laterais e centro
             for(int i=0;i<8;i++)
@@ -216,6 +219,7 @@ namespace PocketDungeon
             costume=NativeModel("models/guardian",hero.position,hero,1f,0)?.transform;
             if(!costume)costume=Box("Viajante",hero.position+Vector3.up*.86f,new Vector3(.65f,1.72f,.55f),Ink("DFBA76"),hero).transform;
             else { SetupCharacterAnim(costume.gameObject,true); PlayHero("Idle_A", 1f, true); }
+            RefreshHeroWeapons();
             if(journal.skin>0 && new MockPocketStore(false).Unlocked("dlc.skin.capas_biblioteca"))
             {
                 var cloak=Box("Capa cosmética",hero.position+new Vector3(0,.96f,-.29f),new Vector3(.63f,1.08f,.06f),Ink("65519B"),hero);

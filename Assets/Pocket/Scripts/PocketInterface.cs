@@ -161,7 +161,7 @@ namespace PocketDungeon
                     gear=(i==0?names.arma:i==1?names.armadura:names.amuleto)[journal.equippedTier[i]];
                 }
                 Label($"{label} · nível {journal.forge[i]}/5",body,34,132+i*74,580,32,22,parchment,true);
-                UI(gear,body,34,166+i*74,520,28,()=>{journal.CycleGear(id);DrawForge();},size:15);
+                UI(gear,body,34,166+i*74,520,28,()=>{journal.CycleGear(id);RefreshHeroWeapons();DrawForge();},size:15);
                 var b=UI($"{cost} ouro",body,650,138+i*74,207,52,()=>{
                     if(journal.gold<cost||journal.forge[id]>=5)return;
                     journal.gold-=cost;journal.forge[id]++;journal.Write();DrawForge();

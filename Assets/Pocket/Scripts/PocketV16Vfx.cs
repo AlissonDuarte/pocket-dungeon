@@ -228,6 +228,7 @@ namespace PocketDungeon
         void VfxSpecialBurst(Vector3 pos, Color primary, Color accent, float radius = 2.6f)
         {
             if (!world) return;
+            StoreFx("fx_special", pos + Vector3.up * .05f, radius / 5f, 1.6f);
             // Ground shockwave ring
             var ring = OneShotFx("VFX_EspecialAnel", pos + Vector3.up * 0.12f, true, PocketVfxTex.Ring(), 0.65f);
             if (ring)
@@ -318,6 +319,7 @@ namespace PocketDungeon
         void VfxHealBurst(Vector3 pos)
         {
             if (!world) return;
+            StoreFx("fx_heal", pos, .6f, 1.8f);
             // Layer 1: ground emerald-gold pulse ring
             var ring = OneShotFx("VFX_CuraAnel", pos + Vector3.up * 0.08f, true, PocketVfxTex.Ring(), 0.75f);
             if (ring)
