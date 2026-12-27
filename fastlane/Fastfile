@@ -22,6 +22,14 @@ platform :ios do
       set_info_plist_value(path: info_plist, key: 'ITSAppUsesNonExemptEncryption', value: false)
     end
 
+    # A Unity exporta sem icone: usa o de fastlane/icon.png (1024 px, sem transparencia).
+    icones = File.join(File.dirname(xcodeproj), 'Unity-iPhone/Images.xcassets/AppIcon.appiconset')
+    FileUtils.rm_rf(icones)
+    FileUtils.mkdir_p(icones)
+    FileUtils.cp(File.join(raiz, 'fastlane/icon.png'), File.join(icones, 'icon.png'))
+    File.write(File.join(icones, 'Contents.json'),
+      '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}')
+
     key = app_store_connect_api_key(
       key_id: ENV.fetch('ASC_KEY_ID'),
       issuer_id: ENV.fetch('ASC_ISSUER_ID'),
