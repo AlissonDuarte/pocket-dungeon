@@ -37,6 +37,37 @@ namespace PocketDungeon
                     $"Arma {index}: modelo presente sem Asset Store");
                 if (fallback) Destroy(fallback.gameObject);
             }
+
+            // Números de dano contidos na tela (inclusive de perto) + Espada de Brasa com arco, explosão e queimadura visível.
+            runArm = ""; runShield = ""; RefreshHeroWeapons();
+            CameraFollow(true);
+            var homePos = view.transform.position;
+            PopNumber(hero.position + Vector3.up * 1.8f, 12f, Color.white, .11f);
+            check(popups.Count > 0, "PopNumber cria popup de dano");
+            view.transform.position = Vector3.Lerp(homePos, hero.position, .55f);
+            RefreshPopups();
+            var pop = popups[popups.Count - 1];
+            float dClose = Mathf.Max(1.2f, Vector3.Dot(pop.text.transform.position - view.transform.position, view.transform.forward));
+            float frustumClose = 2f * dClose * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad);
+            float glyphClose = 4.8f * pop.size * pop.text.transform.localScale.x;
+            check(glyphClose <= frustumClose * .045f, $"Número de dano limitado de perto ({glyphClose / frustumClose:P1} da altura da tela)");
+            view.transform.position = homePos;
+            RefreshPopups();
+
+            spell = SpellBlade;
+            Spawn("guerreiro", hero.position + forward * 1.6f);
+            var dummy = foes[foes.Count - 1];
+            dummy.hp = dummy.max = 500f;
+            int fadesBefore = fades.Count;
+            BladeSwing(2.5f, 140f);
+            check(fades.Count >= fadesBefore + 5, "Espada de Brasa gera arco de fogo em múltiplas camadas");
+            int fadesMid = fades.Count;
+            VfxFireBladeHit(dummy.body.position, true);
+            check(fades.Count >= fadesMid + 4, "Espada de Brasa gera explosão de impacto em camadas");
+            ApplyFoeBurn(dummy, 3f);
+            UpdateBurnRigs(.05f);
+            check(burnRigs.Any(r => r.foe == dummy && r.ring != null && r.flames != null && r.tongues != null && r.smoke != null),
+                "Inimigo queimando exibe coroa de brasa, labaredas, fumaça de contraste e fagulhas");
         }
     }
 }

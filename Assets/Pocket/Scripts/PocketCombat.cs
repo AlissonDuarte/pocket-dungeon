@@ -264,7 +264,7 @@ namespace PocketDungeon
             if(absorbed>.01f)VfxShieldAbsorb(hero.position,perfectBlock:false);
             health-=amount-absorbed;invincible=.35f;
             FlashModel(costume,new Color(2.4f,.55f,.45f),.2f);
-            PopNumber(hero.position+Vector3.up*2.5f,amount-absorbed,Ink("FF6B5E"),.17f);
+            PopNumber(hero.position+Vector3.up*2.35f,amount-absorbed,Ink("FF6B5E"),.115f);
             shake=Mathf.Max(shake,.2f);
             if(health>0)Sfx("hero_hurt",1f,.97f,1.03f);
             else if(!heroDeathSfxPlayed){heroDeathSfxPlayed=true;Sfx("hero_death");}
@@ -312,7 +312,7 @@ namespace PocketDungeon
             if(!tick&&foe.model)
             {
                 FlashModel(foe.model,new Color(3.2f,3.2f,3.2f),.09f);
-                PopNumber(foe.body.position+Vector3.up*(1.8f*Mathf.Max(1,foe.data.scale)),amount,crit?Ink("FFD84A"):Color.white,crit?.27f:.18f,crit?"!":"");
+                PopNumber(foe.body.position+Vector3.up*(1.65f*Mathf.Max(1,foe.data.scale)),amount,crit?Ink("FFD84A"):Color.white,crit?.15f:.11f,crit?"!":"");
                 if(crit)shake=Mathf.Max(shake,.26f);
                 VfxHitImpact(foe.body.position+Vector3.up*.95f,crit,foe.data.model.Contains("skeletons/"));
                 if(foe.rigged&&!foe.boss&&foe.windup<=0&&foe.hp>0){foe.flinch=.35f;foe.swing=0;PlayChar(foe.model,"Hit_B",2.4f,true);}

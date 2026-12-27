@@ -27,7 +27,7 @@ namespace PocketDungeon
             forward = chosen == SpellBlade ? Vector3.right : Vector3.forward; hero.rotation = Quaternion.LookRotation(forward);
             var spots = chosen == SpellStorm
                 ? new[] { new Vector3(-4f, 0, 1.5f), new Vector3(-1.4f, 0, 3f), new Vector3(1.6f, 0, 3.2f), new Vector3(4.2f, 0, 1.2f), new Vector3(3f, 0, -2f) }
-                : chosen == SpellBlade ? new[] { new Vector3(1.7f, 0, -.1f), new Vector3(1.5f, 0, -2f), new Vector3(1.5f, 0, 1.1f) }
+                : chosen == SpellBlade ? new[] { new Vector3(1.65f, 0, 0f), new Vector3(1.25f, 0, -1.25f), new Vector3(1.25f, 0, 1.25f) }
                 : new[] { new Vector3(-1.5f, 0, .6f), new Vector3(0f, 0, 1.1f), new Vector3(1.6f, 0, .5f) };
             string[] kinds = { "guerreiro", "mago", "carcereiro" };
             for (int i = 0; i < spots.Length; i++)
@@ -50,7 +50,7 @@ namespace PocketDungeon
             Still(folder, "magia_0_escolha");
 
             string[] names = { "", "brasa", "tempestade", "solo" };
-            int[][] shots = { null, new[] { 27, 40, 75 }, new[] { 17, 27, 33 }, new[] { 14, 45, 100 } };
+            int[][] shots = { null, new[] { 25, 50, 62 }, new[] { 17, 27, 33 }, new[] { 14, 45, 100 } };
             for (int chosen = 1; chosen <= 3; chosen++)
             {
                 SpellScene(chosen);

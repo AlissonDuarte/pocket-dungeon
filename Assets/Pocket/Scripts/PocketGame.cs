@@ -382,6 +382,7 @@ namespace PocketDungeon
                 float beat = Time.time * 60;
                 view.transform.position += view.transform.right * (Mathf.Sin(beat * 1.3f) * shake) + view.transform.up * (Mathf.Sin(beat * 1.7f + 2) * shake);
             }
+            RefreshPopups();
         }
         static Color Ink(string hex)
         {

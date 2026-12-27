@@ -42,30 +42,54 @@ namespace PocketDungeon
             public Opponent target;
             public float age;
         }
-        class BurnRig { public Opponent foe; public ParticleSystem flames, tongues, embers; }
-        class Fading { public GameObject body; public Material material; public Color color; public float age, life, grow; }
+        class BurnRig
+        {
+            public Opponent foe;
+            public ParticleSystem smoke, flames, tongues, embers;
+            public Transform ring;
+            public Material ringMat, glowMat;
+            public Renderer[] renderers;
+            public float flameAcc, tongueAcc, emberAcc, smokeAcc, phase;
+        }
+        class Fading
+        {
+            public GameObject body;
+            public Mesh mesh;
+            public Material material;
+            public Light light;
+            public Color color;
+            public float age, life, grow, lightIntensity, lightRange;
+        }
 
         readonly List<Missile> missiles = new();
         readonly List<BurnRig> burnRigs = new();
         readonly List<Fading> fades = new();
         readonly Dictionary<Opponent, float> dotBank = new();
         float dotClock, groundTick, bladeClock, bladeFrom, bladeTo;
+        int fireHitLightFrame = -1;
         Transform bladeOf, solarRoot, solarOuter, solarInner;
         Material solarDisc, solarRunes, solarRunesIn, solarCurtain, solarShade;
-        ParticleSystem solarMotes, bladeFlames, bladeTongues, bladeEmbers, stormCharge;
+        ParticleSystem solarMotes, bladeFlames, bladeTongues, bladeEmbers, bladeSmoke, stormCharge;
         LineRenderer bladeCore;
         Light bladeLight, solarLight;
+        static MaterialPropertyBlock burnTintBlock;
 
-        static Texture2D runeTex, discTex, curtainTex;
+        static Texture2D runeTex, discTex, curtainTex, fireSlashTex, emberStreakTex;
 
         // Os objetos vivem em "world", que já foi destruído quando isto roda.
         void ResetSpells()
         {
+            foreach (var f in fades) { if (f.mesh) Destroy(f.mesh); if (f.material) Destroy(f.material); }
+            foreach (var r in burnRigs)
+            {
+                if (r.ringMat) Destroy(r.ringMat);
+                if (r.glowMat) Destroy(r.glowMat);
+            }
             spell = 0; spellClock = solarLeft = 0;
             missiles.Clear(); burnRigs.Clear(); fades.Clear(); dotBank.Clear();
             dotClock = groundTick = bladeClock = 0;
             bladeOf = solarRoot = solarOuter = solarInner = null;
-            solarMotes = bladeFlames = bladeTongues = bladeEmbers = stormCharge = null;
+            solarMotes = bladeFlames = bladeTongues = bladeEmbers = bladeSmoke = stormCharge = null;
             bladeCore = null; bladeLight = solarLight = null;
         }
 
@@ -93,7 +117,7 @@ namespace PocketDungeon
             if (spell == SpellBlade) UpdateBlade(dt);
             else if (spell == SpellStorm) UpdateStorm(dt);
             else if (spell == SpellGround) UpdateGround(dt);
-            UpdateBurnRigs();
+            UpdateBurnRigs(dt);
             dotClock -= dt;
             if (dotClock <= 0) FlushDots();
         }
@@ -110,8 +134,8 @@ namespace PocketDungeon
             dotClock = .5f;
             foreach (var pair in dotBank)
                 if (pair.Key.body && pair.Key.hp > 0)
-                    PopNumber(pair.Key.body.position + Vector3.up * (1.6f * Mathf.Max(1, pair.Key.data.scale)) + new Vector3(Random.Range(-.3f, .3f), 0, 0),
-                        pair.Value, spell == SpellGround ? Ink("FFE58A") : Ink("FF9A45"), .14f);
+                    PopNumber(pair.Key.body.position + Vector3.up * (1.5f * Mathf.Max(1, pair.Key.data.scale)) + new Vector3(Random.Range(-.22f, .22f), 0, 0),
+                        pair.Value, spell == SpellGround ? Ink("FFE58A") : Ink("FF9A45"), .09f);
             dotBank.Clear();
         }
 
@@ -171,9 +195,25 @@ namespace PocketDungeon
             {
                 var f = fades[i]; f.age += dt;
                 float t = f.age / f.life;
-                if (t >= 1 || !f.body) { if (f.body) Destroy(f.body); Destroy(f.material); fades.RemoveAt(i); continue; }
-                var c = f.color; c.a *= (1 - t) * (1 - t);
-                f.material.SetColor("_BaseColor", c);
+                if (t >= 1 || !f.body)
+                {
+                    if (f.body) Destroy(f.body);
+                    if (f.mesh) Destroy(f.mesh);
+                    if (f.material) Destroy(f.material);
+                    fades.RemoveAt(i);
+                    continue;
+                }
+                float fade = (1 - t) * (1 - t);
+                if (f.material)
+                {
+                    var c = f.color; c.a *= fade;
+                    f.material.SetColor("_BaseColor", c);
+                }
+                if (f.light)
+                {
+                    f.light.intensity = f.lightIntensity * fade;
+                    f.light.range = f.lightRange * (1 + t * .45f);
+                }
                 f.body.transform.localScale *= 1 + f.grow * dt * (1 - t);
             }
         }
@@ -197,10 +237,10 @@ namespace PocketDungeon
             return ps;
         }
 
-        // Labaredas em pé: a textura é uma língua de fogo, então quase não gira.
+        // Labaredas em pé: a textura é uma língua de fogo, então quase não gira (pouco azul evita estourar para branco chapado).
         ParticleSystem Tongues(string name, float life, float size, int max)
         {
-            var ps = Stream(name, "flame_05", new Color(1f, .92f, .5f), new Color(1f, .28f, .03f), life, size, .15f, -.4f, max);
+            var ps = Stream(name, "flame_02", new Color(1f, .48f, .05f), new Color(.86f, .09f, .01f), life, size, .18f, -.42f, max);
             var main = ps.main; main.startRotation = new ParticleSystem.MinMaxCurve(-.25f, .25f);
             return ps;
         }
@@ -245,92 +285,329 @@ namespace PocketDungeon
             {
                 bladeOf = weapon;
                 var bounds = weapon.childCount > 0 ? LocalBounds(weapon.GetChild(weapon.childCount - 1), weapon) : new Bounds(Vector3.up * .5f, Vector3.one);
-                bladeFrom = Mathf.Lerp(0, bounds.max.y, .22f); bladeTo = bounds.max.y * 1.02f;
+                bladeFrom = Mathf.Lerp(0, bounds.max.y, .18f); bladeTo = bounds.max.y * 1.08f;
                 if (!bladeFlames)
                 {
-                    bladeFlames = Stream("VFX_LaminaChamas", "fire_01", new Color(1f, .72f, .25f), new Color(.95f, .16f, .02f), .34f, .62f, .25f, -.45f, 70);
-                    bladeTongues = Tongues("VFX_LaminaLinguas", .4f, 1.05f, 50);
-                    bladeEmbers = Stream("VFX_LaminaBrasas", "star_04", new Color(1f, .8f, .3f), new Color(1f, .25f, .05f), .8f, .14f, .6f, -.12f, 40);
+                    bladeSmoke = Stream("VFX_LaminaFumaca", "smoke_04", new Color(.18f, .05f, .02f), new Color(.08f, .06f, .06f), .42f, .50f, .22f, -.28f, 36, false);
+                    bladeFlames = Stream("VFX_LaminaChamas", "fire_01", new Color(1f, .44f, .05f), new Color(.88f, .10f, .01f), .36f, .68f, .28f, -.48f, 75);
+                    bladeTongues = Tongues("VFX_LaminaLinguas", .42f, 1.12f, 55);
+                    bladeEmbers = Stream("VFX_LaminaBrasas", "star_04", new Color(1f, .78f, .22f), new Color(1f, .22f, .03f), .85f, .17f, .7f, -.15f, 50);
                     var go = new GameObject("VFX_LaminaNucleo"); go.transform.SetParent(world, false);
                     bladeCore = go.AddComponent<LineRenderer>();
                     bladeCore.material = PocketFx.Mat(true, PocketFx.SoftDot(), "bladecore");
                     bladeCore.positionCount = 3; bladeCore.numCapVertices = 4;
-                    bladeCore.widthCurve = new AnimationCurve(new Keyframe(0, .2f), new Keyframe(.5f, .34f), new Keyframe(1, .08f));
-                    bladeCore.startColor = new Color(1f, .62f, .18f, .95f); bladeCore.endColor = new Color(1f, .3f, .08f, .8f);
+                    bladeCore.widthCurve = new AnimationCurve(new Keyframe(0, .22f), new Keyframe(.5f, .38f), new Keyframe(1, .10f));
+                    bladeCore.startColor = new Color(1.9f, .62f, .10f, .96f); bladeCore.endColor = new Color(1.4f, .24f, .03f, .86f);
                     bladeCore.shadowCastingMode = ShadowCastingMode.Off;
-                    bladeLight = SpellLight(world, hero.position, new Color(1f, .48f, .14f), 5.5f, 2.2f);
+                    bladeLight = SpellLight(world, hero.position, new Color(1f, .46f, .10f), 6.2f, 2.5f);
                 }
             }
             Vector3 root = weapon.TransformPoint(0, bladeFrom, 0), tip = weapon.TransformPoint(0, bladeTo, 0);
             bladeCore.SetPosition(0, root); bladeCore.SetPosition(1, Vector3.Lerp(root, tip, .5f)); bladeCore.SetPosition(2, tip);
-            bladeCore.widthMultiplier = 1 + Mathf.Sin(Time.time * 23) * .14f;
-            bladeLight.transform.position = Vector3.Lerp(root, tip, .6f);
-            bladeLight.intensity = 2.1f + Mathf.PerlinNoise(Time.time * 9, 0) * 1.2f;
-            bladeClock += dt * 75;
+            bladeCore.widthMultiplier = 1 + Mathf.Sin(Time.time * 24) * .16f;
+            bladeLight.transform.position = Vector3.Lerp(root, tip, .62f);
+            bladeLight.intensity = 2.6f + Mathf.PerlinNoise(Time.time * 10, 0) * 1.4f;
+            bladeClock += dt * 90;
             while (bladeClock >= 1)
             {
                 bladeClock--;
-                var at = Vector3.Lerp(root, tip, Random.value) + Random.insideUnitSphere * .05f;
-                Puff(bladeFlames, at, Vector3.up * Random.Range(.2f, .8f));
-                if (Random.value < .55f) Puff(bladeTongues, at + Vector3.up * .22f, Vector3.up * Random.Range(.5f, 1.2f));
-                if (Random.value < .2f) Puff(bladeEmbers, at, Random.insideUnitSphere * .8f + Vector3.up * .7f);
+                var at = Vector3.Lerp(root, tip, Random.value) + Random.insideUnitSphere * .06f;
+                if (Random.value < .25f) Puff(bladeSmoke, at, Vector3.up * Random.Range(.2f, .6f));
+                Puff(bladeFlames, at, Vector3.up * Random.Range(.25f, .95f));
+                if (Random.value < .65f) Puff(bladeTongues, at + Vector3.up * .24f, Vector3.up * Random.Range(.6f, 1.4f));
+                if (Random.value < .28f) Puff(bladeEmbers, at, Random.insideUnitSphere * .9f + Vector3.up * .85f);
             }
         }
 
-        // Rastro de fogo no arco do golpe.
+        Fading FadeArc(Vector3 pos, Quaternion rot, float radius, float innerRatio, float outerRatio, float arcDeg,
+            Texture2D tex, bool additive, Color colour, float life, float grow)
+        {
+            int segs = Mathf.Max(16, Mathf.RoundToInt(arcDeg / 4.5f));
+            var verts = new Vector3[(segs + 1) * 2];
+            var uvs = new Vector2[(segs + 1) * 2];
+            var tris = new int[segs * 6];
+            for (int i = 0; i <= segs; i++)
+            {
+                float t = i / (float)segs, a = (t - .5f) * arcDeg * Mathf.Deg2Rad;
+                var ray = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
+                float taper = Mathf.Sin(t * Mathf.PI);
+                float inner = Mathf.Lerp(radius * Mathf.Min(.96f, outerRatio - .06f), radius * innerRatio, taper);
+                float outer = radius * Mathf.Lerp(outerRatio * .92f, outerRatio, taper);
+                verts[i * 2] = ray * inner; verts[i * 2 + 1] = ray * outer;
+                uvs[i * 2] = new Vector2(t, 0f); uvs[i * 2 + 1] = new Vector2(t, 1f);
+                if (i == segs) continue;
+                int k = i * 6, v = i * 2;
+                tris[k] = v; tris[k + 1] = v + 1; tris[k + 2] = v + 3;
+                tris[k + 3] = v; tris[k + 4] = v + 3; tris[k + 5] = v + 2;
+            }
+            var mesh = new Mesh { name = "PocketFireArc", vertices = verts, uv = uvs, triangles = tris };
+            mesh.RecalculateNormals();
+            var go = new GameObject("ArcoBrasa", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(world, false);
+            go.transform.SetPositionAndRotation(pos, rot);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var mat = new Material(PocketFx.Mat(additive, tex, additive ? "firearc_add" : "firearc_mix"));
+            mat.SetColor("_BaseColor", colour);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            var fading = new Fading { body = go, mesh = mesh, material = mat, color = colour, life = life, grow = grow };
+            fades.Add(fading);
+            return fading;
+        }
+
+        void FadeFlashLight(Vector3 pos, Color colour, float range, float intensity, float life)
+        {
+            var light = SpellLight(world, pos, colour, range, intensity);
+            fades.Add(new Fading { body = light.gameObject, light = light, life = life, lightIntensity = intensity, lightRange = range });
+        }
+
+        // Rastro de fogo em camadas no arco do golpe (gêmeo escuro + crescente de magma + onda cruzada + fio incandescente + labaredas/brasas).
         void BladeSwing(float reach, float degrees)
         {
-            SpawnSwoosh(hero.position, forward, reach * .98f, degrees, new Color(1f, .45f, .1f, .9f));
-            var slash = slashes.Count > 0 ? slashes[slashes.Count - 1] : null;
-            if (slash != null) { slash.color = new Color(2.4f, .85f, .2f, .95f); slash.material.SetColor("_BaseColor", slash.color); }
-            var fire = OneShotFx("VFX_ArcoDeFogo", hero.position + Vector3.up, true, VfxPackTex("flame_05"), .9f);
-            if (!fire) return;
-            var main = fire.main; main.maxParticles = 40; main.gravityModifier = -.3f;
-            var colour = fire.colorOverLifetime; colour.enabled = true;
-            colour.color = PocketFx.Fade(new Color(1f, .9f, .45f), new Color(1f, .18f, .02f), 1f, .08f, .4f);
-            var shrink = fire.sizeOverLifetime; shrink.enabled = true;
-            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, .15f));
-            for (int i = 0; i < 30; i++)
+            if (!world || !hero) return;
+            Vector3 dir = forward.sqrMagnitude > .001f ? Flat(forward).normalized : Vector3.forward;
+            Quaternion look = Quaternion.LookRotation(dir);
+            float bank = combo == 1 ? -11f : 11f;
+            float wide = Mathf.Max(195f, degrees * 1.22f);
+            float r = reach * 1.24f;
+
+            // 1. Gêmeo escuro (black twin) largo + reflexo de brasa no chão para recortar a onda curva em qualquer piso.
+            FadeArc(hero.position + Vector3.up * .86f, look * Quaternion.Euler(-4f, 0, bank * .5f),
+                r, .24f, 1.26f, wide + 14f, FireSlashTexture(), false, new Color(.14f, .02f, .01f, .86f), .42f, .48f);
+            FadeArc(hero.position + Vector3.up * .08f, look,
+                r, .38f, 1.18f, wide, FireSlashTexture(), true, new Color(1.35f, .28f, .03f, .62f), .46f, .40f);
+
+            // 2. Crescente principal de magma (laranja-rubro saturado sem azul, nunca lava para branco) + onda interna dourada.
+            FadeArc(hero.position + Vector3.up * 1.00f, look * Quaternion.Euler(-7f, 0, bank),
+                r, .28f, 1.20f, wide, FireSlashTexture(), true, new Color(2.25f, .46f, .04f, .98f), .36f, .82f);
+            FadeArc(hero.position + Vector3.up * 1.10f, look * Quaternion.Euler(8f, 0, -bank * .7f),
+                r, .52f, 1.15f, wide * .92f, PocketVfxTex.SlashArc(), true, new Color(2.35f, .96f, .10f, .92f), .28f, 1.08f);
+
+            // 3. Fio externo incandescente fino na borda da lâmina.
+            FadeArc(hero.position + Vector3.up * 1.04f, look * Quaternion.Euler(-7f, 0, bank),
+                r, .88f, 1.19f, wide * .94f, PocketVfxTex.SlashArc(), true, new Color(2.9f, 1.75f, .38f, .98f), .16f, .90f);
+
+            // 4. Labaredas contornando a borda externa do arco + fagulhas lisas esticadas + estrelas de brasa.
+            var fire = OneShotFx("VFX_ArcoDeFogo", hero.position + Vector3.up, true, VfxPackTex("flame_02"), .85f);
+            if (fire)
             {
-                var ray = Quaternion.Euler(0, Mathf.Lerp(-degrees * .5f, degrees * .5f, i / 29f), 0) * forward;
-                main.startLifetime = Random.Range(.25f, .55f);
-                main.startSize = Random.Range(.4f, .85f);
-                main.startRotation = Random.Range(0, 6.28f);
-                Puff(fire, hero.position + Vector3.up * Random.Range(.75f, 1.15f) + ray * reach * Random.Range(.65f, 1.02f), ray * 1.1f + Vector3.up * Random.Range(.2f, 1f));
+                var main = fire.main; main.maxParticles = 28; main.gravityModifier = -.42f;
+                var colour = fire.colorOverLifetime; colour.enabled = true;
+                colour.color = PocketFx.Fade(new Color(1f, .46f, .05f), new Color(.85f, .08f, .01f), .95f, .06f, .45f);
+                var shrink = fire.sizeOverLifetime; shrink.enabled = true;
+                shrink.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, .5f), new Keyframe(.25f, 1.05f), new Keyframe(1, .12f)));
+                for (int i = 0; i < 18; i++)
+                {
+                    float frac = i / 17f;
+                    var ray = Quaternion.Euler(0, Mathf.Lerp(-wide * .48f, wide * .48f, frac), 0) * dir;
+                    Vector3 tangent = Vector3.Cross(Vector3.up, ray) * (combo == 1 ? -1f : 1f);
+                    main.startLifetime = Random.Range(.26f, .48f);
+                    main.startSize = Random.Range(.58f, 1.02f);
+                    main.startRotation = Random.Range(-.3f, .3f);
+                    Puff(fire, hero.position + Vector3.up * Random.Range(.78f, 1.12f) + ray * (r * Random.Range(.86f, 1.12f)),
+                        ray * 1.2f + tangent * 1.8f + Vector3.up * Random.Range(.5f, 1.4f));
+                }
+            }
+
+            var sparks = OneShotFx("VFX_ArcoBrasas", hero.position + Vector3.up, true, EmberStreakTexture(), .75f);
+            if (sparks)
+            {
+                var spm = sparks.main; spm.maxParticles = 28; spm.gravityModifier = .75f;
+                var spc = sparks.colorOverLifetime; spc.enabled = true;
+                spc.color = PocketFx.Fade(new Color(1f, .82f, .24f), new Color(1f, .22f, .02f), 1f, .04f, .48f);
+                var spsz = sparks.sizeOverLifetime; spsz.enabled = true;
+                spsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var spr = sparks.GetComponent<ParticleSystemRenderer>();
+                spr.renderMode = ParticleSystemRenderMode.Stretch; spr.lengthScale = 2.6f; spr.velocityScale = .13f;
+                for (int i = 0; i < 22; i++)
+                {
+                    var ray = Quaternion.Euler(0, Random.Range(-wide * .5f, wide * .5f), 0) * dir;
+                    Vector3 tangent = Vector3.Cross(Vector3.up, ray) * (combo == 1 ? -1f : 1f);
+                    spm.startLifetime = Random.Range(.24f, .48f);
+                    spm.startSize = Random.Range(.14f, .28f);
+                    Puff(sparks, hero.position + Vector3.up * .98f + ray * (r * Random.Range(.82f, 1.16f)),
+                        tangent * Random.Range(3.4f, 6.8f) + ray * Random.Range(1.4f, 3.2f) + Vector3.up * Random.Range(-.1f, 1.5f));
+                }
+            }
+
+            FadeFlashLight(hero.position + dir * (reach * .65f) + Vector3.up * 1.25f, new Color(1f, .46f, .10f), reach * 2.5f, 4.4f, .22f);
+        }
+
+        // Explosão de fogo em camadas no impacto da Espada de Brasa (sem zig-zag elétrico nem fumaça cinza na cara do alvo).
+        void VfxFireBladeHit(Vector3 foePos, bool heavy)
+        {
+            if (!world) return;
+            float scale = heavy ? 1.28f : 1f;
+            Vector3 floor = foePos + Vector3.up * .11f;
+            Vector3 chest = foePos + Vector3.up * .95f;
+
+            // 1. Fuligem escura no chão + ondas concêntricas de choque de fogo + estrela nítida de impacto.
+            var scorch = FadeQuad(floor, VfxPackTex("scorch_01"), new Color(.14f, .02f, .01f, .76f), 2.3f * scale, .70f, .35f);
+            if (scorch != null && scorch.material)
+            {
+                Destroy(scorch.material);
+                scorch.material = new Material(PocketFx.Mat(false, VfxPackTex("scorch_01"), "firescorch"));
+                scorch.material.SetColor("_BaseColor", scorch.color);
+                scorch.body.GetComponent<MeshRenderer>().sharedMaterial = scorch.material;
+            }
+            FadeQuad(floor + Vector3.up * .02f, VfxPackTex("light_02"), new Color(1.65f, .38f, .04f, .85f), 2.1f * scale, .28f, 2.2f);
+            FadeQuad(floor + Vector3.up * .04f, PocketVfxTex.Ring(), new Color(2.5f, .72f, .08f, 1f), 1.70f * scale, .36f, 4.8f);
+            FadeQuad(floor + Vector3.up * .05f, VfxPackTex("circle_01"), new Color(2.6f, 1.35f, .20f, .92f), 1.05f * scale, .26f, 3.6f);
+            FadeQuad(chest, VfxPackTex("star_06"), new Color(2.7f, 1.55f, .28f, 1f), 1.85f * scale, .16f, 2.8f, false);
+
+            // 2. Coroa de labaredas abrindo ao redor do inimigo + estilhaços lisos de brasa + estrelas douradas.
+            var burst = OneShotFx("VFX_ImpactoBrasaChama", foePos + Vector3.up * .5f, true, VfxPackTex("flame_02"), .72f);
+            if (burst)
+            {
+                var bm = burst.main; bm.maxParticles = 18; bm.gravityModifier = -.52f;
+                var bc = burst.colorOverLifetime; bc.enabled = true;
+                bc.color = PocketFx.Fade(new Color(1f, .48f, .05f), new Color(.88f, .08f, .01f), .96f, .05f, .42f);
+                var bsz = burst.sizeOverLifetime; bsz.enabled = true;
+                bsz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, .45f), new Keyframe(.24f, 1.12f), new Keyframe(1, .10f)));
+                int count = heavy ? 14 : 10;
+                for (int i = 0; i < count; i++)
+                {
+                    float a = (i / (float)count) * 360f + Random.Range(-14f, 14f);
+                    var away = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                    bm.startLifetime = Random.Range(.26f, .48f);
+                    bm.startSize = Random.Range(.62f, 1.12f) * scale;
+                    bm.startRotation = Random.Range(-.3f, .3f);
+                    Puff(burst, foePos + Vector3.up * Random.Range(.35f, .95f) + away * .38f,
+                        away * Random.Range(1.6f, 3.2f) * scale + Vector3.up * Random.Range(1.4f, 3.2f));
+                }
+            }
+
+            var shrapnel = OneShotFx("VFX_ImpactoBrasaFaiscas", chest, true, EmberStreakTexture(), .70f);
+            if (shrapnel)
+            {
+                var sm = shrapnel.main; sm.maxParticles = 22; sm.gravityModifier = 1.45f;
+                var sc = shrapnel.colorOverLifetime; sc.enabled = true;
+                sc.color = PocketFx.Fade(new Color(1f, .84f, .24f), new Color(1f, .20f, .02f), 1f, .04f, .50f);
+                var ssz = shrapnel.sizeOverLifetime; ssz.enabled = true;
+                ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0));
+                var sr = shrapnel.GetComponent<ParticleSystemRenderer>();
+                sr.renderMode = ParticleSystemRenderMode.Stretch; sr.lengthScale = 2.5f; sr.velocityScale = .13f;
+                for (int i = 0; i < (heavy ? 18 : 14); i++)
+                {
+                    var away = Random.onUnitSphere; away.y = Mathf.Abs(away.y) * .85f + .22f;
+                    sm.startLifetime = Random.Range(.24f, .48f);
+                    sm.startSize = Random.Range(.14f, .26f) * scale;
+                    Puff(shrapnel, chest, away.normalized * Random.Range(4.2f, 8.6f) * scale);
+                }
+            }
+
+            if (fireHitLightFrame != Time.frameCount)
+            {
+                fireHitLightFrame = Time.frameCount;
+                FadeFlashLight(chest + Vector3.up * .4f, new Color(1f, .46f, .10f), 6.0f * scale, heavy ? 5.0f : 3.8f, .20f);
             }
         }
 
-        // Inimigo ardendo: labaredas no corpo, brasas subindo e o modelo tingido de laranja.
-        void UpdateBurnRigs()
+        // Inimigo ardendo: coroa de brasa na base, fumaça escura de contraste, labaredas envolvendo o corpo, brasas subindo e brilho quente no modelo.
+        void UpdateBurnRigs(float dt)
         {
-            if (spell != SpellBlade) return;
             foreach (var f in foes)
             {
                 if (f.hp <= 0 || f.burn <= 0 || !f.body || burnRigs.Exists(r => r.foe == f)) continue;
+                float s = Mathf.Max(1f, f.data.scale) * (f.elite ? 1.25f : 1f);
+                var ringRoot = new GameObject("VFX_CoroaBrasa").transform;
+                ringRoot.SetParent(world, false);
+                var glowGo = new GameObject("brilho", typeof(MeshFilter), typeof(MeshRenderer));
+                glowGo.transform.SetParent(ringRoot, false);
+                glowGo.transform.localScale = new Vector3(2.05f * s, 1, 2.05f * s);
+                glowGo.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
+                var glowMat = new Material(PocketFx.Mat(true, VfxPackTex("light_02"), "burn_glow"));
+                var gr = glowGo.GetComponent<MeshRenderer>();
+                gr.sharedMaterial = glowMat; gr.shadowCastingMode = ShadowCastingMode.Off; gr.receiveShadows = false;
+
+                var ringGo = new GameObject("anel", typeof(MeshFilter), typeof(MeshRenderer));
+                ringGo.transform.SetParent(ringRoot, false);
+                ringGo.transform.localPosition = Vector3.up * .02f;
+                ringGo.transform.localScale = new Vector3(1.80f * s, 1, 1.80f * s);
+                ringGo.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
+                var ringMat = new Material(PocketFx.Mat(true, PocketVfxTex.Ring(), "burn_ring"));
+                var rr = ringGo.GetComponent<MeshRenderer>();
+                rr.sharedMaterial = ringMat; rr.shadowCastingMode = ShadowCastingMode.Off; rr.receiveShadows = false;
+
                 burnRigs.Add(new BurnRig
                 {
                     foe = f,
-                    flames = Stream("VFX_Ardendo", "fire_01", new Color(1f, .65f, .2f), new Color(.9f, .12f, .02f), .5f, 1.1f, .2f, -.55f, 30),
-                    tongues = Tongues("VFX_ArdendoLinguas", .55f, 1.9f, 30),
-                    embers = Stream("VFX_ArdendoBrasas", "star_04", new Color(1f, .75f, .25f), new Color(.9f, .2f, .05f), .9f, .13f, .4f, -.2f, 20)
+                    ring = ringRoot, ringMat = ringMat, glowMat = glowMat,
+                    renderers = f.model ? f.model.GetComponentsInChildren<Renderer>() : System.Array.Empty<Renderer>(),
+                    smoke = Stream("VFX_ArdendoFumaca", "smoke_04", new Color(.16f, .05f, .02f), new Color(.06f, .05f, .05f), .58f, .75f * s, .25f, -.32f, 20, false),
+                    flames = Stream("VFX_Ardendo", "fire_01", new Color(1f, .46f, .05f), new Color(.88f, .10f, .01f), .48f, 1.15f * s, .25f, -.60f, 55),
+                    tongues = Tongues("VFX_ArdendoLinguas", .54f, 1.90f * s, 45),
+                    embers = Stream("VFX_ArdendoBrasas", "star_04", new Color(1f, .82f, .24f), new Color(.95f, .20f, .03f), .90f, .20f, .5f, -.25f, 32),
+                    flameAcc = 3f, tongueAcc = 2f, emberAcc = 2f, smokeAcc = 1f, phase = Random.Range(0f, 6.28f)
                 });
             }
+            Vector3 towardCam = view ? -Flat(view.transform.forward).normalized : Vector3.back;
+            burnTintBlock ??= new MaterialPropertyBlock();
             for (int i = burnRigs.Count - 1; i >= 0; i--)
             {
                 var r = burnRigs[i];
                 if (r.foe.hp <= 0 || r.foe.burn <= 0 || !r.foe.body)
                 {
-                    foreach (var ps in new[] { r.flames, r.tongues, r.embers })
+                    foreach (var ps in new[] { r.smoke, r.flames, r.tongues, r.embers })
                         if (ps) { ps.Stop(); Destroy(ps.gameObject, 1f); }
+                    if (r.ring) Destroy(r.ring.gameObject);
+                    if (r.ringMat) Destroy(r.ringMat);
+                    if (r.glowMat) Destroy(r.glowMat);
+                    if (r.renderers != null && r.foe.hp > 0)
+                        foreach (var rd in r.renderers) if (rd) rd.SetPropertyBlock(null);
                     burnRigs.RemoveAt(i); continue;
                 }
-                float size = Mathf.Max(1, r.foe.data.scale);
-                if (Random.value < .6f)
-                    Puff(r.flames, r.foe.body.position + new Vector3(Random.Range(-.4f, .4f), Random.Range(.3f, 1.4f), Random.Range(-.45f, .1f)) * size, Vector3.up * .5f);
-                if (Random.value < .5f)
-                    Puff(r.tongues, r.foe.body.position + new Vector3(Random.Range(-.5f, .5f), Random.Range(.6f, 1.6f), Random.Range(-.5f, -.2f)) * size, Vector3.up * .8f);
-                if (Random.value < .16f)
-                    Puff(r.embers, r.foe.body.position + Vector3.up * size, Random.insideUnitSphere * .7f + Vector3.up);
+                float size = Mathf.Max(1f, r.foe.data.scale) * (r.foe.elite ? 1.25f : 1f);
+                float fade = Mathf.Clamp01(r.foe.burn / .35f);
+                float pulse = .85f + .15f * Mathf.Sin(Time.time * 13f + r.phase);
+                Vector3 basePos = r.foe.body.position;
+                if (board != null) basePos.y = board.Height(basePos.x, basePos.z);
+                if (r.ring)
+                {
+                    r.ring.position = basePos + Vector3.up * .09f;
+                    r.ring.localRotation = Quaternion.Euler(0, Time.time * 52f + r.phase * 30f, 0);
+                    r.ringMat.SetColor("_BaseColor", new Color(2.25f, .74f, .14f, .92f * fade * pulse));
+                    r.glowMat.SetColor("_BaseColor", new Color(1.45f, .38f, .06f, .52f * fade * pulse));
+                }
+                if (r.renderers != null && time - r.foe.hurtAt > .10f)
+                {
+                    burnTintBlock.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(1.65f, .64f, .22f), (.46f + .16f * pulse) * fade));
+                    foreach (var rd in r.renderers) if (rd) rd.SetPropertyBlock(burnTintBlock);
+                }
+
+                r.smokeAcc += dt * 11f;
+                while (r.smokeAcc >= 1f)
+                {
+                    r.smokeAcc -= 1f;
+                    var ring = Random.insideUnitCircle * (.36f * size);
+                    Puff(r.smoke, basePos + new Vector3(ring.x, Random.Range(.95f, 1.65f) * size, ring.y), Vector3.up * (.75f + Random.value * .5f));
+                }
+                r.flameAcc += dt * 44f;
+                while (r.flameAcc >= 1f)
+                {
+                    r.flameAcc -= 1f;
+                    float a = Random.Range(0f, Mathf.PI * 2f);
+                    Vector3 rim = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * Random.Range(.22f, .52f) * size + towardCam * (.16f * size);
+                    Puff(r.flames, basePos + rim + Vector3.up * (Random.Range(.28f, 1.35f) * size),
+                        Vector3.up * Random.Range(.65f, 1.45f) + rim * .35f);
+                }
+                r.tongueAcc += dt * 26f;
+                while (r.tongueAcc >= 1f)
+                {
+                    r.tongueAcc -= 1f;
+                    float a = Random.Range(0f, Mathf.PI * 2f);
+                    Vector3 rim = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * Random.Range(.18f, .46f) * size + towardCam * (.20f * size);
+                    Puff(r.tongues, basePos + rim + Vector3.up * (Random.Range(.55f, 1.55f) * size),
+                        Vector3.up * Random.Range(.95f, 1.85f));
+                }
+                r.emberAcc += dt * 20f;
+                while (r.emberAcc >= 1f)
+                {
+                    r.emberAcc -= 1f;
+                    var ring = Random.insideUnitCircle * (.48f * size);
+                    Puff(r.embers, basePos + new Vector3(ring.x, Random.Range(.5f, 1.5f) * size, ring.y),
+                        Random.insideUnitSphere * .85f + Vector3.up * Random.Range(1.2f, 2.4f));
+                }
             }
         }
 
@@ -485,7 +762,7 @@ namespace PocketDungeon
             if (groundTick > 0) return;
             groundTick = .5f;
             float heal = Mathf.Min(MaxNow - health, MaxNow * .025f);
-            if (heal > 0) { health += heal; PopNumber(hero.position + Vector3.up * 2.5f, heal, Ink("8CFF8A"), .16f); VfxHealBurst(hero.position); }
+            if (heal > 0) { health += heal; PopNumber(hero.position + Vector3.up * 2.35f, heal, Ink("8CFF8A"), .105f); VfxHealBurst(hero.position); }
             foreach (var f in foes.ToArray())
             {
                 if (f.hp <= 0 || !f.body || Distance(f.body.position, feet) > GroundRadius) continue;
@@ -646,6 +923,52 @@ namespace PocketDungeon
                     alpha[y * s + x] = r > 1 ? 0 : Mathf.Lerp(.25f, 1f, r * r * r) * Mathf.Clamp01((1 - r) * 14);
                 }
             return discTex = FromAlpha("PocketDisco", alpha, s, s);
+        }
+
+        static Texture2D EmberStreakTexture()
+        {
+            if (emberStreakTex) return emberStreakTex;
+            const int s = 64;
+            var px = new Color[s * s];
+            float c = (s - 1) * .5f;
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = Mathf.Abs(x - c) / c, dy = Mathf.Abs(y - c) / c;
+                    float core = Mathf.Clamp01(1f - dx * 2.8f) * Mathf.Clamp01(1f - dy * 1.1f);
+                    float glow = Mathf.Clamp01(1f - dx * 1.5f) * Mathf.Clamp01(1f - dy) * .45f;
+                    float a = Mathf.Clamp01(core * core + glow);
+                    px[y * s + x] = new Color(1f, 1f, 1f, a);
+                }
+            emberStreakTex = new Texture2D(s, s, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "PocketEmberStreak" };
+            emberStreakTex.SetPixels(px); emberStreakTex.Apply();
+            return emberStreakTex;
+        }
+
+        static Texture2D FireSlashTexture()
+        {
+            if (fireSlashTex) return fireSlashTex;
+            const int w = 256, h = 128;
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = y / (float)(h - 1);
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1);
+                    float tip = Mathf.Pow(Mathf.Sin(u * Mathf.PI), .48f);
+                    float wave = .05f * Mathf.Sin(u * 26f - v * 6f) + .035f * Mathf.Sin(u * 47f + v * 9f);
+                    float rim = Mathf.Exp(-Mathf.Pow((v - (.90f + wave * .3f)) / .075f, 2f));
+                    float band2 = Mathf.Exp(-Mathf.Pow((v - (.62f + wave * .55f)) / .11f, 2f)) * (.55f + .45f * Mathf.Sin(u * 34f + 1.2f));
+                    float body = Mathf.Pow(Mathf.Clamp01((v - .22f + wave) / .72f), 1.6f) * Mathf.Clamp01((1f - v) * 12f) * .45f;
+                    float a = Mathf.Clamp01((rim * 1.05f + band2 * .75f + body) * tip);
+                    float hot = Mathf.Lerp(.85f, 1.35f, rim);
+                    px[y * w + x] = new Color(hot, hot, hot, a);
+                }
+            }
+            fireSlashTex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "PocketFireSlash" };
+            fireSlashTex.SetPixels(px); fireSlashTex.Apply();
+            return fireSlashTex;
         }
 
         static Texture2D CurtainTexture()

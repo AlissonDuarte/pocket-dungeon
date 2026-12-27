@@ -192,6 +192,7 @@ namespace PocketDungeon
         IEnumerator Film(int frames) { for (int i = 0; i < frames; i++) yield return null; }
         void Still(string folder, string name)
         {
+            RefreshPopups();
             Canvas.ForceUpdateCanvases();
             view.Render();
             var before = RenderTexture.active; RenderTexture.active = filmTarget;

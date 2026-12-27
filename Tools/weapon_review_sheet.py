@@ -23,9 +23,9 @@ for line in (shots / 'armas.tsv').read_text(encoding='utf-8-sig').splitlines():
 sheet.save(root / 'armas_corrigidas_grade.png')
 
 panels = [
-    ('magias/magia_1_brasa_2_perto.png', 'Espada de Brasa · lâmina em chamas e queimadura'),
+    ('magias/magia_1_brasa_1_perto.png', 'Espada de Brasa · arco de fogo, explosão e dano contido'),
     ('magias/magia_2_tempestade_2_perto.png', 'Tempestade Arcana · 8 mísseis teleguiados'),
-    ('magias/magia_3_solo_2_perto.png', 'Solo Sagrado · cura e dano na área'),
+    ('magias/magia_3_solo_2_perto.png', 'Solo Sagrado · cura, área e números limitados de perto'),
     ('arsenal_corrigido/arsenal_golpe_2.png', 'Impacto de combate · martelo e onda de choque'),
 ]
 sheet = Image.new('RGB', (1920, 1200), '#211a2a')
@@ -35,3 +35,17 @@ for i, (path, label) in enumerate(panels):
     sheet.paste(Image.open(root / path).resize((960, 540), Image.Resampling.LANCZOS), (x, y))
     d.text((x+18, y+552), label, font=bold(24), fill='#f1d57c')
 sheet.save(root / 'magias_impacto_revisao.png')
+
+brasa_panels = [
+    ('magias/magia_1_brasa_1.png', '1. Câmera do jogo · rastro de fogo no arco + explosão no impacto'),
+    ('magias/magia_1_brasa_1_perto.png', '2. De perto · arco em camadas, explosão e "12" sem cobrir o inimigo'),
+    ('magias/magia_1_brasa_2_perto.png', '3. Segundo golpe · arco contínuo sobre inimigos já ardendo'),
+    ('magias/magia_1_brasa_3_perto.png', '4. Estado queimando · labaredas, coroa de brasa e números contidos'),
+]
+sheet2 = Image.new('RGB', (1920, 1200), '#211a2a')
+d2 = ImageDraw.Draw(sheet2)
+for i, (path, label) in enumerate(brasa_panels):
+    x, y = i%2*960, i//2*600
+    sheet2.paste(Image.open(root / path).resize((960, 540), Image.Resampling.LANCZOS), (x, y))
+    d2.text((x+18, y+552), label, font=bold(23), fill='#f1d57c')
+sheet2.save(root / 'brasa_dano_revisao.png')

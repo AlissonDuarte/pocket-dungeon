@@ -191,7 +191,7 @@ namespace PocketDungeon
         // ---------- Per-frame presentation ----------
         sealed class Corpse { public Transform body; public float age; public bool rigged; public Vector3 size; }
         sealed class Slash { public GameObject body; public Mesh mesh; public Material material; public Color color; public float age; }
-        sealed class Popup { public TextMesh text, shade; public float age; public Vector3 from; }
+        sealed class Popup { public TextMesh text, shade; public float age, size; public Vector3 from, drift; }
         sealed class Flash { public Renderer[] parts; public float left; }
         readonly List<Corpse> corpses = new();
         readonly List<Slash> slashes = new();
@@ -199,12 +199,13 @@ namespace PocketDungeon
         readonly List<Flash> flashes = new();
         static MaterialPropertyBlock tintBlock;
         float hitStop, shake, dying;
+        int popupSeq;
 
         void ResetPresentation()
         {
             foreach (var s in slashes) { Destroy(s.mesh); Destroy(s.material); }
             corpses.Clear(); slashes.Clear(); popups.Clear(); flashes.Clear(); rigs.Clear();
-            hitStop = shake = dying = 0;
+            hitStop = shake = dying = 0; popupSeq = 0;
         }
 
         void AnimatePresentation(float dt)
@@ -241,14 +242,38 @@ namespace PocketDungeon
             {
                 var p = popups[i]; p.age += dt;
                 if (!p.text) { popups.RemoveAt(i); continue; }
-                float t = p.age / .7f;
-                p.text.transform.localScale = Vector3.one * (1 + .7f * Mathf.Clamp01(1 - p.age / .13f));
-                p.text.transform.SetPositionAndRotation(p.from + Vector3.up * (1.3f * (1 - (1 - t) * (1 - t))), view.transform.rotation);
+                float t = p.age / .68f;
+                FitPopup(p);
                 float a = Mathf.Clamp01((1 - t) * 2.5f);
                 var ink = p.text.color; ink.a = a; p.text.color = ink;
-                p.shade.color = new Color(.10f, .06f, .12f, a * .85f);
+                p.shade.color = new Color(.10f, .06f, .12f, a * .88f);
                 if (t >= 1) { Destroy(p.text.gameObject); popups.RemoveAt(i); }
             }
+        }
+
+        void RefreshPopups()
+        {
+            for (int i = 0; i < popups.Count; i++) FitPopup(popups[i]);
+        }
+
+        void FitPopup(Popup p)
+        {
+            if (!p.text || !view) return;
+            float t = Mathf.Clamp01(p.age / .68f);
+            float punch = 1f + .24f * Mathf.Clamp01(1f - p.age / .11f);
+            Vector3 pos = p.from + p.drift * (1f - (1f - t) * (1f - t));
+            float dist = Mathf.Max(1.2f, Vector3.Dot(pos - view.transform.position, view.transform.forward));
+            float frustumH = view.orthographic
+                ? view.orthographicSize * 2f
+                : 2f * dist * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad);
+            // TextMesh (fontSize 48) mede ~4.8 * characterSize em unidades do mundo na escala 1.
+            // Limita a altura aparente na tela (~2.2% a 3.6% da tela) mesmo com câmera próxima.
+            float rawH = 4.8f * p.size * punch;
+            float maxScreenFrac = Mathf.Clamp(p.size * .27f, .026f, .042f);
+            float maxH = frustumH * maxScreenFrac;
+            float scale = rawH > maxH ? punch * (maxH / Mathf.Max(.001f, rawH)) : punch;
+            p.text.transform.localScale = Vector3.one * scale;
+            p.text.transform.SetPositionAndRotation(pos, view.transform.rotation);
         }
 
         void FlashModel(Transform model, Color tint, float seconds)
@@ -265,13 +290,22 @@ namespace PocketDungeon
         {
             if (!world || amount < .5f || popups.Count > 24) return;
             string value = Mathf.CeilToInt(amount) + mark;
-            var text = Sign(world, p, value, color, size);
-            var shade = Sign(text.transform, p, value, Color.black, size);
-            shade.transform.localPosition = new Vector3(.05f, -.05f, .03f);
+            float side = ((popupSeq++ % 3) - 1) * .28f;
+            Vector3 origin = p + (view ? view.transform.right * side : Vector3.right * side);
+            var text = Sign(world, origin, value, color, size);
+            var shade = Sign(text.transform, origin, value, Color.black, size);
+            float off = Mathf.Max(.022f, size * .26f);
+            shade.transform.localPosition = new Vector3(off, -off, .02f);
             shade.transform.localRotation = Quaternion.identity;
             text.GetComponent<MeshRenderer>().sortingOrder = 2;
             shade.GetComponent<MeshRenderer>().sortingOrder = 1;
-            popups.Add(new Popup { text = text, shade = shade, from = p });
+            var popup = new Popup
+            {
+                text = text, shade = shade, from = origin, size = size,
+                drift = (view ? view.transform.right * (side * .45f) : Vector3.zero) + Vector3.up * .82f
+            };
+            popups.Add(popup);
+            FitPopup(popup);
         }
 
         void Fell(Opponent foe)

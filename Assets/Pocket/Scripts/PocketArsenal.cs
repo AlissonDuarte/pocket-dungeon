@@ -217,7 +217,9 @@ namespace PocketDungeon
             bool crit = UnityEngine.Random.value < Mathf.Min(.6f, journal.Crit + MissionCrit(foe)) + (weapon == 5 && Vector3.Dot(foe.body.forward, direction) > .6f ? .25f : 0);
             crit |= shadowCrit > 0;
             float damage = strength * (crit ? 1.5f + journal.attributes[1] * .06f : 1);
+            Vector3 hitAt = foe.body ? foe.body.position : hero.position + direction * 1.5f;
             Damage(foe, damage, false, crit);
+            if (spell == SpellBlade) VfxFireBladeHit(hitAt, third || crit);
             float weight = kind == ArmKind.Hammer || kind == ArmKind.Axe ? 1.4f : kind == ArmKind.Daggers || kind == ArmKind.Fists ? .6f : 1f;
             hitStop = Mathf.Max(hitStop, (crit ? .11f : third ? .08f : .045f) * weight);
             shake = Mathf.Max(shake, (crit ? .3f : third ? .2f : .08f) * weight);
