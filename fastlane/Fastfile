@@ -9,7 +9,9 @@ platform :ios do
   lane :beta do
     setup_ci
 
-    xcodeproj = Dir.glob('build/**/Unity-iPhone.xcodeproj').first
+    # A lane roda dentro de fastlane/: caminhos precisam partir da raiz do repositorio.
+    raiz = File.expand_path('..', __dir__)
+    xcodeproj = Dir.glob(File.join(raiz, 'build/**/Unity-iPhone.xcodeproj')).first
     UI.user_error!('Unity-iPhone.xcodeproj nao encontrado em build/.') unless xcodeproj
     info_plist = File.join(File.dirname(xcodeproj), 'Info.plist')
 
@@ -46,7 +48,7 @@ platform :ios do
       scheme: 'Unity-iPhone',
       configuration: 'Release',
       export_method: 'app-store',
-      output_directory: 'build',
+      output_directory: File.join(raiz, 'build'),
       output_name: "#{NOME}.ipa",
       export_options: { provisioningProfiles: { BUNDLE_ID => "match AppStore #{BUNDLE_ID}" } }
     )
