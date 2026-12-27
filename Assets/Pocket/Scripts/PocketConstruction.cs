@@ -165,6 +165,7 @@ namespace PocketDungeon
             var root = new GameObject(kit.name);
             root.transform.SetParent(parent, false);
             root.transform.position = point;
+            removableStructures.Add((key, point, root));
             foreach (var piece in kit.pieces)
                 Model(piece.model, point + piece.offset, root.transform, piece.height, piece.angle, maxFootprint: piece.width);
             if (kit.name == "Andaime e trilho")

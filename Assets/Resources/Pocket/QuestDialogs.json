@@ -1,0 +1,891 @@
+{
+  "1.1": {
+    "falante": "Selo do Ossário",
+    "abertura": [
+      "O portão real geme atrás de ferro e osso. Quem fugiu daqui jogou a chave longe.",
+      "Sem ela, o Rei Esqueleto continua trancado lá dentro, mandando na cripta inteira."
+    ],
+    "passos": [
+      "Vá até Suprimentos no beco leste e pegue a Chave do Ossário brilhando no chão.",
+      "Volte com a chave até o portão selado antes da Arena do Rei Esqueleto.",
+      "Toque o portão para destrancar a entrada do chefe e ganhar 35 moedas."
+    ],
+    "fim": [
+      "A tranca estala alto e o ar frio da arena sopra no seu rosto.",
+      "Caminho aberto. O Rei Esqueleto espera por você lá dentro."
+    ]
+  },
+  "1.2": {
+    "falante": "Escudeiro Encarcerado",
+    "abertura": [
+      "Ei! Psiu! Não me deixa aqui dentro, por favor, eu só trouxe uma panela na cabeça!",
+      "Meu cavaleiro correu e eu fiquei trancado. Me tira daqui e te dou o melhor da mochila."
+    ],
+    "passos": [
+      "Vá até as Jaulas e encontre o escudeiro atrás das grades.",
+      "Bata duas vezes no cadeado da cela ou derrote o Carcereiro ao lado para abrir.",
+      "Ande perto dele até a sala de Preparação para protegê-lo pelo caminho.",
+      "Escolha na conversa: Poção de cura para o chefe ou Escudo +20."
+    ],
+    "fim": [
+      "Ufa, cheguei inteiro! Minha mãe não vai acreditar que sobrevivi a isso.",
+      "Pega esse presente aqui. Faz bom uso dele contra o Rei!"
+    ]
+  },
+  "1.3": {
+    "falante": "Fantasma do Aprendiz",
+    "abertura": [
+      "Sente esse frio? Fui eu quem tentou selar esta cripta, e errei feio na última página.",
+      "Perdi meu amuleto lá no claustro. Sem ele, nem descansar em paz eu consigo."
+    ],
+    "passos": [
+      "Converse com o Fantasma do Aprendiz na Sala da Guarda para liberar os caixões.",
+      "Procure no Claustro dos Espinhos o caixão marcado por um candelabro de velas.",
+      "Abra o caixão com as velas para recuperar o amuleto do aprendiz.",
+      "Volte à Sala da Guarda e entregue o amuleto para ganhar +15% de dano em mortos-vivos."
+    ],
+    "fim": [
+      "Ah... o peso da culpa enfim derreteu. Obrigado por lembrar de mim.",
+      "Leve minha bênção: seus golpes agora cortam ossos com muito mais força."
+    ]
+  },
+  "1.4": {
+    "falante": "Lápide Musical",
+    "abertura": [
+      "Quem enterrou o tesouro aqui amava música mais do que ouro.",
+      "Ouça com calma a cantiga gravada na pedra antes de sair batendo nos sinos."
+    ],
+    "passos": [
+      "Toque a lápide musical na Sala do Carcereiro para ouvir e ver a ordem.",
+      "Memorize as cores e a sequência exata dos três sinos acesos.",
+      "Toque os três sinos na mesma ordem para derrubar a parede da cripta lateral."
+    ],
+    "fim": [
+      "A última nota ainda vibra no ar quando a pedra falsa cede com estrondo.",
+      "Nada mau para quem entrou aqui só para quebrar esqueletos: +50 moedas e +12 cristais."
+    ]
+  },
+  "1.5": {
+    "falante": "Sussurro da Cripta",
+    "abertura": [
+      "Escuta esse ronco? Até um gigante de ossos cansa depois de cem anos de plantão.",
+      "O baú está bem do lado dele. Um passo apressado ou golpe no ar e já era o silêncio."
+    ],
+    "passos": [
+      "Encontre o esqueleto gigante dormindo no Claustro dos Espinhos.",
+      "Perto dele, mova o direcional bem devagar e não ataque nem use esquiva.",
+      "Abra o baú vigiado em silêncio para pegar o item antes que ele desperte."
+    ],
+    "fim": [
+      "Tampa fechada sem um único rangido. O gigantão nem virou para o lado.",
+      "Saque limpo e nenhum osso voador atrás de você."
+    ]
+  },
+  "1.6": {
+    "falante": "Placa do Relicário",
+    "abertura": [
+      "Ouro demais num canto escuro nunca é presente de graça.",
+      "Tem coisa respirando e raspando garras dentro desse caixão. Vai encarar?"
+    ],
+    "passos": [
+      "Encontre o caixão dourado brilhando na Sala dos Enigmas.",
+      "Interaja com o caixão para abrir a tampa e disparar a emboscada.",
+      "Derrote todos os ratos e morcegos que saltarem para liberar um item raro."
+    ],
+    "fim": [
+      "O último guincho silencia e o brilho dourado sobra todo para você.",
+      "Valeu o susto: equipamento raro garantido na mochila."
+    ]
+  },
+  "1.7": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Olha essa luzinha andando no chão: é um escaravelho de cera acesa.",
+      "Não bate nele! Se apagar a chama, o segredo dessas pedras se perde."
+    ],
+    "passos": [
+      "Na Descida para o Fosso, chegue perto dos escaravelhos sem atacá-los.",
+      "Siga o escaravelho que começar a andar até onde ele parar.",
+      "Golpeie a parede rachada diante dele para abrir o baú de 25 cristais."
+    ],
+    "fim": [
+      "A parede cai e revela um pequeno santuário esquecido sob a poeira.",
+      "O besourinho sacode as antenas e segue seu caminho intacto."
+    ]
+  },
+  "1.8": {
+    "falante": "Inscrição da Lápide",
+    "abertura": [
+      "Um vinte gravado num túmulo velho... alguém aqui jogava até tarde demais.",
+      "Dá a impressão de que a pedra só está esperando umas boas pancadas para acordar."
+    ],
+    "passos": [
+      "Procure nos cantos das Jaulas a lápide marcada com o número 20.",
+      "Acerte três golpes diretos na lápide até ela rachar por completo.",
+      "Veja a mesa secreta aparecer e receba a Capa Quadriculada."
+    ],
+    "fim": [
+      "Cadeiras, mesa e um belo vinte natural esculpido na memória da cripta.",
+      "Capa Quadriculada desbloqueada para o seu guarda-roupa!"
+    ]
+  },
+  "2.1": {
+    "falante": "Altar do Pântano",
+    "abertura": [
+      "O Sapo Rei trancou sua ilha com duas travas separadas pelo brejo.",
+      "Enquanto Musgo e Âmbar não brilharem juntos no centro, o portão não baixa."
+    ],
+    "passos": [
+      "Atravesse para o Ninho dos Slimes e pegue o Selo de Musgo verde.",
+      "Siga até as Raízes Altas no outro lado e pegue o Selo de Âmbar dourado.",
+      "Volte à Clareira Central e encaixe cada selo no seu pedestal brilhante."
+    ],
+    "fim": [
+      "Os dois selos acendem forte e o mangue abre passagem sobre a água ácida.",
+      "O Sapo Rei já coaxa furioso lá na frente. Mais 45 moedas para você."
+    ]
+  },
+  "2.2": {
+    "falante": "Velho Herborista",
+    "abertura": [
+      "Coff, coff... vai mesmo enfrentar o Sapo Rei sem nada contra o ácido dele?",
+      "Me traz três ervas lá do Ninho dos Slimes que eu apuro um antídoto na hora."
+    ],
+    "passos": [
+      "Fale com o Velho Herborista na Clareira Central.",
+      "Vá ao Ninho dos Slimes e colha as 3 ervas verdes brilhando na lama.",
+      "Volte ao herborista para receber o frasco contra ácido e 18 cristais."
+    ],
+    "fim": [
+      "Prontinho! Vai ter gosto de sapo cozido, mas segura o veneno do chefão.",
+      "Quando entrar na arena dele, o frasco protege você sozinho."
+    ]
+  },
+  "2.3": {
+    "falante": "Nota do Contrabandista",
+    "abertura": [
+      "Escondi meu baú debaixo do lodo, ligado a três tábuas podres e uma alavanca.",
+      "Quando puxar o ferro, corre sem olhar para trás. Elas só aguentam quinze segundos."
+    ],
+    "passos": [
+      "Encontre e puxe a alavanca das pontes no Poço Tóxico.",
+      "Pise nas 3 passarelas de madeira antes que o contador de 15 segundos zere.",
+      "Quando o baú subir no fim da ponte, abra para pegar 65 moedas e 15 cristais."
+    ],
+    "fim": [
+      "Tábuas afundando atrás das botas e o baú intacto na sua mão!",
+      "Pés rápidos salvam mais ouro do que espada pesada por aqui."
+    ]
+  },
+  "2.4": {
+    "falante": "Caldeirão da Bruxa",
+    "abertura": [
+      "Borbulha verde, cheiro de menta azeda e uma fenda de moeda bem na borda.",
+      "A Bruxa não deixa ninguém chegar perto, mas depois que ela cair, o caldo é seu."
+    ],
+    "passos": [
+      "Derrote a Bruxa do Lodo na Cabana da Bruxa do Lodo.",
+      "Com pelo menos 1 moeda no bolso, toque o caldeirão para jogar sua ficha.",
+      "Receba o sorteio: ataque extra, cura total ou cinco segundos de sapo."
+    ],
+    "fim": [
+      "Uma explosão verde sobe no teto e a magia selvagem faz sua escolha.",
+      "No pântano, até virar sapo tem seu charme!"
+    ]
+  },
+  "2.5": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Plop! Viu esse peixe atarracado saltando fora do barro?",
+      "Ele vive numa poça funda nos fundos das Jaulas. Quem sabe não vem algo bom na linha?"
+    ],
+    "passos": [
+      "Procure nos cantos das Jaulas a poça escura onde o peixe-lama pula.",
+      "Toque a poça para abrir a barra de pesca.",
+      "Toque em Puxar quando o marcador entrar no verde e leve o peixe-lama."
+    ],
+    "fim": [
+      "Fisgado no tempo certo! O peixe-lama vai direto para a sacola.",
+      "Guarde esse peixe: alguém bem elegante no pântano pode sentir o cheiro dele."
+    ]
+  },
+  "2.6": {
+    "falante": "Toco Marcado",
+    "abertura": [
+      "Três libélulas azuis dançam na névoa como se quisessem mostrar um caminho seco.",
+      "Perto de onde pousam, um toco cheio de marcas de sapo espera um lanche especial."
+    ],
+    "passos": [
+      "Aproxime-se das 3 libélulas nas Ruínas Alagadas e siga seu voo até o Toco Oco.",
+      "Abra o baú escondido no local onde elas pararem.",
+      "Se ainda não tiver um peixe-lama, pesque na poça das Jaulas antes.",
+      "Toque o toco ao lado do baú para jogar o peixe e ganhar o Sapo-Cavalheiro."
+    ],
+    "fim": [
+      "Croac! Um sapo de cartola e laço vermelho salta satisfeito para cima do toco.",
+      "O Sapo-Cavalheiro agora espera por você lá no Hub!"
+    ]
+  },
+  "3.1": {
+    "falante": "Placa do Desvio",
+    "abertura": [
+      "Um desmoronamento soterrou a entrada do Capataz com toneladas de rocha.",
+      "Tem pólvora de sobra no vagonete de Preparação, mas o trilho está virado para o lado errado."
+    ],
+    "passos": [
+      "Vá ao Veio de Cristal a oeste e puxe a alavanca do desvio nos trilhos.",
+      "Volte à sala de Preparação e interaja com o vagonete de pólvora.",
+      "Ande perto do vagonete até ele bater no entulho e explodir a passagem."
+    ],
+    "fim": [
+      "BUM! Poeira, faíscas e caminho limpo até a Escavação do Capataz.",
+      "Mais 50 moedas no bolso e o chefe logo adiante."
+    ]
+  },
+  "3.2": {
+    "falante": "Velho Prospector",
+    "abertura": [
+      "Ei, jovem! Achei o veio mais duro da mina, mas esses goblins com bomba não me dão paz.",
+      "Me ajuda a empurrar o carrinho até a oficina que eu reforço sua arma na hora!"
+    ],
+    "passos": [
+      "Converse com o Velho Prospector na Galeria dos Goblins.",
+      "Toque o carrinho de minério ao lado dele para colocá-lo nos trilhos.",
+      "Acompanhe o carrinho e derrote os goblins dinamitadores no meio do caminho.",
+      "Chegue com a carga na Sala dos Enigmas para ganhar +20% em pedra e 50 moedas."
+    ],
+    "fim": [
+      "Isso sim é escolta de primeira! Minério entregue sem um arranhão.",
+      "Toma aqui: seu aço agora racha pedra e armadura feito manteiga."
+    ]
+  },
+  "3.3": {
+    "falante": "Goblin Mascarado",
+    "abertura": [
+      "Psiu! Esquece a picareta um segundo. Aqui dentro o rei é este dado de vinte lados!",
+      "Trinta moedas na mesa. Doze ou mais leva item raro. No vinte eu dobro seu ouro!"
+    ],
+    "passos": [
+      "Encontre o Goblin Mascarado nas Jaulas com pelo menos 30 moedas.",
+      "Fale com ele e escolha Apostar 30 para girar o d20.",
+      "Tire 12 ou mais para ganhar o prêmio (se sair 1, enfrente os morcegos do chapéu)."
+    ],
+    "fim": [
+      "Haha! Os ossos da sorte rolaram bonito para o seu lado hoje.",
+      "Pode levar sua peça. E vê se não conta para o Capataz que eu ando apostando!"
+    ]
+  },
+  "3.4": {
+    "falante": "Aviso da Galeria",
+    "abertura": [
+      "Essa parede de cristal fecha um atalho direto para o Posto do Golem.",
+      "Lâmina comum só tira faísca aqui, mas largaram um barril aceso ali atrás."
+    ],
+    "passos": [
+      "Ache a parede de cristal bloqueando o caminho no Túnel Desabando.",
+      "Encontre o barril com pavio aceso por perto (ou atraia uma bomba inimiga).",
+      "Empurre o barril contra o cristal para abrir o atalho e ganhar 40 moedas."
+    ],
+    "fim": [
+      "O cristal estilhaça em mil cacos brilhantes e revela a passagem dos arcos!",
+      "Agora você atravessa para o Posto do Golem em dois passos."
+    ]
+  },
+  "3.5": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Tem um canário amarelo preso na gaiola lá nos cantos da Galeria dos Goblins.",
+      "Esse passarinho fica elétrico sempre que sente vento vazando por trás de uma pedra falsa."
+    ],
+    "passos": [
+      "Pegue a gaiola do canário escondida nos cantos da Galeria dos Goblins.",
+      "Caminhe pela Sala dos Enigmas ouvindo os piados e observando as faíscas.",
+      "Quando ele piar bem rápido diante da parede, golpeie a rachadura para abrir o cofre."
+    ],
+    "fim": [
+      "Piu! O canário acertou em cheio a fresta secreta na rocha.",
+      "Mais 20 cristais escondidos que os goblins deixaram passar."
+    ]
+  },
+  "3.6": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Uma lesma com concha de ametista deixa um rastro violeta pelos túneis escuros.",
+      "Dizem que ela sempre volta para o filão mais rico da caverna."
+    ],
+    "passos": [
+      "Chegue perto da lesma nos cantos do Veio de Cristal para ela começar a andar.",
+      "Siga o rastro de brilho roxo até a borda da sala de Preparação sem ficar longe.",
+      "Quando a veia de cristal surgir, toque ou golpeie para colher 30 cristais."
+    ],
+    "fim": [
+      "A lesminha para diante de uma drusa gigante reluzindo na parede.",
+      "Cristal puro minerado: +30 cristais direto para seus talentos."
+    ]
+  },
+  "3.7": {
+    "falante": "Rocha Brilhante",
+    "abertura": [
+      "Uma picareta de cristal azul ficou cravada até o cabo nesta rocha.",
+      "Força bruta não arranca o metal daqui; ela só cede no ritmo certo de três puxões."
+    ],
+    "passos": [
+      "Procure a rocha brilhante com o cabo cravado nos cantos de Suprimentos.",
+      "Toque a rocha para começar o teste de precisão.",
+      "Aperte Puxar 3 vezes dentro da faixa verde para soltar a Picareta de Cristal."
+    ],
+    "fim": [
+      "CRECK! A rocha se parte e a lâmina azul salta direto para suas costas.",
+      "Picareta de Cristal desbloqueada nos enfeites do Hub!"
+    ]
+  },
+  "4.1": {
+    "falante": "Obelisco do Portão",
+    "abertura": [
+      "A porta do Faraó Serpente só reconhece a luz pura do meio-dia.",
+      "Três espelhos no Corredor das Flechas entortaram e cortaram o caminho do sol."
+    ],
+    "passos": [
+      "Vá ao Corredor das Flechas e encontre os 3 espelhos sobre as colunas.",
+      "Toque cada espelho para girar até o feixe ficar dourado rumo ao próximo.",
+      "Conecte os 3 raios até o portão do Trono do Faraó para abrir e ganhar 55 moedas."
+    ],
+    "fim": [
+      "Um feixe dourado varre o salão inteiro e destrava o selo solar.",
+      "A entrada do Faraó Serpente está aberta. Prepare os reflexos!"
+    ]
+  },
+  "4.2": {
+    "falante": "Explorador",
+    "abertura": [
+      "Ainda bem que apareceu alguém vivo! Descobri uma falha nas escamas do Faraó.",
+      "Só preciso ler três obeliscos lá na frente, mas as múmias saem do chão assim que começo!"
+    ],
+    "passos": [
+      "Fale com o Explorador no Pátio Dourado para começar a caminhada.",
+      "Ande perto dele pelos 3 obeliscos entre o Enigma do Sol e o Corredor das Flechas.",
+      "Derrote as cobras e múmias que surgirem durante cada parada.",
+      "Proteja-o até a terceira leitura para ganhar +20% de crítico contra o Faraó."
+    ],
+    "fim": [
+      "Aqui está! O desenho mostra a junta fraca bem abaixo do cetro dele.",
+      "Com essa dica, seus acertos críticos vão doer muito mais no Faraó!"
+    ]
+  },
+  "4.3": {
+    "falante": "Esfinge",
+    "abertura": [
+      "Pare, mortal. A areia desta câmara guarda tesouros e garras na mesma medida.",
+      "Responda à minha charada com sabedoria, ou desperte os escorpiões sob seus pés."
+    ],
+    "passos": [
+      "Encontre a Esfinge na área das Jaulas e toque nela para ouvir a pergunta.",
+      "Leia as três opções na tela e toque na resposta que faz sentido.",
+      "Se errar, vença os 2 escorpiões que aparecerem e tente responder de novo."
+    ],
+    "fim": [
+      "Mente afiada. Poucos ainda param para pensar antes de sacar a lâmina.",
+      "Receba este amuleto e 20 cristais como prova do seu acerto."
+    ]
+  },
+  "4.4": {
+    "falante": "Balança de Anúbis",
+    "abertura": [
+      "Ouro pesa no bolso, mas não segura veneno nem golpe de cetro.",
+      "Deixe metade das suas moedas nos pratos e leve areia consagrada para o chefe."
+    ],
+    "passos": [
+      "Vá à sala de Preparação com pelo menos 40 moedas no bolso.",
+      "Toque a balança dourada para conferir quanto ouro será ofertado.",
+      "Escolha Depositar para ganhar um escudo que bloqueia 3 golpes do chefe."
+    ],
+    "fim": [
+      "Os pratos se equilibram e uma película dourada envolve seus ombros.",
+      "Três golpes inteiros do Faraó vão virar poeira antes de tocar você."
+    ]
+  },
+  "4.5": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Olha aquele besouro azul rolando uma bola de âmbar enorme pelas dunas!",
+      "Se não perder ele de vista na Areia Movediça, ele sempre cava perto de ouro enterrado."
+    ],
+    "passos": [
+      "Encontre o rola-ouro na Areia Movediça e chegue perto para iniciar a perseguição.",
+      "Corra atrás dele bem de perto; se ficar longe demais, ele some na areia.",
+      "Abra o baú enterrado onde ele parar para ganhar 85 moedas e 15 cristais."
+    ],
+    "fim": [
+      "O besouro desaparece na duna, mas deixa a tampa do baú para fora da areia!",
+      "85 moedas e 15 cristais fáceis para quem tem fôlego."
+    ]
+  },
+  "4.6": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Um calango laranja toma sol tranquilo lá em Suprimentos.",
+      "Ele é assustado: se você correr ou golpear por perto, foge. Chegue quieto e observe."
+    ],
+    "passos": [
+      "Encontre o calango tomando sol na área de Suprimentos.",
+      "Ande bem devagar até perto dele, sem correr, atacar ou esquivar, e espere.",
+      "Quando ele disparar sobre a placa dourada, uma porta secreta vai abrir.",
+      "Pegue o item e os 25 cristais escondidos lá dentro."
+    ],
+    "fim": [
+      "O lagartinho pisa certinho no gatilho e some feliz na fresta da parede!",
+      "Paciência às vezes abre mais portas do que qualquer marreta."
+    ]
+  },
+  "4.7": {
+    "falante": "Mapa Rasgado",
+    "abertura": [
+      "O vento do deserto espalhou três pedaços de um mapa pelos cantos do templo.",
+      "Juntos, eles revelam uma estátua felina dourada escondida no Enigma do Sol."
+    ],
+    "passos": [
+      "Pegue os 3 fragmentos nos cantos da Sala inicial, Pátio Dourado e Corredor das Flechas.",
+      "Com os três pedaços na mão, vá aos cantos da sala Enigma do Sol.",
+      "Toque o gato dourado revelado para desbloquear as Orelhas de Bastet."
+    ],
+    "fim": [
+      "A estátua brilha como ouro vivo e um par de orelhas reais surge sobre sua cabeça.",
+      "Orelhas de Bastet liberadas no seu guarda-roupa!"
+    ]
+  },
+  "5.1": {
+    "falante": "Runa da Ponte",
+    "abertura": [
+      "O Lago Congelado trancou a ponte da Rainha Glacial com um bloco de gelo liso.",
+      "Cada empurrão faz o cubo deslizar até bater numa pedra. Resolva em três movimentos!"
+    ],
+    "passos": [
+      "Vá ao Lago Congelado e observe os batentes de pedra ao redor da placa dourada.",
+      "Fique do lado oposto de onde quer ir e toque o bloco para empurrá-lo.",
+      "Encaixe na placa em até 3 empurrões (use o sinal R no chão se precisar reiniciar)."
+    ],
+    "fim": [
+      "O bloco trava sobre a placa com um estalo seco e libera a ponte da Rainha!",
+      "Mais 60 moedas garantidas. Prepare o casaco antes de entrar."
+    ]
+  },
+  "5.2": {
+    "falante": "Vigia da Última Brasa",
+    "abertura": [
+      "Brrr... essa nevasca apaga até os ossos! Só restou esta brasa aqui no meu cantinho.",
+      "Leva essa tocha até o braseiro lá na ala sul, mas toma cuidado para não apanhar!"
+    ],
+    "passos": [
+      "Fale com o Vigia no Pátio Nevado para acender a tocha.",
+      "Siga até a Muralha da Ventania evitando golpes que enfraquecem o fogo.",
+      "Se a chama apagar por dano, volte ao vigia para acender de novo.",
+      "Toque o braseiro na ala sul para acendê-lo, ganhar 25 cristais e imunidade ao gelo."
+    ],
+    "fim": [
+      "O calor sobe forte pelo salão e derrete a geada da sua armadura!",
+      "Perto desse fogo você se cura, e o frio não congela mais seus passos."
+    ]
+  },
+  "5.3": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Alguém abriu um furo redondo na borda do Lago Congelado.",
+      "Debaixo desse gelo azul passam trutas cristalinas e cofres perdidos."
+    ],
+    "passos": [
+      "Procure o buraco aberto no gelo na margem do Lago Congelado.",
+      "Toque o buraco para jogar a linha de pesca.",
+      "Aperte Puxar quando o marcador entrar no verde para pegar cura total ou 70 moedas."
+    ],
+    "fim": [
+      "Puxada limpa na água gelada! Ninguém esperava pescar tão bem numa nevasca.",
+      "Aproveite o prêmio antes de seguir para a muralha."
+    ]
+  },
+  "5.4": {
+    "falante": "Selo da Geada",
+    "abertura": [
+      "Seis lajes de pedra dormem sob a neve, escondendo três pares de runas antigas.",
+      "Quem lembra onde pisou abre um baú selado bem ali no meio das Jaulas."
+    ],
+    "passos": [
+      "Pise em uma das 6 lajes congeladas nas Jaulas para acender sua runa.",
+      "Pise em outra laje buscando o símbolo igual e memorize se errar.",
+      "Combine os 3 pares de runas para ganhar 1 item e 20 cristais."
+    ],
+    "fim": [
+      "As seis lajes brilham ao mesmo tempo e quebram o selo de gelo!",
+      "Boa memória: mais uma peça de equipamento e 20 cristais na conta."
+    ]
+  },
+  "5.5": {
+    "falante": "Eco do Gelo",
+    "abertura": [
+      "Tem um guerreiro congelado abraçando um baú ali dentro de Suprimentos.",
+      "Dá para quebrar o gelo na pancada, mas cuidado: o bloco parece grande demais para um só."
+    ],
+    "passos": [
+      "Encontre a estátua envolta em cristais de gelo na sala de Suprimentos.",
+      "Golpeie a estátua 3 vezes até rachar e quebrar toda a prisão de gelo.",
+      "Pegue o loot direto ou vença o Yeti Furioso se ele sair de dentro para ganhar item raro."
+    ],
+    "fim": [
+      "O gelo vai ao chão em estilhaços e a recompensa finalmente fica livre!",
+      "Quando o gelo derrete na fortaleza, o lucro sempre aparece."
+    ]
+  },
+  "5.6": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Duas corujas brancas observam tudo dos pinheiros mortos sem mover uma pena.",
+      "Pare na frente delas em silêncio: os olhos dourados apontam salas secretas no mapa."
+    ],
+    "passos": [
+      "Ache a coruja no canto do Pátio Nevado e a outra no canto da Muralha da Ventania.",
+      "Chegue bem perto de cada ave e fique parado por cerca de dois segundos.",
+      "Siga o rastro dourado do olhar delas e veja as salas reveladas no mapa."
+    ],
+    "fim": [
+      "As corujas giram a cabeça e marcam direto onde ficam os segredos do livro!",
+      "Agora o Covil do Yeti e a sala do tesouro não se escondem mais."
+    ]
+  },
+  "5.7": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Uma lebre branca conhece o único caminho firme por cima do gelo fino.",
+      "Se você sair das pegadas rosadas que ela deixa, o chão racha na hora."
+    ],
+    "passos": [
+      "Aproxime-se da lebre branca na Sala dos Enigmas para ela começar a pular.",
+      "Siga a lebre de perto pisando sempre dentro das pegadas brilhantes.",
+      "Evite cortar caminho fora do rastro para não ativar estalactites.",
+      "Ao chegar à borda secreta do Lago Congelado, abra o baú para pegar 25 cristais."
+    ],
+    "fim": [
+      "A lebre dá um último salto e mostra o baú intacto na saliência de neve.",
+      "Sem nenhum arranhão e com +25 cristais garantidos!"
+    ]
+  },
+  "5.8": {
+    "falante": "Monte de Neve",
+    "abertura": [
+      "Um boneco de neve ficou pela metade ao lado da fogueira de Preparação.",
+      "O Cartógrafo espalhou as peças pelos cantos gelados antes de sumir."
+    ],
+    "passos": [
+      "Pegue a cenoura no Pátio Nevado, as pedrinhas nas Jaulas e o cachecol na Muralha.",
+      "Com as 3 peças na mão, volte até a fogueira da sala de Preparação.",
+      "Toque o monte de neve para montar o boneco e liberar o enfeite do Hub."
+    ],
+    "fim": [
+      "Nariz de cenoura, sorriso de pedra e cachecol vermelho bem amarrado!",
+      "O Boneco de Neve agora alegra a entrada da sua Biblioteca."
+    ]
+  },
+  "6.1": {
+    "falante": "Coveiro",
+    "abertura": [
+      "Não saia da minha luz, aventureiro! A escuridão aqui morde pior que lobisomem.",
+      "Vamos acender os três lampiões da trilha para dissipar a névoa do Ent Ancião."
+    ],
+    "passos": [
+      "Fale com o Coveiro na Clareira dos Corvos para iniciar a ronda.",
+      "Caminhe dentro do círculo azul da lanterna dele até o Bosque dos Sussurros.",
+      "Proteja-o até o terceiro lampião no Portão dos Selos para abrir o chefe e ganhar 65 moedas."
+    ],
+    "fim": [
+      "Três chamas quentes acesas! Sente como a névoa pesada recuou?",
+      "Agora você enxerga muito melhor lá dentro contra o Ent Ancião."
+    ]
+  },
+  "6.2": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Pegadas azuis brilhantes saem da Clareira Morta direto para um covil escondido.",
+      "Cuidado onde pisa: dois galhos secos estalando já acordam o dono do amuleto."
+    ],
+    "passos": [
+      "Encontre as pegadas luminosas na Clareira Morta e siga o rastro.",
+      "Desvie dos galhos secos nas bordas (pisar em 2 acorda o lobisomem).",
+      "Pegue o amuleto no canto de Suprimentos (vença o lobo se acordar) por 85 moedas e 25 cristais."
+    ],
+    "fim": [
+      "Amuleto garantido e 85 moedas mais 25 cristais no alforje!",
+      "Nada como andar leve quando há garras dormindo no mato."
+    ]
+  },
+  "6.3": {
+    "falante": "Anel de Cogumelos",
+    "abertura": [
+      "Um círculo perfeito de cogumelos brilha num canto quieto da Clareira Morta.",
+      "Quem fica imóvel ali dentro por três segundos gira junto com a floresta."
+    ],
+    "passos": [
+      "Procure o anel de cogumelos brilhantes nos cantos da Clareira Morta.",
+      "Entre no meio do círculo e fique parado por 3 segundos até o teleporte.",
+      "Beba da fonte ou vença os cogumelos de esporos (use o anel azul para voltar)."
+    ],
+    "fim": [
+      "O ar volta a girar devagar quando a clareira secreta entrega seu prêmio.",
+      "Um desvio mágico curto, mas que muda o rumo da partida!"
+    ]
+  },
+  "6.4": {
+    "falante": "Corvo-Sentinela",
+    "abertura": [
+      "Craa! Craa! Craa! Não bota a mão nessa tampa, forasteiro!",
+      "Esse baú tem dentes escondidos debaixo da ferragem. Bate nele antes de abrir!"
+    ],
+    "passos": [
+      "Aproxime-se do baú com o corvo no Círculo das Almas e ouça os 3 grasnados.",
+      "Em vez de abrir o baú, dê um golpe nele para acertar o Mímico de surpresa.",
+      "Derrote o Mímico atordoado para pegar o saque do baú e mais 1 item."
+    ],
+    "fim": [
+      "Craa! Eu disse que não era madeira comum!",
+      "Sem mordida no braço e ainda saiu com equipamento novo."
+    ]
+  },
+  "6.5": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "No Cemitério Antigo, três mariposas roxas giram em volta de uma árvore que respira.",
+      "Ela está fingindo dormir para pegar você desprevenido. Ataque primeiro!"
+    ],
+    "passos": [
+      "Procure no Cemitério Antigo a árvore seca cercada por 3 mariposas brilhantes.",
+      "Golpeie a árvore de longe ou logo ao chegar, antes de ficar parado perto dela.",
+      "Derrote o Ent enfraquecido pelo golpe surpresa para recolher o baú."
+    ],
+    "fim": [
+      "Casca rachada no chão e as mariposas se espalham na escuridão.",
+      "Quando uma árvore se mexe aqui, é melhor bater antes de perguntar."
+    ]
+  },
+  "6.6": {
+    "falante": "Eco dos Esporos",
+    "abertura": [
+      "Quatro cogumelos azuis na Toca do Alfa guardam a cantiga antiga da mata.",
+      "Fique quieto ao lado deles para ouvir as notas e depois pise na mesma ordem."
+    ],
+    "passos": [
+      "Encontre a roda dos 4 cogumelos azuis na Toca do Alfa.",
+      "Fique parado perto deles até tocarem e piscarem a sequência inteira.",
+      "Pise nos 4 cogumelos na ordem exata para liberar os Esporos Azuis."
+    ],
+    "fim": [
+      "Uma chuva de luz azul sobe das raízes e acompanha suas botas!",
+      "Trilha de Esporos Azuis desbloqueada para a sua esquiva."
+    ]
+  },
+  "7.1": {
+    "falante": "Placa da Comporta",
+    "abertura": [
+      "A ponte do Ferreiro Infernal só sobe quando os dois lados da forja travam.",
+      "Um bloco de basalto espera empurrão a oeste, e a corrente enferrujou a leste."
+    ],
+    "passos": [
+      "Na sala de Preparação, empurre o bloco de basalto até o encaixe brilhante.",
+      "Na Linha de Fundição, encontre e puxe a corrente da comporta leste.",
+      "Com as duas comportas travadas, entre na Forja Infernal e ganhe 70 moedas."
+    ],
+    "fim": [
+      "Correntes estalam no magma e a ponte central sobe incandescente!",
+      "Mais 70 moedas e um Ferreiro furioso esperando por você."
+    ]
+  },
+  "7.2": {
+    "falante": "Fole-Manso",
+    "abertura": [
+      "Clanc... ui, minhas juntas esfriaram! Perdi minha engrenagem de núcleo lá na lava.",
+      "Autômatos e salamandras adoram engolir essas peças. Traz uma para eu acender minha forja!"
+    ],
+    "passos": [
+      "Converse com o Fole-Manso no Pátio de Brasas.",
+      "Derrote autômatos ou salamandras pelo vulcão até cair uma engrenagem de núcleo.",
+      "Pegue a engrenagem e devolva ao Fole-Manso para ganhar +15% de dano na fase."
+    ],
+    "fim": [
+      "Bzzzt! Olha essa faísca voltando! Agora sim o coração de cobre bate forte!",
+      "Aproveita a minha bigorninha portátil: +15% de dano até selar este livro."
+    ]
+  },
+  "7.3": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Um poço de lava na Prova da Bigorna cospe pepitas de obsidiana dourada.",
+      "Aqui o metal derretido afunda rápido: vai exigir olho vivo na barra!"
+    ],
+    "passos": [
+      "Procure o poço de lava borbulhante nas bordas da Prova da Bigorna.",
+      "Toque o poço para iniciar a pesca em alta velocidade.",
+      "Aperte Puxar bem no meio da faixa verde para ganhar 95 moedas e 20 cristais."
+    ],
+    "fim": [
+      "Pepita quente tirada direto do magma sem derreter o anzol!",
+      "95 moedas e 20 cristais: a pescaria mais lucrativa do vulcão."
+    ]
+  },
+  "7.4": {
+    "falante": "Bigorna Amaldiçoada",
+    "abertura": [
+      "Essa bigorna não precisa de fole para queimar. O ferro aqui cobra sangue em troca de fogo.",
+      "Aceita perder parte da sua vitalidade máxima para incendiar cada golpe?"
+    ],
+    "passos": [
+      "Encontre a bigorna sobre a laje vermelha nos cantos de Preparação.",
+      "Toque nela para ler os termos exatos do pacto de fogo.",
+      "Escolha Aceitar para trocar 20% da vida máxima por golpes que queimam (ou Recuar)."
+    ],
+    "fim": [
+      "A lâmina chia vermelho vivo e solta brasas a cada movimento seu.",
+      "Fogo constante nos inimigos até o último suspiro do Ferreiro!"
+    ]
+  },
+  "7.5": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Viu aquela lagartixa laranja correndo pela beira da Maré de Lava?",
+      "Onde as patinhas dela encostam, surgem pedras seguras até uma ilhota escondida."
+    ],
+    "passos": [
+      "Chegue perto da lagartixa-faísca na Maré de Lava para ela começar a correr.",
+      "Acompanhe o bichinho de perto pisando nas pedras laranjas que ele acender.",
+      "Pegue os 35 cristais revelados ao alcançar a ilhota secreta."
+    ],
+    "fim": [
+      "A lagartixa dá uma piscadela dourada e mergulha de volta na brasa!",
+      "Mais 35 cristais puros resgatados do meio da lava."
+    ]
+  },
+  "7.6": {
+    "falante": "Guia de Bolso",
+    "abertura": [
+      "Um tatu de casca dura dorme bem alinhado com três barris cheios de ouro.",
+      "Um toque de leve basta para transformar o bichinho numa bola de boliche!"
+    ],
+    "passos": [
+      "Ache o tatu-cinza nos cantos da Linha de Fundição diante de barris e caixotes.",
+      "Dê um único golpe no tatu para ele rolar em disparada pela pista.",
+      "Veja os barris quebrarem para receber 75 moedas na hora."
+    ],
+    "fim": [
+      "STRIKE! Madeira voando, poeira no ar e ouro chovendo no bolso!",
+      "O tatu sai tonto para o lado, mas garante suas 75 moedas."
+    ]
+  },
+  "7.7": {
+    "falante": "O Anel",
+    "abertura": [
+      "Venha cá... sou bonito, sou dourado e já sou seu. Só me coloque no bolso...",
+      "Espera, por que está me levando para a beira da lava? Não faça isso!"
+    ],
+    "passos": [
+      "Procure a pedra isolada nos cantos da Sentinela de Ferro com o anel brilhando.",
+      "Toque o anel para abrir a escolha.",
+      "Escolha Jogar na lava para destruir o anel e liberar a Aura de Brasa Dourada."
+    ],
+    "fim": [
+      "Fogos dourados explodem sobre o rio de lava e o sussurro some para sempre.",
+      "Aura de Brasa Dourada desbloqueada para o seu herói!"
+    ]
+  },
+  "8.1": {
+    "falante": "Selo da Torre",
+    "abertura": [
+      "O Cartógrafo trancou O Último Mapa com a tinta dos próprios livros que ele roubou.",
+      "Recupere os dois tomos das páginas e repita a ordem bordada no tapete real."
+    ],
+    "passos": [
+      "Pegue os 2 tomos de tinta na Página das Minas e na Página do Fogo.",
+      "No Portão das Páginas, olhe os números 1, 2 e 3 e as cores no tapete do chão.",
+      "Toque os 3 pedestais na ordem do tapete para abrir o chefe e ganhar 80 moedas."
+    ],
+    "fim": [
+      "Os três selos de tinta giram e revelam a espiral para O Último Mapa!",
+      "Mais 80 moedas. É hora de encarar o dono da Biblioteca."
+    ]
+  },
+  "8.2": {
+    "falante": "Rascunho Lúcido",
+    "abertura": [
+      "Ei! Cuidado onde pisa, eu sou papel vivo! Arrancaram duas páginas das minhas costas!",
+      "Uma virou marcador numa estante da noite, a outra está com aquele Escriba ladrão!"
+    ],
+    "passos": [
+      "Fale com o Rascunho Lúcido no Átrio dos Mapas para começar a busca.",
+      "Vá aos cantos da Página da Noite e vasculhe a estante com velas pela 1ª página.",
+      "Passe pela Página do Sol, derrote o Escriba da emboscada e pegue a 2ª página.",
+      "Volte ao Rascunho no Átrio dos Mapas para revelar o mapa inteiro e ganhar 25 cristais."
+    ],
+    "fim": [
+      "Aaah! Folhas no lugar, linhas bem desenhadas outra vez!",
+      "Toma o mapa completo da Torre com todas as salas secretas marcadas!"
+    ]
+  },
+  "8.3": {
+    "falante": "O Bibliotecário",
+    "abertura": [
+      "Não me venha sem uma bênção ativa! Eu só aposto com material de primeira linha.",
+      "Se tirar 11 ou mais no dado, dobro seu poder. Abaixo disso, troco por outra bênção!"
+    ],
+    "passos": [
+      "Garanta que você já tenha pelo menos 1 bênção ativa na partida.",
+      "Encontre o livro falante nos Personagens Presos e aceite a rolagem.",
+      "Role o d20: 11+ dobra uma bênção; 10 ou menos troca a bênção e paga 30 moedas."
+    ],
+    "fim": [
+      "Páginas batendo, tinta seca e aposta encerrada!",
+      "Leve sua nova magia e siga firme até o topo da Torre."
+    ]
+  },
+  "8.4": {
+    "falante": "Grimório Acorrentado",
+    "abertura": [
+      "Este tomo pulsa sobre o pedestal proibido até para os olhos do Cartógrafo.",
+      "Ele empresta uma magia fortíssima por 45 segundos, mas acorda guardiões ferozes."
+    ],
+    "passos": [
+      "Procure o livro roxo flutuando num pedestal nos cantos da Página do Fogo.",
+      "Toque o tomo para ativar a habilidade proibida por 45 segundos ou 2 salas.",
+      "Derrote os 2 livros mordedores e o morcego gigante invocados na hora."
+    ],
+    "fim": [
+      "Os guardiões caem em papel picado enquanto a magia proibida corre nas suas mãos!",
+      "Aproveite esse poder antes que o feitiço devolva sua habilidade normal."
+    ]
+  },
+  "8.5": {
+    "falante": "Tinteiro Autônomo",
+    "abertura": [
+      "Uma pena mágica flutua sozinha na Página da Noite, querendo escrever um segredo.",
+      "Pare quieto perto do tinteiro para ela desenhar a ordem certa das três runas."
+    ],
+    "passos": [
+      "Encontre a pena e as 3 runas (+, =, %) no chão da Página da Noite.",
+      "Fique parado perto do tinteiro para a pena voar e acender as 3 runas na ordem.",
+      "Toque as runas na mesma sequência para abrir o cofre escondido com 1 item."
+    ],
+    "fim": [
+      "A pena faz uma assinatura elegante no ar e o cofre da parede se abre!",
+      "Mais um equipamento guardado longe dos olhos do Cartógrafo."
+    ]
+  },
+  "8.6": {
+    "falante": "Bilhete da Coruja",
+    "abertura": [
+      "Uma corujinha de papel espera pousada num livro vermelho todo torto.",
+      "Parece que alguém dobrou um recado bem sincero sobre o Cartógrafo aqui dentro."
+    ],
+    "passos": [
+      "Procure nos cantos da Página do Sol o livro vermelho com a coruja de origami.",
+      "Toque a corujinha para desdobrar e ler o bilhete secreto.",
+      "Guarde o bilhete para ganhar a Corujinha no Ombro e abrir a estante do seu quarto."
+    ],
+    "fim": [
+      "\"O Cartógrafo mapeou o mundo e se perde indo ao banheiro.\" Que figura!",
+      "Corujinha no Ombro liberada, e corre para conferir a estante do Hub!"
+    ]
+  }
+}

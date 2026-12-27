@@ -245,16 +245,23 @@ namespace PocketDungeon
                 else
                 {
                     var slab=Box("Base",center+Vector3.down*.62f,new Vector3(4.03f,1.13f,4.03f),floor,staticRoot);
-                    bool useSecondary = t.c is "m" or "x" or "i" or "q" or "a" or "b";
+                    if (t.c == "x") pendingAcidTiles.Add(t);
+                    bool useSecondary = t.c is "m" or "i" or "q" or "a" or "b";
                     var surface = useSecondary ? secondarySurface : primarySurface;
                     var slabRenderer = slab.GetComponent<Renderer>();
                     if(surface)slabRenderer.sharedMaterial=surface;
                     if(selectedBook==0&&!useSecondary)
                     {
                         int pick=Mathf.Abs(t.Key.x*73856093^t.Key.y*19349663)>>3;
+                        float yaw = (pick/3%4)*90;
                         if(t.c=="."&&!edgeTile&&CryptFloorVariant(t,center,staticRoot,pick)){}
-                        else NativeModel(pick%3==2?"dungeon/floor_tile_large_rocks":"dungeon/floor_tile_large",
-                            center+Vector3.down*.045f,staticRoot,1,(pick/3%4)*90);
+                        else
+                        {
+                            bool canRock = pick%3==2 && t.c is not ("x" or "s" or "L");
+                            var floorGo = NativeModel(canRock?"dungeon/floor_tile_large_rocks":"dungeon/floor_tile_large",
+                                center+Vector3.down*.045f,staticRoot,1,yaw);
+                            if (canRock && floorGo) removableFloorRocks.Add((center, floorGo, staticRoot, yaw));
+                        }
                     }
                     if (selectedBook == 1 && !useSecondary && primarySurface)
                         swampMudTiles.Add(center);
@@ -468,7 +475,8 @@ namespace PocketDungeon
             BuildSwampScenery(staticRoot);
             if (selectedBook == 6) BuildV16Bridges(staticRoot);
             BuildCryptScenery(staticRoot);
-            StaticBatchingUtility.Combine(staticRoot.gameObject);
+            BuildOrganicAcidPools(staticRoot);
+            mapStaticRoot = staticRoot;
             BuildTorchVfx();
             BuildV17AmbientFauna();
 
@@ -774,6 +782,7 @@ namespace PocketDungeon
                         {
                             if (selectedBook == 6 && modelKey.Contains("Stone_Chunks"))
                                 TintRenderers(go, Ink("2B2020"));
+                            removableDecorProps.Add((pos, go));
                             placed++;
                         }
                     }

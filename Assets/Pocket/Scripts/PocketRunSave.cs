@@ -27,7 +27,7 @@ namespace PocketDungeon
         public List<Vector3> hearths = new();
         public List<RunMission> missions = new(); public List<RunProp> props = new(); public List<RunItem> items = new();
         public List<RunFoe> foes = new(); public List<RunDrop> drops = new(); public List<RunValue> values = new(), bonus = new(); public List<RunNode> nodes = new();
-        public string tracked, following;
+        public string tracked, following, seenDialogs;
     }
 
     public sealed partial class PocketGame
@@ -211,7 +211,7 @@ namespace PocketDungeon
             {
                 book = selectedBook, difficulty = difficulty, seed = runSeed, area = currentArea, fighting = fighting, wave = wave, combo = combo, mode = mode,
                 time = time, health = health, special = special, cooldown = cooldown, areaClock = areaClock, poison = poison, chill = chill, barrier = barrier,
-                sealClock = sealClock, position = hero.position, forward = forward, tracked = trackedMissionId, following = autoMissionId,
+                sealClock = sealClock, position = hero.position, forward = forward, tracked = trackedMissionId, following = autoMissionId, seenDialogs = seenQuestDialogs,
                 nodeCount = runNodes.Count, propCount = runPropBase, ownerCount = runOwners.Count
             };
             s.blessings.AddRange(blessings); s.cleared.AddRange(cleared); s.visited.AddRange(visited);
@@ -384,6 +384,8 @@ namespace PocketDungeon
             areaClock = s.areaClock; poison = s.poison; chill = s.chill; barrier = s.barrier; sealClock = s.sealClock;
             forward = s.forward; hero.position = s.position;
             trackedMissionId = s.tracked ?? ""; autoMissionId = s.following ?? "";
+            seenQuestDialogs = s.seenDialogs ?? "";
+            SyncSeenDialogsAfterRestore();
             foreach (var pair in gates) if (pair.Value) pair.Value.SetActive(!GateOpen(pair.Key));
             UpdateMacroWards(); cameraVelocity = Vector3.zero; CameraFollow(true); SyncMusicTarget();
 

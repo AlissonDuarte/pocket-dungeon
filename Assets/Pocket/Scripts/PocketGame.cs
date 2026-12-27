@@ -104,6 +104,7 @@ namespace PocketDungeon
             ClearBridgeSpans();
             ClearAmbientFauna();
             ResetV16Vfx();
+            ResetV23World();
             constructionColliders.Clear();
             loot.Clear(); ResetSustain(true); ResetPresentation();
             world=new GameObject("Cenário").transform;
@@ -236,6 +237,7 @@ namespace PocketDungeon
             cameraVelocity=Vector3.zero;
             visited.Add(0); cleared.Add(0);
             SetupMissions(); WakeResidents();
+            PostSetupWorldAndLightPolish();
             RecordBaseline();
             BuildPlayUI(); CameraFollow(true);
             ResetRunSfxState();
@@ -261,6 +263,8 @@ namespace PocketDungeon
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
             float dt=Mathf.Min(Time.deltaTime,.045f);
+            TickQuestDialogSystem();
+            if(questDialogOpen){UpdateAcidPools(dt);UpdateLightPlateRigs(dt);CameraFollow(false);return;}
             if(dying>0)
             {
                 dying-=dt;AnimatePresentation(dt);CameraFollow(false);
@@ -281,6 +285,8 @@ namespace PocketDungeon
             UpdateSustain(dt);
             UpdateV16Vfx(dt);
             UpdateStatusVfx(dt);
+            UpdateAcidPools(dt);
+            UpdateLightPlateRigs(dt);
             UpdateSpells(dt);
             UpdateArsenal(dt);
             UpdateV17AmbientFauna(dt);

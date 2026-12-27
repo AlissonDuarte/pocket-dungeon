@@ -486,10 +486,20 @@ namespace PocketDungeon
             if(zone.spikes||zone.rocks||zone.darts)
             {
                 var trapStyle=zone.spikes?StrikeStyle.Spike:zone.rocks?StrikeStyle.Rock:StrikeStyle.Dart;
-                for(int i=0;i<3;i++)Schedule(i==0?hero.position:SpawnSpot(currentArea),forward,zone.spikes?1.2f:1.6f,8,
-                    zone.spikes?1.1f:.75f,zone.rocks?11:zone.spikes?10:9,false,zone.darts,trapStyle);
+                for(int i=0;i<3;i++)
+                {
+                    Vector3 desired=i==0?hero.position:SpawnSpot(currentArea);
+                    if(zone.spikes)
+                    {
+                        var clean=FindCleanSpikeSpot(desired,currentArea);
+                        if(!clean.HasValue)continue;
+                        desired=clean.Value;
+                    }
+                    Schedule(desired,forward,zone.spikes?1.2f:1.6f,8,
+                        zone.spikes?1.1f:.75f,zone.rocks?11:zone.spikes?10:9,false,zone.darts,trapStyle);
+                }
             }
-            if(tile.c=="x"&&poisonProof<=0){ApplyHeroPoison(3f);Receive(4,hero.position);}
+            if(InAcidPool(hero.position)&&poisonProof<=0){ApplyHeroPoison(3f);Receive(4,hero.position);}
             if (tile.c is "a" or "b")
             {
                 if (selectedBook == 6)

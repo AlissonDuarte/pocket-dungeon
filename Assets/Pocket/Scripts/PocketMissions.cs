@@ -109,7 +109,7 @@ namespace PocketDungeon
 
         void Discover(Mission mission, string line = null)
         {
-            if (!mission.found) { mission.found = true; Sfx("ui_page"); }
+            if (!mission.found) { mission.found = true; Sfx("ui_page"); QueueQuestOpeningDialog(mission); }
             Say(line ?? mission.text, 4.5f);
         }
 
@@ -120,6 +120,7 @@ namespace PocketDungeon
             if (mission.step >= mission.goal) { CompleteMission(mission); return; }
             Say(line ?? $"{mission.title}: {mission.step}/{mission.goal}", 3f);
             Chime(mission.step);
+            QueueQuestStepDialog(mission);
         }
 
         void CompleteMission(Mission mission)
@@ -138,6 +139,7 @@ namespace PocketDungeon
             mission.finish?.Invoke();
             Burst(hero.position + Vector3.up, Ink("FFD27A"));
             Sfx(mission.rank == MissionRank.Mandatory ? "scene_door" : "ui_quest_complete");
+            QueueQuestCompletionDialog(mission, reward);
             SaveMissionReward();
         }
 

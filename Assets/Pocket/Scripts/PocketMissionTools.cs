@@ -209,14 +209,7 @@ namespace PocketDungeon
         int[] Shuffled(int count) => Enumerable.Range(0, count).OrderBy(_ => UnityEngine.Random.value).ToArray();
 
         // ---------- Module 5: mirrors and carried light ----------
-        GameObject Beam(Vector3 from, Vector3 to, Color color)
-        {
-            from += Vector3.up * 1.5f; to += Vector3.up * 1.5f;
-            var beam = Primitive(PrimitiveType.Cube, "Raio", (from + to) * .5f, new Vector3(.16f, .16f, Vector3.Distance(from, to)), color, world);
-            beam.GetComponent<Renderer>().sharedMaterial = LootGlow(color);
-            beam.transform.rotation = Quaternion.LookRotation(to - from);
-            return beam;
-        }
+        GameObject Beam(Vector3 from, Vector3 to, Color color) => BuildVolumetricLightBeam(from, to, color);
 
         Light Lamp(Vector3 p, Color color, float range, float intensity, Transform parent)
         {
