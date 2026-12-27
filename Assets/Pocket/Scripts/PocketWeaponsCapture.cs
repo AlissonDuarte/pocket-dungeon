@@ -32,7 +32,8 @@ namespace PocketDungeon
             var stage = new GameObject("Palco").transform;
             stage.position = studio;
             var hero = Model("models/guardian", studio + Vector3.right * 30, stage, 1.85f, 0f);
-            SetupCharacterAnim(hero);
+            SetupCharacterAnim(hero, true);
+            foreach (var skin in hero.GetComponentsInChildren<SkinnedMeshRenderer>()) skin.updateWhenOffscreen = true;
             PlayChar(hero.transform, "Idle_A");
             HideBakedSword(hero.transform);
             for (int i = 0; i < 30; i++) yield return null;
@@ -53,18 +54,23 @@ namespace PocketDungeon
                 Shoot(camera, Path.Combine(folder, $"arma_{i:00}.png"), 360, 360);
                 Destroy(holder.gameObject);
 
-                var held = BuildHeldWeapon(i, hand);
-                camera.orthographicSize = 1.35f;
+                journal.equippedBook[0] = i / 3; journal.equippedTier[0] = i % 3;
+                runArm = runShield = "";
+                var held = HoldWeapon(hero.transform, null);
+                camera.orthographicSize = 1.55f;
                 var look = hero.transform.position + Vector3.up * 1f;
                 var from = hero.transform.position + hero.transform.rotation * new Vector3(-2.5f, 2.2f, 6f);
                 camera.transform.SetPositionAndRotation(from, Quaternion.LookRotation(look - from));
                 yield return null;
+                held.GetComponent<PocketSupportGrip>()?.Apply();
+                if (held.GetComponent<PocketSupportGrip>() is { } grip)
+                    Debug.Log($"GRIP {i}: apoio={Vector3.Distance(grip.hand.position, held.position + held.up * .15f):F3}m");
                 Shoot(camera, Path.Combine(folder, $"heroi_{i:00}.png"), 360, 360);
                 held.gameObject.SetActive(false);
                 Destroy(held.gameObject);
                 var look2 = WeaponLooks[i];
                 bool store = look2.store != null && Resources.Load<GameObject>("PocketStore/" + look2.store);
-                list.AppendLine($"{i}\t{i / 3 + 1}\t{i % 3}\t{names.arma[i % 3]}\t{(store ? "Asset Store" : "KayKit")}");
+                list.AppendLine($"{i}\t{i / 3 + 1}\t{i % 3}\t{names.arma[i % 3]}\t{(WeaponLooks[i].twoHands ? "2 mãos · sem escudo" : "1 mão · aceita escudo")}");
             }
             File.WriteAllText(Path.Combine(folder, "armas.tsv"), list.ToString(), new UTF8Encoding(false));
             Debug.Log("POCKET WEAPONS CAPTURE OK " + WeaponLooks.Length);

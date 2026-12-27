@@ -89,8 +89,8 @@ namespace PocketDungeon
                 }, size: 17);
                 button.interactable = owned || journal.gold >= ware.price;
             }
-            if (arsenalTab == ShieldTab && FindWare(journal.arm) is { } held && !ArmTypes[held.kind].oneHand)
-                Label($"Com {held.name} o escudo fica guardado.", body, 36, 620, 800, 30, 18, golden);
+            if (arsenalTab == ShieldTab && !AllowsShield(journal.arm))
+                Label("Arma de duas mãos: o escudo fica guardado, sem bônus.", body, 36, 620, 800, 30, 18, golden);
             UI("Voltar", body, 36, 662, 190, 46, DrawHub, size: 18);
         }
 

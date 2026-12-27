@@ -12,23 +12,26 @@ namespace PocketDungeon
         readonly struct WeaponLook
         {
             public readonly string model, tint, store;
-            public readonly float grip;
-            public readonly bool flip;
-            public WeaponLook(string model, string tint = "FFFFFF", string store = null, float grip = .14f, bool flip = false)
-            { this.model = model; this.tint = tint; this.store = store; this.grip = grip; this.flip = flip; }
+            public readonly float grip, scale;
+            public readonly bool flip, twoHands;
+            public WeaponLook(string model, string tint = "FFFFFF", string store = null, float grip = .14f, bool flip = false, bool twoHands = false, float scale = 1f)
+            { this.model = model; this.tint = tint; this.store = store; this.grip = grip; this.flip = flip; this.twoHands = twoHands; this.scale = scale; }
         }
 
         static readonly WeaponLook[] WeaponLooks =
         {
-            new("sword_A"), new("sword_B", "C9D6E8"), new("sword_C", "F2D27A", "w_cripta"),
-            new("sword_D", "A9C78A"), new("dagger_A", "8FD18A"), new("wand_A", "C79BEA", "w_bruxa", .18f),
-            new("axe_A"), new("hammer_A", "D8C3A5"), new("spear_A", "F0B46A", "w_broca", .42f),
-            new("sword_E"), new("sword_D", "FFD45E"), new("staff_A", "F5C85A", "w_farao", .45f),
-            new("sword_B", "8FD8FF"), new("dagger_B", "DCE6F2"), new("spear_A", "A7DCFF", "w_estaca", .42f),
-            new("axe_C", "B9AFA0"), new("fistweapon_B", "D9A66B"), new("staff_B", "9CCB7A"),
-            new("sword_A", "FF9A5C"), new("dagger_B", "FF7A55"), new("hammer_C", "FFB070", "w_martelo", .2f),
-            new("dagger_A", "E8F0FF"), new("halberd", "C8D2E0"), new("sword_E", "9FE8E0", "w_mapa"),
+            new("sword_A"), new("sword_B", "C9D6E8"), new("sword_C", "F2D27A", "w_cripta", scale: 1.45f),
+            new("sword_A", "A9C78A"), new("dagger_A", "8FD18A"), new("wand_A", "C79BEA", "w_bruxa", .18f),
+            new("pickaxe", twoHands: true), new("hammer_A", "D8C3A5", twoHands: true), new("spear_A", "F0B46A", "w_broca", .42f, twoHands: true, scale: 1.25f),
+            new("scimitar"), new("sword_B", "FFD45E"), new("staff_A", "F5C85A", "w_farao", .24f, twoHands: true, scale: 1.4f),
+            new("sword_B", "8FD8FF"), new("dagger_B", "DCE6F2"), new("spear_A", "A7DCFF", "w_estaca", .28f, twoHands: true, scale: 1.2f),
+            new("scythe", "B9AFA0", twoHands: true), new("fistweapon_B", "D9A66B"), new("staff_B", "9CCB7A", twoHands: true),
+            new("sword_A", "FF9A5C"), new("dagger_B", "FF7A55"), new("hammer_C", "FFB070", "w_martelo", .2f, twoHands: true, scale: 1.3f),
+            new("dagger_A", "E8F0FF"), new("halberd", "C8D2E0", twoHands: true), new("sword_E", "9FE8E0", "w_mapa", twoHands: true),
         };
+
+        int BookWeaponIndex => journal.equippedBook[0] < 0 ? 0 : journal.equippedBook[0] * 3 + Mathf.Clamp(journal.equippedTier[0], 0, 2);
+        bool AllowsShield(string arm) => FindWare(arm) is { } ware ? ArmTypes[ware.kind].oneHand : !WeaponLooks[BookWeaponIndex].twoHands;
 
         Transform runWeapon, hubWeapon;
         readonly System.Collections.Generic.Dictionary<string, Material> weaponMats = new();
@@ -53,21 +56,21 @@ namespace PocketDungeon
             bool hub = character == hubHero;
             var ware = FindWare(hub ? journal.arm : runArm);
             var kind = ware != null ? (ArmKind)ware.kind : ArmKind.Sword;
-            var shield = ArmTypes[(int)kind].oneHand ? FindWare(hub ? journal.shield : runShield) : null;
+            bool oneHand = AllowsShield(hub ? journal.arm : runArm);
+            var shield = oneHand ? FindWare(hub ? journal.shield : runShield) : null;
             HideBakedSword(character);
-            ShowBakedShield(character, ArmTypes[(int)kind].oneHand && shield == null);
+            ShowBakedShield(character, oneHand && shield == null);
             if (off && shield != null) Hold(BuildWare(shield, off));
 
             if (ware == null)
             {
-                int book = journal.equippedBook[0];
-                // Sem peça equipada o herói leva a espada inicial.
-                return BuildHeldWeapon(book < 0 ? 0 : book * 3 + Mathf.Clamp(journal.equippedTier[0], 0, 2), hand);
+                return BuildHeldWeapon(BookWeaponIndex, hand, character);
             }
             if (kind == ArmKind.Bow && off) return Hold(BuildWare(ware, off));
             if ((kind == ArmKind.Daggers || kind == ArmKind.Fists) && off) Hold(BuildWare(ware, off));
             var held = BuildWare(ware, hand);
             if (held) held.localScale = Vector3.one * .01f;
+            if (held && !oneHand && kind != ArmKind.Daggers && kind != ArmKind.Fists) AddSupportGrip(held, character, kind == ArmKind.Bow);
             return held;
 
             Transform Hold(Transform item)
@@ -169,11 +172,12 @@ namespace PocketDungeon
             return result;
         }
 
-        Transform BuildHeldWeapon(int index, Transform hand)
+        Transform BuildHeldWeapon(int index, Transform hand, Transform character)
         {
             var weapon = BuildWeapon(index, hand);
             // O osso vem em centímetros; as armas do KayKit, em metros.
             if (weapon) weapon.localScale = Vector3.one * .01f;
+            if (weapon && WeaponLooks[index].twoHands) AddSupportGrip(weapon, character, false);
             return weapon;
         }
 
@@ -206,11 +210,13 @@ namespace PocketDungeon
         Transform BuildWeapon(int index, Transform hand, bool allowStore = true)
         {
             var look = WeaponLooks[Mathf.Clamp(index, 0, WeaponLooks.Length - 1)];
+            if (look.model == "pickaxe" || look.model == "scythe" || look.model == "scimitar") return BuildNamedWeapon(look.model, hand, look.tint);
             var asset = Resources.Load<GameObject>("Pocket/Models/weapons/" + look.model);
             if (!asset) return null;
             var root = new GameObject("Arma").transform;
             root.SetParent(hand, false);
             var body = Instantiate(asset, root, false).transform;
+            body.localScale *= look.scale;
             var texture = Resources.Load<Texture2D>("Pocket/Models/weapons/weapons_bits_texture");
             var tint = Color.Lerp(Color.white, Ink(look.tint), .75f);
             foreach (var renderer in body.GetComponentsInChildren<Renderer>())

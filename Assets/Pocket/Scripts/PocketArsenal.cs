@@ -23,7 +23,7 @@ namespace PocketDungeon
         {
             new() { name = "Espada", speed = 1f, damage = 1f, reach = 2.5f, dot = .15f, oneHand = true, text = "Equilibrada. O 3º golpe atordoa de leve." },
             new() { name = "Machado", speed = .8f, damage = 1.25f, reach = 2.7f, dot = 0f, oneHand = true, text = "Pesado. O 3º golpe gira e acerta em volta." },
-            new() { name = "Martelo", speed = .7f, damage = 1.4f, reach = 2.7f, dot = .2f, oneHand = true, text = "Muito pesado. O 3º golpe atordoa e solta onda de choque." },
+            new() { name = "Martelo", speed = .7f, damage = 1.4f, reach = 2.7f, dot = .2f, text = "Muito pesado. O 3º golpe atordoa e solta onda de choque." },
             new() { name = "Adagas", speed = 1.5f, damage = .65f, reach = 1.9f, dot = .3f, text = "Rápidas e curtas. O 3º golpe atravessa para as costas do alvo." },
             new() { name = "Lança", speed = .9f, damage = 1.05f, reach = 3.8f, dot = .75f, text = "Alcance longo e estreito. O 3º golpe empurra longe." },
             new() { name = "Alabarda", speed = .75f, damage = 1.25f, reach = 3.2f, dot = -.1f, text = "Arco largo. O 3º golpe puxa os inimigos para perto." },
@@ -98,7 +98,7 @@ namespace PocketDungeon
         ArmKind Kind => FindWare(runArm) is { } w ? (ArmKind)w.kind : ArmKind.Sword;
         ArmType Arm => ArmTypes[(int)Kind];
         float ArmBonus => FindWare(runArm) is { } w ? 1 + w.tier * .05f : 1;
-        Ware RunShield => Arm.oneHand ? FindWare(runShield) : null;
+        Ware RunShield => AllowsShield(runArm) ? FindWare(runShield) : null;
         bool Grimoire(string name) => runGrimoire == GrimoireTab + ":" + name;
         bool OwnsWare(Ware w) => journal.armory != null && journal.armory.Contains(w.id);
 
