@@ -248,6 +248,7 @@ namespace PocketDungeon
             sinkTime = 0; heroMomentum = Vector3.zero;
             combo=0; touchMove=Vector2.zero; touchAttack=touchSkill=touchDodge=touchSpecial=touchUse=false;
             notice="";
+            ResetSpells();
         }
 
         void Update()
@@ -278,6 +279,7 @@ namespace PocketDungeon
             UpdateSustain(dt);
             UpdateV16Vfx(dt);
             UpdateStatusVfx(dt);
+            UpdateSpells(dt);
             UpdateV17AmbientFauna(dt);
             UpdateMissions(dt);
             CameraFollow(false);

@@ -171,8 +171,9 @@ namespace PocketDungeon
             body.name = "BlessingsPanel";
 
             // Header
-            Label("Escolha um Aprimoramento", body, 40, 24, panelW - 80, 48, 36, parchment, true, true);
-            Label("Selecione uma bênção para fortalecer seu herói nesta masmorra", body, 40, 74, panelW - 80, 30, 18, golden, false, true);
+            bool spells = choices != null && choices.Length > 0 && choices[0] < 0;
+            Label(spells ? "Escolha sua magia" : "Escolha um Aprimoramento", body, 40, 24, panelW - 80, 48, 36, parchment, true, true);
+            Label(spells ? "Ela age sozinha durante toda a partida" : "Selecione uma bênção para fortalecer seu herói nesta masmorra", body, 40, 74, panelW - 80, 30, 18, golden, false, true);
 
             // Cards row (centered for 1, 2 or 3 choices)
             int count = Mathf.Clamp(choices?.Length ?? 0, 0, 3);
@@ -186,7 +187,7 @@ namespace PocketDungeon
             for (int i = 0; i < count; i++)
             {
                 int id = choices[i];
-                BoonInfo info = GetBoonInfo(id);
+                BoonInfo info = id < 0 ? SpellCatalog[-id - 1] : GetBoonInfo(id);
                 Color accent = Ink(info.accentHex);
                 float cx = startX + i * (cardW + gap);
 
@@ -201,7 +202,7 @@ namespace PocketDungeon
                 colors.highlightedColor = new Color(1.14f, 1.10f, 1.18f, 1f);
                 colors.pressedColor = new Color(.88f, .85f, .94f, 1f);
                 button.colors = colors;
-                button.onClick.AddListener(() => Bless(id));
+                button.onClick.AddListener(() => { if (id < 0) ChooseSpell(-id); else Bless(id); });
 
                 // Top accent bar
                 Fill(cardBg.transform, 14, 10, cardW - 28, 6, accent, 0, 1, Pill);

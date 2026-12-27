@@ -242,6 +242,7 @@ namespace PocketDungeon
                 var p = popups[i]; p.age += dt;
                 if (!p.text) { popups.RemoveAt(i); continue; }
                 float t = p.age / .7f;
+                p.text.transform.localScale = Vector3.one * (1 + .7f * Mathf.Clamp01(1 - p.age / .13f));
                 p.text.transform.SetPositionAndRotation(p.from + Vector3.up * (1.3f * (1 - (1 - t) * (1 - t))), view.transform.rotation);
                 float a = Mathf.Clamp01((1 - t) * 2.5f);
                 var ink = p.text.color; ink.a = a; p.text.color = ink;
@@ -260,10 +261,10 @@ namespace PocketDungeon
             flashes.Add(new Flash { parts = parts, left = seconds });
         }
 
-        void PopNumber(Vector3 p, float amount, Color color, float size)
+        void PopNumber(Vector3 p, float amount, Color color, float size, string mark = "")
         {
             if (!world || amount < .5f || popups.Count > 24) return;
-            string value = Mathf.CeilToInt(amount).ToString();
+            string value = Mathf.CeilToInt(amount) + mark;
             var text = Sign(world, p, value, color, size);
             var shade = Sign(text.transform, p, value, Color.black, size);
             shade.transform.localPosition = new Vector3(.05f, -.05f, .03f);

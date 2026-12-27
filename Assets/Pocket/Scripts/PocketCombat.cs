@@ -20,6 +20,7 @@ namespace PocketDungeon
             public Vector3 jumpFrom,jumpTo;
             public float jumpTime,jumpDuration,jumpArc;
             public bool boss, elite;
+            public Vector3 push;
             // Swamp water: called by the water, gives no loot, backs off when the hero leaves it
             public bool summoned, fleeing;
             public float retreat, hurtAt = -99f;
@@ -36,7 +37,7 @@ namespace PocketDungeon
             public GameObject mark;
             public Vector3 center, axis;
             public float width,length,delay,damage,inner,lead;public Transform fill, prop;
-            public bool player, line;
+            public bool player, line, blade;
             public StrikeStyle style;
         }
         float DamageScale => difficulty switch {1=>1.3f,2=>1.9f,_=>.68f};
@@ -223,7 +224,11 @@ namespace PocketDungeon
             HitMissionProp();
             int weapon=journal.weapon;
             float reach=weapon==2?7.5f:combo==2?3:2.5f;
-            if(weapon!=2) SpawnSwoosh(hero.position, forward, reach, combo==2 ? 190f : 130f, new Color(.95f,.97f,1f,.70f));
+            if(weapon!=2)
+            {
+                if(spell==SpellBlade) BladeSwing(reach, combo==2 ? 190f : 130f);
+                else SpawnSwoosh(hero.position, forward, reach, combo==2 ? 190f : 130f, new Color(.95f,.97f,1f,.70f));
+            }
             float strength=journal.Damage*(combo==2?1.8f:1)*(blessings.Contains("furia")?FuryPool:1);
             strength*=1+steelStacks*.10f;
             if(weapon==2)
@@ -231,6 +236,7 @@ namespace PocketDungeon
                 float boost=journal.nodes[4]>=2?1.2f:1;
                 Schedule(hero.position,forward,combo==2 ? .55f:.35f,reach*boost,.12f,
                     strength*(combo==2?1.15f:.70f)*boost,true,true);
+                if(spell==SpellBlade&&strikes.Count>0)strikes[strikes.Count-1].blade=true;
                 return;
             }
             foreach(var foe in foes.ToArray())
@@ -241,9 +247,10 @@ namespace PocketDungeon
                 crit|=shadowCrit>0;
                 float damage=strength*(crit?1.5f+journal.attributes[1]*.06f:1);
                 Damage(foe,damage,false,crit);
-                hitStop=combo==2?.08f:.045f;shake=Mathf.Max(shake,combo==2?.2f:.08f);
+                hitStop=Mathf.Max(hitStop,crit?.11f:combo==2?.08f:.045f);shake=Mathf.Max(shake,crit?.3f:combo==2?.2f:.08f);
+                if(foe.hp>0)foe.push=(delta.sqrMagnitude>.01f?delta.normalized:forward)*(combo==2||crit?9f:5f)*(foe.boss?.12f:foe.elite?.5f:1f);
                 if(radiant>0 || (crit&&journal.nodes[18]>0))health=Mathf.Min(MaxNow,health+(radiant>0?2:2.5f));
-                if(foe.hp>0&&(blessings.Contains("brasa")||anvilBurn||weapon==3||journal.SetBook==1))ApplyFoeBurn(foe,3);
+                if(foe.hp>0&&(spell==SpellBlade||blessings.Contains("brasa")||anvilBurn||weapon==3||journal.SetBook==1))ApplyFoeBurn(foe,3);
                 if(foe.hp>0&&weapon==1&&combo==2)
                 {
                     if(glacial)ApplyFoeSlow(foe,2);else ApplyFoeBurn(foe,3);
@@ -338,13 +345,15 @@ namespace PocketDungeon
             if(!tick&&foe.model)
             {
                 FlashModel(foe.model,new Color(3.2f,3.2f,3.2f),.09f);
-                PopNumber(foe.body.position+Vector3.up*(1.8f*Mathf.Max(1,foe.data.scale)),amount,crit?Ink("FFD84A"):Color.white,crit?.24f:.18f);
+                PopNumber(foe.body.position+Vector3.up*(1.8f*Mathf.Max(1,foe.data.scale)),amount,crit?Ink("FFD84A"):Color.white,crit?.27f:.18f,crit?"!":"");
+                if(crit)shake=Mathf.Max(shake,.26f);
                 VfxHitImpact(foe.body.position+Vector3.up*.95f,crit,foe.data.model.Contains("skeletons/"));
                 if(foe.rigged&&!foe.boss&&foe.windup<=0&&foe.hp>0){foe.flinch=.35f;foe.swing=0;PlayChar(foe.model,"Hit_B",2.4f,true);}
             }
             if(foe.hp>0)return;
             Sfx(foe.boss?"monster_boss_fall":"monster_death",foe.boss?1f:.94f,foe.boss?1f:.96f,foe.boss?1f:1.04f);
             Fell(foe);
+            VfxDeathBurst(foe.body.position,foe.boss||foe.elite);
             Vector3 p=foe.body.position;
             if(!foe.summoned)
             {
@@ -380,7 +389,12 @@ namespace PocketDungeon
                     e.body.position=Vector3.Lerp(e.jumpFrom,e.jumpTo,t)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*e.jumpArc);
                     continue;
                 }
-                if(e.burn>0){e.burn-=dt;Damage(e,dt*journal.Damage*(doubledBlessing=="brasa"?.60f:.30f),true);if(e.hp<=0)continue;}
+                if(e.push.sqrMagnitude>.04f)
+                {
+                    if(e.jumpTime<=0)e.body.position=Move(e.body.position,e.push*dt);
+                    e.push*=Mathf.Exp(-12*dt);
+                }
+                if(e.burn>0){e.burn-=dt;DotDamage(e,dt*journal.Damage*(doubledBlessing=="brasa"?.60f:spell==SpellBlade?.50f:.30f));if(e.hp<=0)continue;}
                 e.stun-=dt;e.slow-=dt;e.mark-=dt;
                 if(e.stun>0)continue;
                 var p=e.body.position;
@@ -495,7 +509,7 @@ namespace PocketDungeon
                     if(book.theme=="gelo")ApplyHeroChill(1.4f);
                     if(book.theme=="pantano"&&fighting>=0&&book.areas[fighting].type=="chefe")ApplyHeroPoison(2f);
                 }
-                if(s.player)foreach(var f in foes.ToArray())if(f.hp>0&&Hits(s,f.body.position) && (!s.line || !ConstructionBlocks(s.center, f.body.position))){Damage(f,s.damage);f.mark=4;}
+                if(s.player)foreach(var f in foes.ToArray())if(f.hp>0&&Hits(s,f.body.position) && (!s.line || !ConstructionBlocks(s.center, f.body.position))){Damage(f,s.damage);f.mark=4;if(s.blade&&f.hp>0)ApplyFoeBurn(f,3);}
             }
             var tile=board.Tiles[Board.Key(hero.position)];
             Zone zone=book.areas[currentArea];

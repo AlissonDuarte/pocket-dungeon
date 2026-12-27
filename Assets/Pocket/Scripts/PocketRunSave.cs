@@ -36,6 +36,7 @@ namespace PocketDungeon
             "attackTime90","poisonProof","freezeProof","toadTime","grimoireTime","undeadBonus","stoneBonus","forgeBonus","pharaohBonus","anvilBurn",
             "lanternGuard","acidFlask","mapRevealed","sandHits","grimoireSkill","grimoireRooms","squireGift","missionDamageTaken","doubledBlessing",
             "mudFish","riddleAnswer","chirps","coreQuest","pageQuest","coreGear","scribePage",
+            "spell","spellClock","solarLeft",
             "radiant","steelWindow","shadowCrit","healClock","skillsCast","steelStacks","glacial" };
 
         class NodeState { public Transform node; public bool active; public Vector3 position, scale; public Quaternion rotation; public Renderer renderer; public Material material; }
@@ -404,13 +405,13 @@ namespace PocketDungeon
         void ChooseBook(int index)
         {
             var run = StoredRun();
-            if (run == null) { OpenBook(index); return; }
+            if (run == null) { OpenBook(index); OfferSpells(); return; }
             ClearUI();
             var body = Panel(560, 320);
             Label("Há uma partida salva", body, 25, 22, 510, 50, 30, parchment, true, true);
             Label(atlas.books[run.book].title, body, 25, 76, 510, 34, 20, golden, false, true);
             UI("Continuar partida", body, 110, 122, 340, 54, () => ResumeRun());
-            UI("Começar nova", body, 110, 186, 340, 54, () => { journal.run = ""; if (SavingAllowed) journal.Write(); OpenBook(index); });
+            UI("Começar nova", body, 110, 186, 340, 54, () => { journal.run = ""; if (SavingAllowed) journal.Write(); OpenBook(index); OfferSpells(); });
             UI("Voltar", body, 180, 252, 200, 46, DrawHub, size: 18);
         }
     }
