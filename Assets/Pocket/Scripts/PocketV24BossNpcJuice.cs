@@ -896,7 +896,7 @@ namespace PocketDungeon
                     npc.groundRing.Rotate(0f, 0f, 22f * dt, Space.Self);
                 }
 
-                // 5. Ícone flutuante de fala (oculta-se se o grande '?' vermelho de quest estiver bem em cima)
+                // 5. Ícone flutuante de fala (oculta-se se o '?' de quest estiver em cima e desvia da faixa de avisos do topo)
                 if (npc.bubbleRoot && view)
                 {
                     bool coveredByQuest = HasQuestMarkAt(at);
@@ -907,10 +907,21 @@ namespace PocketDungeon
                     {
                         float bob = Mathf.Sin(time * 3.8f + npc.phase) * 0.08f;
                         float topY = MarkHeight(npc.body.gameObject);
-                        npc.bubbleRoot.localPosition = new Vector3(0f, topY + 0.34f + bob, 0f);
+                        Vector3 worldPos = at + Vector3.up * (topY + 0.34f + bob);
+                        Vector3 vp = view.WorldToViewportPoint(worldPos);
+                        bool hasTopHint = hint && !string.IsNullOrEmpty(hint.text);
+                        float topSafeY = hasTopHint ? 0.76f : 0.86f;
+                        if (vp.z > 0f && vp.y > topSafeY && vp.x > 0.20f && vp.x < 0.80f)
+                        {
+                            // Desloca para o lado direito da cabeça/ombro do NPC para nunca cobrir avisos do topo ("Encontre a alavanca", etc.)
+                            Vector3 right = Flat(view.transform.right).normalized;
+                            if (right.sqrMagnitude < 0.01f) right = Vector3.right;
+                            worldPos = at + right * 1.15f + Vector3.up * (Mathf.Max(1.05f, topY * 0.68f) + bob);
+                        }
+                        npc.bubbleRoot.position = worldPos;
                         npc.bubbleRoot.rotation = view.transform.rotation;
-                        float pulse = dist < 4.5f ? 1.12f + Mathf.Sin(time * 6f) * 0.06f : 0.92f;
-                        npc.bubbleRoot.localScale = Vector3.one * (0.76f * pulse);
+                        float pulse = dist < 4.5f ? 1.08f + Mathf.Sin(time * 6f) * 0.05f : 0.90f;
+                        npc.bubbleRoot.localScale = Vector3.one * (0.72f * pulse);
                     }
                 }
             }
