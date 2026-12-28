@@ -244,7 +244,7 @@ namespace PocketDungeon
         }
 
         // ---------- Partículas por elemento ----------
-        ParticleSystem pFire, pFlame, pEmber, pSmoke, pMist, pSnow, pShade, pArcane, pDust;
+        ParticleSystem pFire, pFlame, pEmber, pSmoke, pMist, pSnow, pShade, pArcane, pDust, pSpark;
 
         ParticleSystem PFire => pFire ? pFire : pFire = Stream("VFX_Fogo", "fire_01", new Color(1f, .5f, .07f), new Color(.8f, .08f, .01f), .42f, .8f, .2f, -.3f, 500);
         ParticleSystem Flame => pFlame ? pFlame : pFlame = Tongues("VFX_Labaredas", .5f, 1.1f, 350);
@@ -255,11 +255,45 @@ namespace PocketDungeon
         ParticleSystem PShade => pShade ? pShade : pShade = Stream("VFX_Trevas", "smoke_08", new Color(.16f, .02f, .24f, .95f), new Color(.02f, 0f, .05f, .7f), .65f, .85f, .2f, -.18f, 300, false);
         ParticleSystem Arcane => pArcane ? pArcane : pArcane = Stream("VFX_Arcano", "star_06", new Color(.85f, .65f, 1f), new Color(.35f, .15f, 1f), .5f, .34f, .15f, 0f, 500);
         ParticleSystem Dust => pDust ? pDust : pDust = Stream("VFX_Poeira", "smoke_04", new Color(.4f, .33f, .26f, .7f), new Color(.3f, .27f, .24f, .4f), .8f, .9f, .4f, -.05f, 200, false);
+        ParticleSystem PSpark
+        {
+            get
+            {
+                if (pSpark) return pSpark;
+                pSpark = Stream("VFX_FaiscasEletricas", "spark_05", new Color(1.8f, 2.4f, 3.0f, 1f), new Color(.25f, .75f, 2.2f, .85f), .28f, .22f, .15f, .45f, 320);
+                var r = pSpark.GetComponent<ParticleSystemRenderer>();
+                r.renderMode = ParticleSystemRenderMode.Stretch;
+                r.lengthScale = 2.6f;
+                r.velocityScale = 0.14f;
+                return pSpark;
+            }
+        }
+
+        void ElectricSparks(Vector3 at, int count, float speed)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var dir = UnityEngine.Random.onUnitSphere;
+                dir.y = Mathf.Abs(dir.y) * .75f + .1f;
+                Puff(PSpark, at + Jitter(.18f), dir.normalized * speed * UnityEngine.Random.Range(.55f, 1.25f));
+            }
+        }
 
         static Vector3 Jitter(float radius) => UnityEngine.Random.insideUnitSphere * radius;
 
         void FireBurst(Vector3 at, float radius)
         {
+            FadeFlashLight(at + Vector3.up * .8f, Ink("FF8B2E"), radius * 4.2f, 5.2f, .26f);
+            // Casca quente curta que expande no impacto para dar peso à explosão.
+            var flashRoot = FxRoot("FogoFlash", at + Vector3.up * .25f);
+            var flashMat = GlowMat(new Color(3.2f, 1.55f, .35f, .92f));
+            var flashShell = Part("Core", flashRoot, Vector3.zero, BubbleMesh(), flashMat, Vector3.one * .25f);
+            Animate(flashRoot, .24f, (t, dt) =>
+            {
+                float s = Mathf.Lerp(.25f, radius * 1.45f, 1f - (1f - t) * (1f - t));
+                flashShell.localScale = new Vector3(s, s * .65f, s);
+                flashMat.SetColor("_BaseColor", new Color(3.2f, 1.55f, .35f, .92f * (1f - t) * (1f - t)));
+            });
             for (int i = 0; i < 26; i++)
             {
                 var out_ = UnityEngine.Random.onUnitSphere; out_.y = Mathf.Abs(out_.y) * .7f;
@@ -272,6 +306,7 @@ namespace PocketDungeon
 
         void IceBurst(Vector3 at, float radius)
         {
+            FadeFlashLight(at + Vector3.up * .7f, Ink("7AD8FF"), radius * 3.8f, 4.4f, .24f);
             for (int i = 0; i < 30; i++)
             {
                 var out_ = UnityEngine.Random.onUnitSphere; out_.y = Mathf.Abs(out_.y) * .6f;
@@ -313,6 +348,8 @@ namespace PocketDungeon
         // Casca de energia que se abre (explosões arcanas, impacto de gelo).
         void Shockwave(Vector3 at, Color tint, float radius, float life = .42f)
         {
+            var glow = tint / Mathf.Max(1f, tint.maxColorComponent); glow.a = 1f;
+            FadeFlashLight(at + Vector3.up * 1.1f, glow, radius * 2.6f, 4.2f, Mathf.Min(.28f, life));
             var root = FxRoot("OndaDeChoque", at + Vector3.up * .5f);
             var mat = GlowMat(tint);
             var bubble = Part("Casca", root, Vector3.zero, BubbleMesh(), mat, Vector3.one * .3f);
@@ -513,7 +550,7 @@ namespace PocketDungeon
                 if ((redraw -= dt) > 0) return;
                 redraw = .05f; Shape();
             });
-            for (int i = 0; i < 8; i++) Puff(Arcane, to, Jitter(4f));
+            ElectricSparks(to, 10, 4.8f);
         }
 
         // ---------- Fogo ----------
@@ -557,9 +594,9 @@ namespace PocketDungeon
             }, () =>
             {
                 FireBurst(land + Vector3.up * .5f, size * 2f);
+                Shockwave(land, new Color(2.8f, 1.05f, .18f, .9f), size * 2.1f, .38f);
                 Debris(land + Vector3.up * .4f, RockMesh(true, 5), 10, 5f, size * .28f);
                 Ring(land, CrackTex(), Hdr("FF7A2A"), size * 1.9f, .8f, 1.4f);
-                FadeFlashLight(land + Vector3.up * 2f, Ink("FF7A2A"), 13f, 6f, .5f);
                 shake = Mathf.Max(shake, .55f);
                 foreach (var foe in FoesNear(land, size * 1.4f)) { Damage(foe, damage); ApplyFoeBurn(foe, 4f); }
                 Roll(land, direction, size, rollDamage);
@@ -611,6 +648,7 @@ namespace PocketDungeon
         // Redemoinho de fogo que sobe: fitas girando e labaredas em espiral.
         void FlamePillar(Vector3 at, float radius)
         {
+            FadeFlashLight(at + Vector3.up * 1.8f, Ink("FF7E24"), radius * 3.8f, 5.5f, .55f);
             var root = FxRoot("ColunaFogo", at);
             var mat = GlowMat(new Color(2.6f, .8f, .08f, 1f));
             var ribbons = new Transform[7];
@@ -671,6 +709,7 @@ namespace PocketDungeon
 
         void FrostNova(Vector3 centre, float radius)
         {
+            FadeFlashLight(centre + Vector3.up * 1.0f, Ink("7EE0FF"), radius * 3.2f, 4.8f, .32f);
             for (int i = 0; i < 28; i++)
             {
                 float ring = i % 2 == 0 ? radius * .92f : radius * .6f;
@@ -734,6 +773,7 @@ namespace PocketDungeon
             float ground = board.Height(at.x, at.z);
             if (ground > -90) at.y = ground;
             var root = FxRoot("Nevasca", at);
+            FadeQuad(at + Vector3.up * .06f, FrostTex(), new Color(.55f, 1.15f, 2.0f, .42f), radius * 2.05f, seconds, .05f);
             var mat = GlowMat(new Color(.7f, 1.4f, 2.3f, .55f));
             var gusts = new Transform[8];
             for (int i = 0; i < gusts.Length; i++)

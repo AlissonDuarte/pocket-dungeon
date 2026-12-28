@@ -20,6 +20,7 @@ namespace PocketDungeon
 
     [Serializable] class RunSave
     {
+        public int pendingLeaf;
         public int format = 1, book, difficulty, seed, area, fighting, wave, combo, mode, nodeCount, propCount, ownerCount;
         public float time, health, special, cooldown, areaClock, poison, chill, barrier, sealClock;
         public Vector3 position, forward;
@@ -211,7 +212,7 @@ namespace PocketDungeon
             {
                 book = selectedBook, difficulty = difficulty, seed = runSeed, area = currentArea, fighting = fighting, wave = wave, combo = combo, mode = mode,
                 time = time, health = health, special = special, cooldown = cooldown, areaClock = areaClock, poison = poison, chill = chill, barrier = barrier,
-                sealClock = sealClock, position = hero.position, forward = forward, tracked = trackedMissionId, following = autoMissionId, seenDialogs = seenQuestDialogs,
+                pendingLeaf = Opening ? (firstLeaf.found ? 2 : 1) : 0, sealClock = sealClock, position = hero.position, forward = forward, tracked = trackedMissionId, following = autoMissionId, seenDialogs = seenQuestDialogs,
                 nodeCount = runNodes.Count, propCount = runPropBase, ownerCount = runOwners.Count
             };
             s.blessings.AddRange(blessings); s.cleared.AddRange(cleared); s.visited.AddRange(visited);
@@ -393,6 +394,9 @@ namespace PocketDungeon
             forward = s.forward; hero.position = s.position;
             trackedMissionId = s.tracked ?? ""; autoMissionId = s.following ?? "";
             seenQuestDialogs = s.seenDialogs ?? "";
+            if (s.pendingLeaf == 0) FinishFirstLeaf();
+            else firstLeaf.found = s.pendingLeaf == 2;
+            routeReach = null;
             SyncSeenDialogsAfterRestore();
             foreach (var pair in gates) if (pair.Value) pair.Value.SetActive(!GateOpen(pair.Key));
             UpdateMacroWards(); cameraVelocity = Vector3.zero; CameraFollow(true); SyncMusicTarget();

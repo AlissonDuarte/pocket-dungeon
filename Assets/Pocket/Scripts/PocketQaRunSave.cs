@@ -50,7 +50,7 @@ namespace PocketDungeon
         void TestV22(Action<bool, string> Check)
         {
             // Quest Help: one quest at a time, and the list, banner and marker agree all the way through.
-            OpenBook(0);
+            OpenBook(0); FinishFirstLeaf();
             var followed = MarkedMission();
             Check(followed != null && followed.id == "1.1", "Quest Help começa pela principal");
             var order = new System.Collections.Generic.List<string>();
@@ -66,12 +66,18 @@ namespace PocketDungeon
                 followed = next;
             }
             Check(followed == null && order.Count == missions.Count(m => m.rank != MissionRank.Secret), "Todas as quests visíveis em sequência: " + string.Join(" ", order));
-            OpenBook(0);
+            OpenBook(0); FinishFirstLeaf();
             var side = missions.First(m => m.id == "1.2"); side.found = true; ToggleTrackMission(side);
             Check(MarkedMission() == side, "Escolha manual vale");
             CompleteMission(side);
             Check(MarkedMission().id == "1.1", "Ao concluir a manual, volta ao automático");
-            OpenBook(1);
+            OpenBook(1); FinishFirstLeaf();
+            var flies = missions.Find(m => m.id == "2.6");
+            flies.found = true; flies.step = 1; ToggleTrackMission(flies);
+            Check(ActiveTrackedMission().id == "2.5" && RequestedMission() == flies, "Libélulas pedem a pescaria sem perder a escolha");
+            mudFish = true;
+            Check(ActiveTrackedMission() == flies && DirectHint(flies).line.Contains("toco"), "Com peixe, retoma o toco");
+            OpenBook(1); FinishFirstLeaf();
             var seals = mandatory;
             string first = CurrentStepText(seals);
             var sealProps = seals.props.Where(p => p.tag.Contains("Selo") && p.use != null).ToList();
@@ -80,7 +86,7 @@ namespace PocketDungeon
             // Run save: round trip in every book, with no duplicated reward.
             for (int b = 0; b < atlas.books.Length; b++)
             {
-                journal.run = ""; OpenBook(b); ScrambleRun();
+                journal.run = ""; OpenBook(b); FinishFirstLeaf(); ScrambleRun();
                 string before = Fingerprint();
                 int restarts = missions.Select((m, i) => MustRestart(i)).Count(x => x);
                 journal.Write(); int gold = journal.gold, ink = journal.ink, done = journal.missionsDone.Count();
@@ -93,13 +99,13 @@ namespace PocketDungeon
                 Check(journal.gold == gold && journal.ink == ink && journal.missionsDone.Count() == done, $"Livro {b + 1}: recompensa não duplica");
             }
 
-            journal.run = ""; OpenBook(0); captureMode = false; LeaveForBackground(); captureMode = true;
+            journal.run = ""; OpenBook(0); FinishFirstLeaf(); captureMode = false; LeaveForBackground(); captureMode = true;
             Check(mode == 5 && !string.IsNullOrEmpty(Journal.Read().run), "Segundo plano salva e pausa");
             Finish(false);
             Check(string.IsNullOrEmpty(Journal.Read().run), "Morrer limpa o save da partida");
-            OpenBook(0); SaveRun(); mode = 1; Finish(true);
+            OpenBook(0); FinishFirstLeaf(); SaveRun(); mode = 1; Finish(true);
             Check(string.IsNullOrEmpty(Journal.Read().run), "Concluir limpa o save da partida");
-            OpenBook(0); SaveRun(); journal.gold += 5; int kept = journal.gold; ToggleRunSave(); SaveRun();
+            OpenBook(0); FinishFirstLeaf(); SaveRun(); journal.gold += 5; int kept = journal.gold; ToggleRunSave(); SaveRun();
             Check(string.IsNullOrEmpty(Journal.Read().run) && Journal.Read().gold == kept, "Desligado: sem partida salva, progresso permanente continua");
             ToggleRunSave(); OpenHub();
         }
@@ -113,7 +119,7 @@ namespace PocketDungeon
             yield return null;
             if (!resume)
             {
-                OpenBook(2); ScrambleRun(); SaveRun();
+                OpenBook(2); FinishFirstLeaf(); ScrambleRun(); SaveRun();
                 File.WriteAllText(path + ".expect", Fingerprint());
                 Debug.Log("POCKET RUNSAVE READY");
                 while (true) yield return null;

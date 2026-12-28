@@ -299,39 +299,28 @@ namespace PocketDungeon
         IEnumerable<Mission> ShownMissions()
         {
             var followed = ActiveTrackedMission();
-            return missions.Where(m => m.Active && (m.found || m == followed))
+            return missions.Append(firstLeaf).Where(m => m != null && m.Active && (m.found || m == followed))
                 .OrderBy(m => m == followed ? -1 : m.rank == MissionRank.Mandatory ? 0 : 1);
         }
 
         void DrawMissionHelper()
         {
             if (!missionHelper) return;
-            int foundCount = missions.Count(m => m.found);
-            if (questBtnLabel) questBtnLabel.text = foundCount > 0 ? $"Quests ({foundCount})" : "Quests";
+            int foundCount = JournalQuests().Count();
+            if (questBtnLabel) questBtnLabel.text = foundCount > 0 ? $"Diário ({foundCount})" : "Diário";
             var tracked = ActiveTrackedMission();
-            var shown = ShownMissions().Take(4).ToArray();
             missionPlate.gameObject.SetActive(tracked != null);
             if (tracked == null) return;
-
-            string modeTag = IsManuallyTracked(tracked) ? "Rastreada" : "Auto";
-
-            string distStr = "";
-            if (hero && SequentialQuestTarget(tracked) is Vector3 dest)
-                distStr = $"  <color=#8FD8F5>→ {Mathf.RoundToInt(Distance(hero.position, dest))} m</color>";
-
-            var lines = new List<string>
-            {
-                $"<color=#FFD468><b>★ {tracked.title}</b></color>  <size=14><color=#B8B0C4>[{modeTag}]</color></size>{distStr}"
+            var requested = RequestedMission();
+            var hint = NextHint(requested);
+            int meters = Mathf.RoundToInt(Distance(hero.position, hint.at));
+            string target = hint.prerequisite ?? tracked.title;
+            var lines = new List<string> {
+                $"<color=#FFD468><b>★ {target}</b></color>  <color=#8FD8F5>{meters} m</color>",
+                $"<size=16>{hint.line}</size>"
             };
-            var lore = LoreFor(tracked);
-            int total = lore?.etapas != null && lore.etapas.Length > 0 ? lore.etapas.Length : 1;
-            lines.Add($"<size=15>Passo {Mathf.Min(CurrentStepIndex(tracked, lore), total - 1) + 1}/{total}: {CurrentStepText(tracked)}</size>");
-            foreach (var other in shown)
-            {
-                if (other == tracked) continue;
-                string count = other.goal > 1 ? $" {other.step}/{other.goal}" : "";
-                lines.Add($"<size=14><color=#BFE3D0>• {other.title}{count}</color></size>");
-            }
+            if (!string.IsNullOrEmpty(hint.prerequisite))
+                lines.Add($"<size=14><color=#BFE3D0>Depois · {requested.title}</color></size>");
             missionLines.text = string.Join("\n", lines);
             float height = Mathf.Max(40, missionLines.preferredHeight);
             missionLines.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);

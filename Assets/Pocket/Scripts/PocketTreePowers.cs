@@ -194,6 +194,7 @@ namespace PocketDungeon
                 var at = target.body.position;
                 Zap(from + Vector3.up, at + Vector3.up, color);
                 SpellBurst(at, color, 1.1f);
+                PlaySfx("Lote3/raio_impacto", i == 0 ? 0.88f : 0.62f, 0.96f, 1.08f, protectLongTail: true);
                 Damage(target, damage);
                 var next = FoeNearest(at, 6f, done);
                 if (stun > 0) ApplyFoeStun(target, target.boss ? stun * .4f : stun);
@@ -264,6 +265,10 @@ namespace PocketDungeon
         void Lightning(Vector3 at, Color color)
         {
             Zap(at + new Vector3(.6f, 6.5f, .2f), at + Vector3.up * .2f, color, .3f, .26f);
+            Zap(at + new Vector3(-.45f, 5.2f, -.3f), at + Vector3.up * .35f, color, .14f, .18f);
+            Ring(at, ImpactTex(), color * 1.9f, 1.7f, .32f, 2.2f);
+            FadeFlashLight(at + Vector3.up * 1.3f, Ink("9EE8FF"), 9.5f, 5.2f, .22f);
+            ElectricSparks(at + Vector3.up * .4f, 14, 5.5f);
             SpellBurst(at, color, 1.4f);
         }
 
@@ -526,7 +531,7 @@ namespace PocketDungeon
                 case "pirobola":
                 {
                     bool big = power == "pirobola";
-                    Sfx("hero_charge", .85f, big ? .82f : 1.05f, big ? .88f : 1.12f);
+                    PlaySfx("Lote3/fogo_lancamento", big ? 1.0f : 0.88f, big ? .90f : .98f, big ? .96f : 1.04f, protectLongTail: true);
                     float radius = big ? 3.4f : 2.4f, damage = sp * (big ? 3.6f : 1.8f), size = big ? 1.05f : .55f;
                     int balls = !big && b ? 3 : 1;
                     if (big && a) { radius = 5f; size = 1.3f; }
@@ -538,6 +543,7 @@ namespace PocketDungeon
                         ball.life = big ? 1.6f : 1.1f;
                         ball.onEnd = at =>
                         {
+                            PlaySfx("Lote3/fogo_explosao", big ? 1.0f : 0.82f, big ? .92f : 1.0f, big ? .98f : 1.08f, protectLongTail: true);
                             Blast(at, radius, damage, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 3f), FlameTex());
                             FireBurst(at + Vector3.up * .7f, radius * .75f);
                             Debris(at + Vector3.up * .6f, RockMesh(true, 5), big ? 9 : 5, radius * 1.3f, size * .25f);
@@ -550,11 +556,12 @@ namespace PocketDungeon
                 }
                 case "coluna":
                 {
-                    Sfx("hero_charge", .9f, 1.15f, 1.22f);
+                    PlaySfx("Lote3/fogo_lancamento", 0.92f, 1.02f, 1.08f, protectLongTail: true);
                     var at = AimSpot(10f, 4f);
                     float wide = b ? 3.8f : 2.6f;
                     void Erupt()
                     {
+                        PlaySfx("Lote3/fogo_explosao", 0.95f, .94f, 1.02f, protectLongTail: true);
                         FlamePillar(at, wide);
                         Blast(at, wide, SpellPower * 2.4f, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 4f), FlameTex());
                         for (int i = 0; i < 5; i++)
@@ -567,7 +574,7 @@ namespace PocketDungeon
                 }
                 case "meteoro":
                 {
-                    Sfx("hero_charge", 1f, .6f, .66f);
+                    PlaySfx("Lote3/fogo_meteoro", 1.0f, .96f, 1.02f, protectLongTail: true);
                     var target = FoeNearest(centre, 11f);
                     var way = target != null ? Flat(target.body.position - centre).normalized : forward;
                     float gap = target != null ? Distance(target.body.position, centre) : 6f;
@@ -580,7 +587,7 @@ namespace PocketDungeon
                 }
                 case "nova":
                 {
-                    Sfx("status_stun", .9f, 1.15f, 1.22f);
+                    PlaySfx("Lote3/gelo_impacto", 0.98f, .96f, 1.03f, protectLongTail: true);
                     Ring(centre, FrostTex(), ice, 4f, .6f, 2f); FrostNova(centre, 4f);
                     var frozen = FoesNear(centre, 4f);
                     foreach (var foe in frozen) { IceTomb(foe, a ? 4.3f : 2.5f); Damage(foe, sp * .9f); ApplyFoeStun(foe, (foe.boss ? 1.2f : 2.6f) * (a ? 1.7f : 1f)); ApplyFoeSlow(foe, 4f); }
@@ -597,7 +604,7 @@ namespace PocketDungeon
                 }
                 case "lanca":
                 {
-                    Sfx("hero_dodge", .9f, 1.25f, 1.35f);
+                    PlaySfx("Lote3/gelo_disparo", 0.94f, .96f, 1.06f, protectLongTail: true);
                     int count = a ? 3 : 1;
                     for (int i = 0; i < count; i++)
                     {
@@ -605,6 +612,7 @@ namespace PocketDungeon
                         var lance = Bolt(way, sp * 2f, ice, .42f, 16f, true, false, null, "ice");
                         lance.onHit = foe =>
                         {
+                            PlaySfx("Lote3/gelo_impacto", 0.62f, 1.06f, 1.16f, protectLongTail: true);
                             if (foe.stun > 0 || foe.slow > 0) Damage(foe, SpellPower * 1.6f, false, true);
                             ApplyFoeSlow(foe, 2.5f);
                             if (b) ApplyFoeStun(foe, foe.boss ? .5f : 1.6f);
@@ -613,7 +621,7 @@ namespace PocketDungeon
                     break;
                 }
                 case "barreira":
-                    Sfx("status_stun", .8f, 1.3f, 1.38f);
+                    PlaySfx("Lote3/gelo_disparo", 0.85f, .86f, .94f, protectLongTail: true);
                     CastGrimoireBarrier(Ink("9ADCFF"));
                     Shield(a ? .6f : .35f, "ice");
                     glacialTime = 6f;
@@ -625,7 +633,7 @@ namespace PocketDungeon
                     break;
                 case "nevasca":
                 {
-                    Sfx("status_stun", 1f, .8f, .86f);
+                    PlaySfx("Lote3/gelo_nevasca", 1.0f, .96f, 1.02f, protectLongTail: true);
                     var at = AimSpot(10f, 4f);
                     float wide = a ? 6f : 4f;
                     Blizzard(at, wide, 6f, b);
@@ -694,7 +702,7 @@ namespace PocketDungeon
                 // ---------- Xamã ----------
                 case "raio":
                 {
-                    Sfx("hero_charge", .9f, 1.45f, 1.55f);
+                    PlaySfx("Lote3/raio_disparo", 0.96f, .96f, 1.04f, protectLongTail: true);
                     var target = FoeNearest(centre, 10f);
                     if (target == null) { Zap(centre + Vector3.up, centre + forward * 7f + Vector3.up, bolt); break; }
                     Zap(centre + Vector3.up, target.body.position + Vector3.up, bolt);
@@ -716,7 +724,7 @@ namespace PocketDungeon
                 }
                 case "cadeia":
                 {
-                    Sfx("hero_charge", .9f, 1.35f, 1.45f);
+                    PlaySfx("Lote3/raio_disparo", 0.96f, .94f, 1.02f, protectLongTail: true);
                     var first = FoeNearest(centre, 10f);
                     if (first == null) { Zap(centre + Vector3.up, centre + forward * 6f + Vector3.up, bolt); break; }
                     Chain(centre, first, a ? 10 : 6, sp * 1.35f, bolt, b ? 1.4f : 0);
@@ -728,7 +736,7 @@ namespace PocketDungeon
                     else Totem(Ink("FF8A2A"), b ? 18f : 10f, false);
                     break;
                 case "tempestade":
-                    Sfx("hero_charge", 1f, .7f, .76f);
+                    PlaySfx("Lote3/raio_descarga", 1.0f, .96f, 1.02f, protectLongTail: true);
                     shake = Mathf.Max(shake, .3f);
                     Zone(5f, a ? .12f : .22f, () =>
                     {
@@ -743,13 +751,13 @@ namespace PocketDungeon
                         Damage(foe, SpellPower * .9f);
                         if (b) Restore(.012f);
                         ApplyFoeStun(foe, .4f);
-                        Sfx("hero_charge", .3f, 1.5f, 1.7f);
+                        PlaySfx("Lote3/raio_impacto", .48f, .96f, 1.12f, protectLongTail: true);
                     });
                     break;
                 case "golpetempestade":
                     Repeat(a ? 3 : 2, .18f, i =>
                     {
-                        Sfx("hero_charge", .6f, 1.3f, 1.45f);
+                        PlaySfx(i == (a ? 2 : 1) ? "Lote3/raio_descarga" : "Lote3/raio_disparo", i == (a ? 2 : 1) ? .88f : .72f, .96f, 1.06f, protectLongTail: true);
                         foreach (var foe in Cone(3f, 140f, SpellPower * 1.2f, bolt))
                             if (i == (a ? 2 : 1) && foe.body)
                             {
@@ -771,7 +779,7 @@ namespace PocketDungeon
                     if (b) Zone(12f, 1f, () => Restore(.012f));
                     break;
                 case "choque":
-                    Sfx("status_stun", .9f, 1.05f, 1.12f);
+                    PlaySfx("Lote3/gelo_impacto", 0.94f, .98f, 1.06f, protectLongTail: true);
                     FrostWave(centre, forward, b ? 220f : 100f, 4.5f);
                     foreach (var foe in Cone(4.5f, b ? 220f : 100f, sp * 1.6f, ice, mark: FrostTex())) { ApplyFoeStun(foe, (foe.boss ? .6f : 1.8f) * (a ? 1.8f : 1f)); ApplyFoeSlow(foe, 3f); }
                     break;

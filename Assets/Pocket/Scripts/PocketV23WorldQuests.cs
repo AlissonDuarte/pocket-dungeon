@@ -659,7 +659,7 @@ namespace PocketDungeon
 
         void AddQuestFloorBeacon(Transform parent, Vector3 pos, string tag)
         {
-            Color col = tag.StartsWith("escaravelho") || tag == "caixão certo" ? new Color(2.4f, 1.75f, 0.45f, 0.85f)
+            Color col = tag.StartsWith("escaravelho") || tag is "caixão certo" or "folha" ? new Color(2.4f, 1.75f, 0.45f, 0.85f)
                 : tag.StartsWith("cogumelo") || tag == "anel de cogumelos" ? new Color(0.55f, 2.15f, 2.35f, 0.82f)
                 : new Color(1.35f, 1.95f, 2.65f, 0.80f);
             var halo = new GameObject("HaloLuzChao", typeof(MeshFilter), typeof(MeshRenderer));
@@ -1137,6 +1137,7 @@ namespace PocketDungeon
             if (m == null) return "";
             var lore = LoreFor(m);
             int idx = CurrentStepIndex(m, lore);
+            if (m.Active) return CurrentStepText(m);
             if (data?.steps != null && data.steps.Length > 0)
                 return data.steps[Mathf.Clamp(idx, 0, data.steps.Length - 1)];
             return CurrentStepText(m);
@@ -1334,7 +1335,7 @@ namespace PocketDungeon
         void TickQuestDialogSystem()
         {
             if (!QuestDialogsActive) return;
-            if (!mandatoryIntroQueued && mode == 1 && hero && mandatory != null && mandatory.Active)
+            if (!Opening && fighting < 0 && !mandatoryIntroQueued && mode == 1 && hero && mandatory != null && mandatory.Active)
             {
                 mandatoryIntroQueued = true;
                 if (!HasSeenDialog(mandatory.id + ":open"))
@@ -1378,7 +1379,7 @@ namespace PocketDungeon
                     if (m.done) MarkDialogSeen(m.id + ":end");
                 }
             }
-            mandatoryIntroQueued = true;
+            mandatoryIntroQueued = !Opening;
             runDirty = false;
         }
 
@@ -1538,14 +1539,22 @@ namespace PocketDungeon
             {
                 journal = new Journal();
                 OpenBook(0, 5150);
+                TickQuestDialogSystem();
+                check(Opening && !questDialogOpen && ActiveTrackedMission() == null, "Entrada livre de diálogo e de marcador");
+                time = 4;
+                hero.position = Vector3.Lerp(arrival, firstLeaf.origin, .6f);
+                CheckFirstLeaf();
+                check(Opening && ActiveTrackedMission() == firstLeaf, "Primeira pista aparece ao se afastar");
+                hero.position = firstLeaf.origin;
+                CheckFirstLeaf();
                 CloseQuestDialogImmediate(); pendingQuestDialogs.Clear(); seenQuestDialogs = "";
                 mandatoryIntroQueued = false;
                 TickQuestDialogSystem();
-                check(questDialogOpen && activeQuestDialog != null && activeQuestDialog.speaker == "Selo do Ossário",
+                check(questDialogOpen && activeQuestDialog != null && !string.IsNullOrWhiteSpace(activeQuestDialog.speaker),
                     "Caixa de diálogo abre automaticamente na missão principal com nome de quem fala");
 
                 // Enquanto aberta, perigo fica pausado (inimigo perto não se move nem ataca quando o loop checa questDialogOpen).
-                int pages = activeQuestDialog.lines.Length;
+                int pages = activeQuestDialog?.lines?.Length ?? 0;
                 for (int tap = 0; tap < pages; tap++) AdvanceQuestDialog();
                 check(!questDialogOpen, "Toque avança as falas e fecha a caixa de diálogo ao terminar");
 

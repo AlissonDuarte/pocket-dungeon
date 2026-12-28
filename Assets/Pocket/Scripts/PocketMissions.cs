@@ -20,7 +20,7 @@ namespace PocketDungeon
             public Vector3 origin;
             public Action<float> tick;
             public Action finish;
-            public Func<Vector3> target; public Func<int> stage;
+            public Func<string> nextLine; public Func<Vector3> target; public Func<int> stage;
             public readonly List<Trigger> props = new();
             public readonly List<Opponent> foes = new();
             public bool Active => !done && !failed;
@@ -53,6 +53,7 @@ namespace PocketDungeon
 
         void ResetMissions()
         {
+            firstLeaf = null; routeReach = null;
             missions.Clear(); missionProps.Clear(); missionSpots.Clear(); bossSeal.Clear(); bossBarrier.Clear();
             missionReach.Clear(); guides.Clear(); effects.Clear();
             mandatory = null; moveInput = stillTime = sealClock = 0; missionPrompt = "";
@@ -78,7 +79,7 @@ namespace PocketDungeon
                 case 7: TowerMissions(); break;
             }
             mandatory = missions.Find(m => m.rank == MissionRank.Mandatory);
-            mandatory.found = true;
+            PrepareFirstLeaf();
         }
 
         Mission Quest(string id, string title, string text, MissionRank rank, int goal = 1, int coins = 0, int crystals = 0)
@@ -277,6 +278,7 @@ namespace PocketDungeon
         void UpdateMissions(float dt)
         {
             if (mode != 1 || missions.Count == 0) return;
+            if (Opening) return;
             stillTime = moveInput < .05f && action == 0 ? stillTime + dt : 0;
             UpdateMissionBonuses(dt);
             UpdateGuides(dt);
@@ -305,6 +307,7 @@ namespace PocketDungeon
 
         Trigger NearestProp()
         {
+            if (Opening) return null;
             Trigger best = null; float range = float.MaxValue;
             foreach (var prop in missionProps)
             {
@@ -325,6 +328,7 @@ namespace PocketDungeon
 
         Trigger NearestTarget(float reach, float facing)
         {
+            if (Opening) return null;
             Trigger best = null; float range = reach;
             foreach (var prop in missionProps)
             {
@@ -344,6 +348,7 @@ namespace PocketDungeon
 
         void BlastMissionProps(Strike strike)
         {
+            if (Opening) return;
             foreach (var prop in missionProps.ToArray())
                 if (prop.live && prop.blast != null && prop.owner.Active &&
                     (Hits(strike, prop.position) || Distance(strike.center, prop.position) < strike.width + 1.6f)) prop.blast();
@@ -369,7 +374,7 @@ namespace PocketDungeon
         {
             var tracked = ActiveTrackedMission();
             if (tracked != null) return SequentialQuestTarget(tracked);
-            if (MandatoryDone || mandatory == null) return null;
+            if (Opening || MandatoryDone || mandatory == null) return null;
             return SequentialQuestTarget(mandatory);
         }
     }

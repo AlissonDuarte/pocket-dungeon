@@ -103,6 +103,7 @@ namespace PocketDungeon
         void CollectSideTargets(Mission main, Vector3? mainAt)
         {
             sideTargets.Clear();
+            if (Opening || fighting >= 0) return;
             void Add(Vector3 at, float height)
             {
                 if (sideTargets.Count >= MaxSideMarks) return;
@@ -110,11 +111,6 @@ namespace PocketDungeon
                 if (sideTargets.Any(s => Distance(s.at, at) < 1.2f)) return;
                 sideTargets.Add((at, height));
             }
-            // Other interactables of the current quest (passive floor triggers stay hidden: puzzles).
-            if (main != null)
-                foreach (var p in main.props)
-                    if (p.live && p.model && p.model.activeInHierarchy && (p.use != null || p.hit != null))
-                        Add(p.position, MarkHeight(p.model));
             // Next step of every other quest already collected.
             foreach (var other in ShownMissions())
                 if (other != main && SequentialQuestTarget(other) is Vector3 at)
@@ -146,7 +142,7 @@ namespace PocketDungeon
             stepBannerTitle.text = $"{main.title.ToUpperInvariant()}  ·  PASSO {step + 1}/{total}";
             stepBannerText.text = CurrentStepText(main);
             // Aviso temporário: aparece quando o passo muda e some sozinho; o passo continua no canto superior esquerdo.
-            string key = $"{main.title}|{step}";
+            string key = $"{main.title}|{step}|{stepBannerText.text}";
             if (key != stepToastKey) { stepToastKey = key; stepToastLeft = StepToastSeconds; }
             else if (!captureMode) stepToastLeft -= Time.unscaledDeltaTime;
             stepBanner.gameObject.SetActive(stepToastLeft > 0f);
@@ -355,7 +351,7 @@ namespace PocketDungeon
         // ---------- v21 capture ----------
         IEnumerator<object> V21Film(string folder)
         {
-            OpenBook(0);
+            OpenBook(0); FinishFirstLeaf();
             for (int a = 0; a < book.areas.Length; a++) cleared.Add(a);
             foreach (var old in foes) if (old.body) Destroy(old.body.gameObject);
             foes.Clear();
@@ -391,7 +387,7 @@ namespace PocketDungeon
             var mark = Resources.Load<Texture2D>("Pocket/UI/quest_mark");
             Check(mark && mark.width >= 256 && Resources.Load<Texture2D>("Pocket/UI/quest_pointer"), "Arte da interrogação e da seta carregadas");
 
-            OpenBook(0);
+            OpenBook(0); FinishFirstLeaf();
             var quest = missions.FirstOrDefault(m => m.props.Any(p => p.prompt == Talkative)) ?? mandatory;
             quest.found = true;
             trackedMissionId = quest.id;
@@ -414,7 +410,7 @@ namespace PocketDungeon
             Check(questMarks.All(q => !q.root.gameObject.activeSelf) && !stepBanner.gameObject.activeSelf, "Quests concluídas removem os ícones e o passo");
 
             // Footsteps: silent while idle, one per foot touchdown while running, silent again on stop.
-            OpenBook(0);
+            OpenBook(0); FinishFirstLeaf();
             action = 0; health = maxHealth;
             PlayHero(RunClip, 1f, true);
             var rig = RigOf(costume);

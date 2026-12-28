@@ -67,8 +67,9 @@ namespace PocketDungeon
         // Quest Help follows exactly one quest: the manual pick while it lasts, else one at a time in order
         // (main first, then discovered ones, then the next one still to be found; secrets stay hidden).
         string autoMissionId = "";
-        Mission ActiveTrackedMission()
+        Mission RequestedMission()
         {
+            if (Opening) return firstLeaf.found ? firstLeaf : null;
             if (!string.IsNullOrEmpty(trackedMissionId))
             {
                 var manual = missions.FirstOrDefault(m => m.id == trackedMissionId && m.found && m.Active);
@@ -85,6 +86,15 @@ namespace PocketDungeon
             autoMissionId = next?.id ?? "";
             return next;
         }
+
+        Mission RequiredMission(Mission requested)
+        {
+            if (requested?.id == "2.6" && requested.step > 0 && !mudFish)
+                return missions.Find(m => m.id == "2.5" && m.Active) ?? requested;
+            return requested;
+        }
+
+        Mission ActiveTrackedMission() => RequiredMission(RequestedMission());
 
         bool IsManuallyTracked(Mission m) => m != null && !string.IsNullOrEmpty(trackedMissionId) && trackedMissionId == m.id;
 
@@ -139,7 +149,7 @@ namespace PocketDungeon
             }
         }
 
-        string CurrentStepText(Mission m)
+        string StoryStep(Mission m)
         {
             if (m == null) return "";
             var lore = LoreFor(m);
@@ -151,39 +161,8 @@ namespace PocketDungeon
             return m.text;
         }
 
-        // Sequential concrete 3D target for the tracked quest (NPC -> item -> pedestal/gate -> enemies -> boss)
-        Vector3? SequentialQuestTarget(Mission m)
-        {
-            if (m == null || !m.Active) return null;
-            if (m.target != null)
-            {
-                Vector3 custom = m.target();
-                if (custom.sqrMagnitude > 0.001f) return custom;
-            }
-            // Active escort/guide takes precedence while moving
-            var guide = guides.FirstOrDefault(g => g.active && !g.ended && g.prop?.owner == m);
-            if (guide != null)
-            {
-                if (guide.prop != null && Distance(guide.prop.position, hero.position) > guide.lead * 0.85f)
-                    return guide.prop.position;
-                if (guide.path != null && guide.path.Count > 0)
-                    return guide.path[guide.path.Count - 1];
-            }
-            // Living quest foes (ambushes / duels)
-            var foe = m.foes.Where(f => f.hp > 0 && f.body).OrderBy(f => Distance(f.body.position, hero.position)).FirstOrDefault();
-            if (foe != null) return foe.body.position;
-
-            // Next live interactive prop in sequential order (preferring interactables/hit targets over passive markers)
-            var liveProps = m.props.Where(p => p.live).ToList();
-            if (liveProps.Count > 0)
-            {
-                // If step > 0 and there are later props (e.g., return to NPC or deliver to gate/pedestal), pick the next appropriate one
-                var actionable = liveProps.Where(p => p.use != null || p.hit != null || p.step != null).ToList();
-                var pool = actionable.Count > 0 ? actionable : liveProps;
-                return pool[0].position;
-            }
-            return m.origin.sqrMagnitude > 0.001f ? m.origin : (Vector3?)null;
-        }
+        string CurrentStepText(Mission m) => m == null ? "" : m.Active ? NextHint(m).line : StoryStep(m);
+        Vector3? SequentialQuestTarget(Mission m) => m != null && m.Active ? NextHint(m).at : null;
 
         void OpenQuestPanel()
         {
@@ -192,8 +171,7 @@ namespace PocketDungeon
             mode = 7;
             questPanelOpen = true;
             var tracked = ActiveTrackedMission();
-            if (string.IsNullOrEmpty(selectedQuestPanelId) || !missions.Any(m => m.id == selectedQuestPanelId && m.found))
-                selectedQuestPanelId = tracked?.id ?? missions.FirstOrDefault(m => m.found)?.id ?? "";
+            selectedQuestPanelId = RequestedMission()?.id ?? tracked?.id ?? JournalQuests().FirstOrDefault()?.id ?? "";
             DrawQuestPanel();
             Sfx("ui_page");
         }
@@ -225,27 +203,27 @@ namespace PocketDungeon
         {
             ClearUI();
             var body = Panel(1160, 690);
-            Label("Diário de Quests", body, 36, 18, 620, 48, 34, parchment, true);
-            Label($"{book.title}  ·  Quest Help sequencial", body, 38, 66, 680, 28, 18, golden);
+            Label("Diário de viagem", body, 36, 18, 620, 48, 34, parchment, true);
+            Label($"{book.title}  ·  Biblioteca de Bolso", body, 38, 66, 680, 28, 18, golden);
             UI("Fechar (Q)", body, 956, 22, 168, 46, CloseQuestPanel, size: 18);
 
-            var discovered = missions.Where(m => m.found)
+            var tracked = ActiveTrackedMission();
+            var discovered = JournalQuests().Concat(new[]{tracked, RequestedMission()})
+                .Where(m => m != null).Distinct()
                 .OrderBy(m => m.done ? 2 : m.failed ? 3 : m.rank == MissionRank.Mandatory ? 0 : 1)
                 .ToList();
 
-            var tracked = ActiveTrackedMission();
-
             // Left column: discovered quests list
             var leftBg = SlicedPanel(body, 32, 108, 410, 546, new Color(0.14f, 0.11f, 0.18f, 0.92f)).rectTransform;
-            Label($"Quests coletadas ({discovered.Count})", leftBg, 18, 12, 374, 30, 20, golden, true);
+            Label($"Passagens ({discovered.Count})", leftBg, 18, 12, 374, 30, 20, golden, true);
 
             if (discovered.Count == 0)
             {
-                Label("Nenhuma quest coletada ainda.\nExplore as salas e fale com os personagens.", leftBg, 20, 62, 370, 90, 18, parchment);
+                Label("A página ainda está em branco.\nExplore as salas e fale com os personagens.", leftBg, 20, 62, 370, 90, 18, parchment);
             }
             else
             {
-                int shownCount = Mathf.Min(discovered.Count, 7);
+                int shownCount = Mathf.Min(discovered.Count, 9);
                 for (int i = 0; i < shownCount; i++)
                 {
                     var m = discovered[i];
@@ -257,15 +235,15 @@ namespace PocketDungeon
                         ? new Color(0.38f, 0.28f, 0.48f, 0.98f)
                         : isTrk ? new Color(0.26f, 0.21f, 0.32f, 0.95f) : new Color(0.18f, 0.15f, 0.22f, 0.92f);
 
-                    var card = Fill(leftBg, 14, 52 + i * 68, 382, 60, cardTint, 0, 1, Card);
+                    var card = Fill(leftBg, 14, 50 + i * 54, 382, 50, cardTint, 0, 1, Card);
                     card.raycastTarget = true;
                     var btn = card.gameObject.AddComponent<Button>();
                     btn.targetGraphic = card;
                     string capturedId = m.id;
                     btn.onClick.AddListener(() => { selectedQuestPanelId = capturedId; DrawQuestPanel(); });
 
-                    Label(prefix + m.title, card.transform, 14, 6, 354, 26, 18, isTrk ? golden : parchment, true);
-                    Label(sub + (isTrk ? (IsManuallyTracked(m) ? " · Rastreada" : " · Auto") : ""), card.transform, 14, 32, 354, 22, 14, new Color(0.82f, 0.78f, 0.72f));
+                    Label(prefix + m.title, card.transform, 14, 1, 354, 26, 17, isTrk ? golden : parchment, true);
+                    Label(sub + (isTrk ? (IsManuallyTracked(m) ? " · Rastreada" : " · Auto") : ""), card.transform, 14, 25, 354, 22, 14, new Color(0.82f, 0.78f, 0.72f));
                 }
             }
 
@@ -278,46 +256,48 @@ namespace PocketDungeon
                 string title = lore != null && !string.IsNullOrEmpty(lore.titulo) ? lore.titulo : sel.title;
                 string resumo = lore != null && !string.IsNullOrEmpty(lore.resumo) ? lore.resumo : sel.text;
                 string historia = lore != null && !string.IsNullOrEmpty(lore.historia) ? lore.historia : sel.text;
-                string[] etapas = lore?.etapas != null && lore.etapas.Length > 0 ? lore.etapas : new[] { sel.text };
-                int curIdx = CurrentStepIndex(sel, lore);
-
-                Label(title, rightBg, 24, 16, 620, 38, 28, golden, true);
-                string statusTag = sel.done ? "CONCLUÍDA" : sel.failed ? "FALHOU" : $"{RankLabel(sel.rank).ToUpperInvariant()}  ·  {sel.step}/{sel.goal}";
-                Label(statusTag, rightBg, 24, 54, 620, 24, 15, new Color(0.76f, 0.88f, 0.82f), true);
-
-                var resLbl = Label(resumo, rightBg, 24, 86, 620, 48, 18, parchment, true);
-                resLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
-                resLbl.alignment = TextAnchor.UpperLeft;
-
-                Label("História e motivo", rightBg, 24, 142, 620, 26, 17, golden, true);
-                var histLbl = Label(historia, rightBg, 24, 170, 620, 120, 16, new Color(0.92f, 0.87f, 0.78f));
-                histLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
-                histLbl.alignment = TextAnchor.UpperLeft;
-
-                Label("Passo a passo (Quest Help)", rightBg, 24, 298, 620, 26, 17, golden, true);
-                var stepsLines = new List<string>();
-                for (int i = 0; i < etapas.Length; i++)
+                void Paragraph(string text, float y, float height, int size, Color ink)
                 {
-                    if (sel.done || i < curIdx)
-                        stepsLines.Add($"<color=#8ED89B>✓ {i + 1}. {etapas[i]}</color>");
-                    else if (i == curIdx && sel.Active)
-                        stepsLines.Add($"<color=#FFD468><b>▶ {i + 1}. {etapas[i]}</b></color>");
-                    else
-                        stepsLines.Add($"<color=#A8A0B2>○ {i + 1}. {etapas[i]}</color>");
+                    var field = Label(text, rightBg, 25, y, 618, height, size, ink);
+                    field.alignment = TextAnchor.UpperLeft;
+                    field.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    field.resizeTextForBestFit = true;
+                    field.resizeTextMinSize = 16;
+                    field.resizeTextMaxSize = size;
+                    field.lineSpacing = 1.08f;
                 }
-                var stLbl = Label(string.Join("\n", stepsLines), rightBg, 24, 328, 620, 146, 16, parchment);
-                stLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
-                stLbl.verticalOverflow = VerticalWrapMode.Overflow;
-                stLbl.alignment = TextAnchor.UpperLeft;
-                stLbl.supportRichText = true;
-                stLbl.lineSpacing = 1.15f;
-
+                bool leaf = sel == firstLeaf;
+                string status = leaf ? "FOLHA ENCONTRADA" : RankLabel(sel.rank).ToUpperInvariant();
+                if (sel.done) status += "   ·   CONCLUÍDA";
+                else if (sel.failed) status += "   ·   ENCERRADA";
+                else if (sel.goal > 1) status += $"   ·   {sel.step}/{sel.goal}";
+                Label(status, rightBg, 24, 14, 620, 22, 15, golden, true);
+                var heading = Label(title, rightBg, 23, 38, 622, 46, 30, parchment, true);
+                heading.resizeTextForBestFit = true; heading.resizeTextMinSize = 21; heading.resizeTextMaxSize = 30;
+                Fill(rightBg, 24, 90, 620, 2, new Color(.79f,.61f,.34f,.48f));
+                Label(leaf ? "O que diz a folha?" : "O que aconteceu?", rightBg, 24, 100, 620, 30, 21, golden, true);
+                Paragraph(leaf ? LostLeaves[selectedBook].line : historia, 135, 138, 20, parchment);
                 if (sel.Active)
                 {
-                    bool manual = IsManuallyTracked(sel);
-                    string btnLabel = manual ? "Desmarcar (voltar ao automático)" : "Rastrear esta quest no Quest Help";
-                    Color btnTint = manual ? new Color(0.45f, 0.34f, 0.22f, 0.98f) : new Color(0.24f, 0.42f, 0.32f, 0.98f);
-                    UI(btnLabel, rightBg, 24, 480, 620, 48, () => { ToggleTrackMission(sel); DrawQuestPanel(); }, btnTint, 18);
+                    var hint = NextHint(sel);
+                    bool locked = !string.IsNullOrEmpty(hint.prerequisite);
+                    Label(locked ? "O que falta antes?" : "Qual é o próximo passo?", rightBg, 24, 281, 620, 30, 21, golden, true);
+                    Paragraph((locked ? hint.prerequisite + "  ·  " : "") + hint.line, 317, 74, 20, new Color(.68f,.94f,.88f));
+                    Paragraph(locked ? "Depois, retome a missão. " + resumo : leaf ? "A tinta desperta quando você se aproxima." : resumo, 395, 73, 18, parchment);
+                    if (!leaf && sel.found)
+                    {
+                        bool manual = IsManuallyTracked(sel);
+                        UI(manual ? "Voltar à orientação automática" : "Seguir esta missão", rightBg, 24, 478, 620, 49,
+                            () => { ToggleTrackMission(sel); DrawQuestPanel(); }, manual ? Ink("745139") : Ink("376352"), 19);
+                    }
+                }
+                else
+                {
+                    Label(leaf ? "Aonde a pista levou?" : "Como terminou?", rightBg, 24, 281, 620, 30, 21, golden, true);
+                    QuestDialogs().TryGetValue(sel.id, out var dialogData);
+                    Paragraph(leaf ? mandatory.title + "  ·  " + (LoreFor(mandatory)?.resumo ?? mandatory.text)
+                        : sel.failed ? "Esta passagem ficou incompleta. Você pode tentar de novo na próxima viagem."
+                        : dialogData?.ending != null ? string.Join(" ", dialogData.ending) : resumo, 318, 185, 20, parchment);
                 }
             }
         }

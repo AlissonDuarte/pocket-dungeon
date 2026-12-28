@@ -101,6 +101,9 @@ namespace PocketDungeon
                     first = -1; Advance(pairs);
                 };
             }
+            pairs.target = () => first < 0 ? slabs.First(x => x.live).position :
+                slabs.First(x => x.live && x != slabs[first] && x.tag == slabs[first].tag).position;
+            pairs.nextLine = () => first < 0 ? "Pise em uma laje para revelar a runa." : "Pise na laje com a mesma runa.";
             pairs.tick = dt =>
             {
                 if (hide <= 0) return;
@@ -352,6 +355,8 @@ namespace PocketDungeon
             }
             tune = MakeSequence(choir, caps, bulbs, blues, Shuffled(4), () => { CompleteMission(choir); UnlockCosmetic("esporos_azuis"); });
             Vector3 heart = (caps[0].position + caps[1].position + caps[2].position + caps[3].position) / 4;
+            choir.target = () => !tune.heard ? heart : tune.keys[tune.order[Mathf.Min(tune.at,tune.order.Length-1)]].position;
+            choir.nextLine = () => !tune.heard ? "Pare e observe a sequência." : tune.playing >= 0 ? "Aguarde o fim da sequência." : "Pise no próximo cogumelo.";
             choir.tick = dt =>
             {
                 UpdateSequence(tune, dt); rest -= dt;
@@ -494,6 +499,8 @@ namespace PocketDungeon
             Vector3 inkwell = Spot(6); var pen = Put(quill, "pena", null, inkwell, 1); Animal(pen, "pena"); Vector3 penGoal = inkwell;
             var safe = SecretWall(quill, "cofre da torre", Spot(6, true), () => { AwardItem(false); CompleteMission(quill); }, false);
             script = MakeSequence(quill, glyphKeys, glyphLamps, marks, Shuffled(3), () => secretOpeners[safe]());
+            quill.target = () => !script.heard ? inkwell : script.keys[script.order[Mathf.Min(script.at,script.order.Length-1)]].position;
+            quill.nextLine = () => !script.heard ? "Pare e observe a sequência." : script.playing >= 0 ? "Aguarde o fim da sequência." : "Toque a próxima runa.";
             quill.tick = dt =>
             {
                 UpdateSequence(script, dt); pauseInk -= dt;

@@ -267,6 +267,7 @@ namespace PocketDungeon
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
             float dt=Mathf.Min(Time.deltaTime,.045f);
+            CheckFirstLeaf();
             TickQuestDialogSystem();
             if(questDialogOpen){UpdateAcidPools(dt);UpdateLightPlateRigs(dt);CameraFollow(false);return;}
             if(dying>0)

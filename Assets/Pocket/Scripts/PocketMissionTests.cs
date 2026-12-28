@@ -19,8 +19,17 @@ namespace PocketDungeon
         {
             journal = new Journal { gold = 200, earnedCrystals = 10, unlocked = 8 };
             OpenBook(bookIndex);
+            check(Opening && !mandatory.found && !JournalQuests().Any() && ActiveTrackedMission() == null,
+                $"Livro {bookIndex+1}: nenhuma missão no ponto de entrada");
+            check(Distance(arrival,firstLeaf.origin) >= 10 && RouteOpen(firstLeaf.origin),
+                $"Livro {bookIndex+1}: folha acessível a {Distance(arrival,firstLeaf.origin):F1} m");
+            var saved = hero.position;
+            hero.position = firstLeaf.origin;
+            time = 4; CheckFirstLeaf();
+            check(firstLeaf.done && ActiveTrackedMission() == mandatory, "Leitura sem luta libera a missão principal");
+            hero.position = saved; time = 0;
 
-            // Regra: obrigatória descoberta desde o início e bloqueia o chefe; demais começam ocultas.
+            // Regra: obrigatória descoberta depois da folha e bloqueia o chefe; demais começam ocultas.
             int bossIdx = Array.FindIndex(book.areas, a => a.type == "chefe");
             check(mandatory != null && mandatory.found && !MandatoryDone && !GateOpen(bossIdx),
                 $"L{bookIndex + 1} regras: obrigatória '{mandatory?.id}' descoberta e bloqueia o chefe");

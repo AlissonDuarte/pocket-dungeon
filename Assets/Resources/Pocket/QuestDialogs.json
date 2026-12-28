@@ -2,8 +2,8 @@
   "1.1": {
     "falante": "Selo do Ossário",
     "abertura": [
-      "O portão real geme atrás de ferro e osso. Quem fugiu daqui jogou a chave longe.",
-      "Sem ela, o Rei Esqueleto continua trancado lá dentro, mandando na cripta inteira."
+      "O aprendiz do Cartógrafo selou este livro às pressas e jogou a chave longe.",
+      "Sem ela, o Rei Esqueleto segue preso além da página, agitando a cripta inteira."
     ],
     "passos": [
       "Vá até Suprimentos no beco leste e pegue a Chave do Ossário brilhando no chão.",
@@ -12,14 +12,14 @@
     ],
     "fim": [
       "A tranca estala alto e o ar frio da arena sopra no seu rosto.",
-      "Caminho aberto. O Rei Esqueleto espera por você lá dentro."
+      "Selo do portão vencido. O Rei Esqueleto espera por você lá dentro."
     ]
   },
   "1.2": {
     "falante": "Escudeiro Encarcerado",
     "abertura": [
-      "Ei! Psiu! Não me deixa aqui dentro, por favor, eu só trouxe uma panela na cabeça!",
-      "Meu cavaleiro correu e eu fiquei trancado. Me tira daqui e te dou o melhor da mochila."
+      "Ei! Psiu! Não me deixa aqui dentro! Meu cavaleiro fugiu quando o livro rachou!",
+      "Quebra esse cadeado e me leva até a sala segura. Te dou o melhor da mochila."
     ],
     "passos": [
       "Vá até as Jaulas e encontre o escudeiro atrás das grades.",
@@ -28,15 +28,15 @@
       "Escolha na conversa: Poção de cura para o chefe ou Escudo +20."
     ],
     "fim": [
-      "Ufa, cheguei inteiro! Minha mãe não vai acreditar que sobrevivi a isso.",
+      "Ufa, cheguei inteiro! Achei que ia virar página velha nessa cripta.",
       "Pega esse presente aqui. Faz bom uso dele contra o Rei!"
     ]
   },
   "1.3": {
     "falante": "Fantasma do Aprendiz",
     "abertura": [
-      "Sente esse frio? Fui eu quem tentou selar esta cripta, e errei feio na última página.",
-      "Perdi meu amuleto lá no claustro. Sem ele, nem descansar em paz eu consigo."
+      "Sente esse frio? Ajudei o Cartógrafo a selar esta cripta, mas errei a última página.",
+      "Perdi meu amuleto no claustro. Sem ele, não descanso e a magia dos ossos não cede."
     ],
     "passos": [
       "Converse com o Fantasma do Aprendiz na Sala da Guarda para liberar os caixões.",
@@ -52,7 +52,7 @@
   "1.4": {
     "falante": "Lápide Musical",
     "abertura": [
-      "Quem enterrou o tesouro aqui amava música mais do que ouro.",
+      "Antes deste lugar virar livro, o segredo da cripta respondia só à música.",
       "Ouça com calma a cantiga gravada na pedra antes de sair batendo nos sinos."
     ],
     "passos": [
@@ -68,8 +68,8 @@
   "1.5": {
     "falante": "Sussurro da Cripta",
     "abertura": [
-      "Escuta esse ronco? Até um gigante de ossos cansa depois de cem anos de plantão.",
-      "O baú está bem do lado dele. Um passo apressado ou golpe no ar e já era o silêncio."
+      "Escuta esse ronco? Preso na mesma página há séculos, até o gigante cochila.",
+      "O baú está bem ao lado dele. Passo apressado ou golpe no ar acorda o colosso."
     ],
     "passos": [
       "Encontre o esqueleto gigante dormindo no Claustro dos Espinhos.",
@@ -116,8 +116,8 @@
   "1.8": {
     "falante": "Inscrição da Lápide",
     "abertura": [
-      "Um vinte gravado num túmulo velho... alguém aqui jogava até tarde demais.",
-      "Dá a impressão de que a pedra só está esperando umas boas pancadas para acordar."
+      "Um vinte gravado num túmulo velho... o aprendiz jogava até tarde demais antes do selo.",
+      "Dá a impressão de que a pedra só espera três boas pancadas para acordar."
     ],
     "passos": [
       "Procure nos cantos das Jaulas a lápide marcada com o número 20.",
@@ -132,8 +132,8 @@
   "2.1": {
     "falante": "Altar do Pântano",
     "abertura": [
-      "O Sapo Rei trancou sua ilha com duas travas separadas pelo brejo.",
-      "Enquanto Musgo e Âmbar não brilharem juntos no centro, o portão não baixa."
+      "A tinta úmida deste livro cedeu e dividiu a trava do Sapo Rei entre as ilhas.",
+      "Só com Musgo e Âmbar acesos juntos na Clareira Central a ponte volta a descer."
     ],
     "passos": [
       "Atravesse para o Ninho dos Slimes e pegue o Selo de Musgo verde.",
@@ -212,8 +212,8 @@
   "2.6": {
     "falante": "Toco Marcado",
     "abertura": [
-      "Três libélulas azuis dançam na névoa como se quisessem mostrar um caminho seco.",
-      "Perto de onde pousam, um toco cheio de marcas de sapo espera um lanche especial."
+      "Três libélulas brilhantes dançam na névoa como se quisessem mostrar um caminho seco.",
+      "Onde pousam, um toco cheio de marcas de sapo espera por um lanche especial."
     ],
     "passos": [
       "Aproxime-se das 3 libélulas nas Ruínas Alagadas e siga seu voo até o Toco Oco.",
@@ -229,8 +229,8 @@
   "3.1": {
     "falante": "Placa do Desvio",
     "abertura": [
-      "Um desmoronamento soterrou a entrada do Capataz com toneladas de rocha.",
-      "Tem pólvora de sobra no vagonete de Preparação, mas o trilho está virado para o lado errado."
+      "Os goblins cavaram fundo demais nas páginas e soterraram a entrada do Capataz.",
+      "Tem pólvora de sobra em Preparação, mas o trilho está virado para o lado errado."
     ],
     "passos": [
       "Vá ao Veio de Cristal a oeste e puxe a alavanca do desvio nos trilhos.",
@@ -262,8 +262,8 @@
   "3.3": {
     "falante": "Goblin Mascarado",
     "abertura": [
-      "Psiu! Esquece a picareta um segundo. Aqui dentro o rei é este dado de vinte lados!",
-      "Trinta moedas na mesa. Doze ou mais leva item raro. No vinte eu dobro seu ouro!"
+      "Psiu! Esquece a picareta um segundo. Aqui o rei é este dado de vinte lados!",
+      "Trinta moedas na mesa. Doze ou mais leva item raro; no vinte vão cem moedas!"
     ],
     "passos": [
       "Encontre o Goblin Mascarado nas Jaulas com pelo menos 30 moedas.",
@@ -272,7 +272,7 @@
     ],
     "fim": [
       "Haha! Os ossos da sorte rolaram bonito para o seu lado hoje.",
-      "Pode levar sua peça. E vê se não conta para o Capataz que eu ando apostando!"
+      "Leva seu prêmio, e vê se não conta para o Capataz que eu ando apostando!"
     ]
   },
   "3.4": {
@@ -342,7 +342,7 @@
   "4.1": {
     "falante": "Obelisco do Portão",
     "abertura": [
-      "A porta do Faraó Serpente só reconhece a luz pura do meio-dia.",
+      "O Cartógrafo selou a porta do Faraó Serpente usando a luz pura do meio-dia.",
       "Três espelhos no Corredor das Flechas entortaram e cortaram o caminho do sol."
     ],
     "passos": [
@@ -407,8 +407,8 @@
   "4.5": {
     "falante": "Guia de Bolso",
     "abertura": [
-      "Olha aquele besouro azul rolando uma bola de âmbar enorme pelas dunas!",
-      "Se não perder ele de vista na Areia Movediça, ele sempre cava perto de ouro enterrado."
+      "Olha aquele escaravelho dourado rolando uma esfera brilhante pelas dunas!",
+      "Se não perder ele de vista na Areia Movediça, ele sempre cava perto de ouro."
     ],
     "passos": [
       "Encontre o rola-ouro na Areia Movediça e chegue perto para iniciar a perseguição.",
@@ -456,8 +456,8 @@
   "5.1": {
     "falante": "Runa da Ponte",
     "abertura": [
-      "O Lago Congelado trancou a ponte da Rainha Glacial com um bloco de gelo liso.",
-      "Cada empurrão faz o cubo deslizar até bater numa pedra. Resolva em três movimentos!"
+      "Para conter a Rainha Glacial, o lago foi travado com um bloco de gelo liso.",
+      "Cada empurrão desliza até bater numa pedra. Encaixe na placa em três lances!"
     ],
     "passos": [
       "Vá ao Lago Congelado e observe os batentes de pedra ao redor da placa dourada.",
@@ -472,14 +472,14 @@
   "5.2": {
     "falante": "Vigia da Última Brasa",
     "abertura": [
-      "Brrr... essa nevasca apaga até os ossos! Só restou esta brasa aqui no meu cantinho.",
-      "Leva essa tocha até o braseiro lá na ala sul, mas toma cuidado para não apanhar!"
+      "Brrr... essa nevasca apaga até os ossos! Só restou esta brasa aqui no meu posto.",
+      "Leva a tocha até o braseiro na Muralha da Ventania, e desvia bem dos golpes!"
     ],
     "passos": [
       "Fale com o Vigia no Pátio Nevado para acender a tocha.",
       "Siga até a Muralha da Ventania evitando golpes que enfraquecem o fogo.",
       "Se a chama apagar por dano, volte ao vigia para acender de novo.",
-      "Toque o braseiro na ala sul para acendê-lo, ganhar 25 cristais e imunidade ao gelo."
+      "Toque o braseiro na Muralha da Ventania por 25 cristais e imunidade ao gelo."
     ],
     "fim": [
       "O calor sobe forte pelo salão e derrete a geada da sua armadura!",
@@ -554,7 +554,7 @@
     "falante": "Guia de Bolso",
     "abertura": [
       "Uma lebre branca conhece o único caminho firme por cima do gelo fino.",
-      "Se você sair das pegadas rosadas que ela deixa, o chão racha na hora."
+      "Se você sair das pegadas brilhantes que ela deixa, o chão racha na hora."
     ],
     "passos": [
       "Aproxime-se da lebre branca na Sala dos Enigmas para ela começar a pular.",
@@ -586,13 +586,13 @@
   "6.1": {
     "falante": "Coveiro",
     "abertura": [
-      "Não saia da minha luz, aventureiro! A escuridão aqui morde pior que lobisomem.",
-      "Vamos acender os três lampiões da trilha para dissipar a névoa do Ent Ancião."
+      "A tinta escura deste livro cobriu as trilhas de névoa. Não saia da minha luz!",
+      "Vamos acender os três lampiões juntos para abrir caminho até o Ent Ancião."
     ],
     "passos": [
       "Fale com o Coveiro na Clareira dos Corvos para iniciar a ronda.",
-      "Caminhe dentro do círculo azul da lanterna dele até o Bosque dos Sussurros.",
-      "Proteja-o até o terceiro lampião no Portão dos Selos para abrir o chefe e ganhar 65 moedas."
+      "Caminhe na luz azul da lanterna dele até o Bosque dos Sussurros.",
+      "Limpe ameaças até o 3º lampião no Portão dos Selos por 65 moedas e chefe aberto."
     ],
     "fim": [
       "Três chamas quentes acesas! Sente como a névoa pesada recuou?",
@@ -602,7 +602,7 @@
   "6.2": {
     "falante": "Guia de Bolso",
     "abertura": [
-      "Pegadas azuis brilhantes saem da Clareira Morta direto para um covil escondido.",
+      "Pegadas luminosas saem da Clareira Morta direto para um covil escondido.",
       "Cuidado onde pisa: dois galhos secos estalando já acordam o dono do amuleto."
     ],
     "passos": [
@@ -682,8 +682,8 @@
   "7.1": {
     "falante": "Placa da Comporta",
     "abertura": [
-      "A ponte do Ferreiro Infernal só sobe quando os dois lados da forja travam.",
-      "Um bloco de basalto espera empurrão a oeste, e a corrente enferrujou a leste."
+      "O Cartógrafo forjava aqui os fechos dos livros antes do Ferreiro tomar a ponte.",
+      "Empurre o basalto em Preparação e puxe a corrente na Linha de Fundição."
     ],
     "passos": [
       "Na sala de Preparação, empurre o bloco de basalto até o encaixe brilhante.",
@@ -794,7 +794,7 @@
   "8.1": {
     "falante": "Selo da Torre",
     "abertura": [
-      "O Cartógrafo trancou O Último Mapa com a tinta dos próprios livros que ele roubou.",
+      "O Cartógrafo sucumbiu à própria tinta e selou O Último Mapa em espiral.",
       "Recupere os dois tomos das páginas e repita a ordem bordada no tapete real."
     ],
     "passos": [
@@ -881,11 +881,11 @@
     "passos": [
       "Procure nos cantos da Página do Sol o livro vermelho com a coruja de origami.",
       "Toque a corujinha para desdobrar e ler o bilhete secreto.",
-      "Guarde o bilhete para ganhar a Corujinha no Ombro e abrir a estante do seu quarto."
+      "Guarde o bilhete para ganhar a Corujinha no Ombro e abrir um segredo na Biblioteca."
     ],
     "fim": [
       "\"O Cartógrafo mapeou o mundo e se perde indo ao banheiro.\" Que figura!",
-      "Corujinha no Ombro liberada, e corre para conferir a estante do Hub!"
+      "Corujinha no Ombro liberada, e confira a estante secreta lá na Biblioteca!"
     ]
   }
 }

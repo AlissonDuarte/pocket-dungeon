@@ -14,7 +14,7 @@ namespace PocketDungeon
         IEnumerator V18Film(string folder)
         {
             // ---------- (a) SPIKE ROOM: Claustro dos Espinhos (Crypt, area 6 has spikes=true) ----------
-            OpenBook(0);
+            OpenBook(0); FinishFirstLeaf();
             for (int a = 0; a < book.areas.Length; a++) cleared.Add(a);
             int spikeArea = Array.FindIndex(book.areas, a => a.spikes);
             if (spikeArea < 0) spikeArea = 6;
@@ -125,7 +125,7 @@ namespace PocketDungeon
             Check(lore.Count >= 54, $"QuestLore.json carregado com {lore.Count} quests");
 
             // 3. Open Crypt: verify physical spike cluster on StrikeStyle.Spike and no generic red primitive
-            OpenBook(0);
+            OpenBook(0); FinishFirstLeaf();
             int spikeArea = Array.FindIndex(book.areas, a => a.spikes);
             Check(spikeArea >= 0, $"Sala de espinhos encontrada na Cripta (area {spikeArea})");
             strikes.Clear(); activeTrapAnims.Clear();
