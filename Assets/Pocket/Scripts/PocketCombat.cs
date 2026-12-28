@@ -92,6 +92,7 @@ namespace PocketDungeon
             if(poison>0)health-=dt*1.8f;
             BuildEffects(dt);
 
+            if(pressedSpellSlot>=0&&SlotLacksMana(pressedSpellSlot)){ManaDenied();pressedSpellSlot=-1;}
             if(action!=3&&action!=4)
             {
                 if(dodge&&dodgeDelay<=0)
@@ -460,9 +461,12 @@ namespace PocketDungeon
             float dmg=e.data.dmg*book.dmg*DamageScale;
             if(!e.boss)
             {
-                Sfx("monster_attack_warning",HasDedicatedAttackVoice(e)?.24f:.72f,.97f,1.03f);
+                // Quem tem voz própria (Voices/<id>_attack) não divide o aviso genérico nem os sons de outras espécies.
+                bool ownVoice=ResolveVoiceClip(e.data.id,"attack")!=null;
+                if(!ownVoice)Sfx("monster_attack_warning",HasDedicatedAttackVoice(e)?.24f:.72f,.97f,1.03f);
                 TryPlayEnemyAudioHook(e, EnemyAudioEvent.Attack);
-                if(e.data.id=="sapo")Sfx("monster_toad_croak",.84f,.96f,1.04f);
+                if(ownVoice){}
+                else if(e.data.id=="sapo")Sfx("monster_toad_croak",.84f,.96f,1.04f);
                 else if(selectedBook==1&&e.data.id=="morcego")Sfx("monster_horsefly",.74f,.96f,1.04f);
                 else if(e.data.id is "lodo" or "lodinho" or "lodao")Sfx("monster_slime",.78f,.96f,1.04f);
                 else if(e.data.id=="fantasma")Sfx("monster_ghost",.80f,.97f,1.03f);

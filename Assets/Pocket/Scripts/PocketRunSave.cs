@@ -23,6 +23,7 @@ namespace PocketDungeon
         public int pendingLeaf;
         public int format = 1, book, difficulty, seed, area, fighting, wave, combo, mode, nodeCount, propCount, ownerCount;
         public float time, health, special, cooldown, areaClock, poison, chill, barrier, sealClock;
+        public float mana = -1f;
         public Vector3 position, forward;
         public List<string> blessings = new(); public List<int> cleared = new(), visited = new(), carried = new(), delivered = new(), choices = new(), warm = new();
         public List<Vector3> hearths = new();
@@ -212,7 +213,7 @@ namespace PocketDungeon
             {
                 book = selectedBook, difficulty = difficulty, seed = runSeed, area = currentArea, fighting = fighting, wave = wave, combo = combo, mode = mode,
                 time = time, health = health, special = special, cooldown = cooldown, areaClock = areaClock, poison = poison, chill = chill, barrier = barrier,
-                pendingLeaf = Opening ? (firstLeaf.found ? 2 : 1) : 0, sealClock = sealClock, position = hero.position, forward = forward, tracked = trackedMissionId, following = autoMissionId, seenDialogs = seenQuestDialogs,
+                pendingLeaf = Opening ? (firstLeaf.found ? 2 : 1) : 0, sealClock = sealClock, mana = mana, position = hero.position, forward = forward, tracked = trackedMissionId, following = autoMissionId, seenDialogs = seenQuestDialogs,
                 nodeCount = runNodes.Count, propCount = runPropBase, ownerCount = runOwners.Count
             };
             s.blessings.AddRange(blessings); s.cleared.AddRange(cleared); s.visited.AddRange(visited);
@@ -390,6 +391,7 @@ namespace PocketDungeon
 
             currentArea = s.area; fighting = s.fighting; wave = s.wave; combo = s.combo;
             time = s.time; maxHealth = EffMaxHealth(); health = Mathf.Min(s.health, maxHealth); special = s.special; cooldown = s.cooldown;
+            mana = s.mana < 0f ? MaxMana : Mathf.Min(s.mana, MaxMana);
             areaClock = s.areaClock; poison = s.poison; chill = s.chill; barrier = s.barrier; sealClock = s.sealClock;
             forward = s.forward; hero.position = s.position;
             trackedMissionId = s.tracked ?? ""; autoMissionId = s.following ?? "";

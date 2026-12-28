@@ -1007,6 +1007,7 @@ namespace PocketDungeon
         string ResolveVoiceClip(string enemyId, string eventKey, string powerMove = null)
         {
             if (string.IsNullOrEmpty(enemyId) || string.IsNullOrEmpty(eventKey)) return null;
+            enemyId = VoiceFamily(enemyId);
             if (!string.IsNullOrEmpty(powerMove))
             {
                 string[] powerCandidates =
@@ -1030,6 +1031,10 @@ namespace PocketDungeon
                 if (GetSfxClip(candidates[i])) return candidates[i];
             return null;
         }
+
+        // Variantes de tamanho usam a voz da espécie, com tom diferente.
+        static string VoiceFamily(string id) => id is "lodinho" or "lodao" ? "lodo" : id;
+        static float VoicePitch(string id) => id == "lodinho" ? 1.22f : id == "lodao" ? .78f : 1f;
 
         bool TryPlayEnemyAudioHook(Opponent foe, EnemyAudioEvent ev, string powerMove = null)
         {
@@ -1075,7 +1080,8 @@ namespace PocketDungeon
                     : ev == EnemyAudioEvent.Power ? $"enemy_power_{id}_{powerMove}"
                     : $"enemy_{evName}_{id}";
                 float vol = foe.boss ? 1.05f : (IsMiniBoss(foe) ? 0.98f : 0.90f);
-                return PlaySfx(voiceClip, vol, 0.97f, 1.03f, group, protectLongTail: true);
+                float shift = VoicePitch(id);
+                return PlaySfx(voiceClip, vol, 0.97f * shift, 1.03f * shift, group, protectLongTail: true);
             }
 
             // 3. Fallback existente (sempre com proteção de cauda longa para sons de chefe/poder)

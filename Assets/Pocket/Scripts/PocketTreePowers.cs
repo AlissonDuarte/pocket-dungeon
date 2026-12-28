@@ -952,6 +952,7 @@ namespace PocketDungeon
         void TreeKill(Opponent foe)
         {
             PassiveKill(foe);
+            GainMana(ManaKillGain);
             float heal = TreeStats.killHeal;
             if (heal > 0 && health > 0) Restore(heal);
         }

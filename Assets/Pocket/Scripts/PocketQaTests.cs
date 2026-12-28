@@ -23,8 +23,8 @@ namespace PocketDungeon
             Directory.CreateDirectory(tmpDir);
 
             string norm = (scenarioArg ?? "all").Trim().ToLowerInvariant();
-            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "weapon_grip", "cave_music", "cripta_sfx", "missions", "perf" };
-            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "cave_music", "cripta_sfx" };
+            string[] allScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "weapon_grip", "cave_music", "cripta_sfx", "missions", "mana", "voices", "perf" };
+            string[] fastScenarios = { "build_points", "respec", "forge", "dlc_mock", "save_load", "death_return", "loot_pickup", "wardrobe_equip", "crystals_split_save", "sustain", "swamp_water", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "cave_music", "cripta_sfx", "mana", "voices" };
             string[] toRun = norm == "all" ? allScenarios
                 : norm == "fast" ? fastScenarios
                 : new[] { norm };
@@ -76,6 +76,8 @@ namespace PocketDungeon
                             case "wardrobe_equip": TestWardrobeEquip(Check); break;
                             case "crystals_split_save": TestCrystalsSplitSave(Check); break;
                             case "missions": TestMissions(Check); break;
+                            case "mana": TestMana(Check); break;
+                            case "voices": TestCreatureVoices(Check); break;
                             case "sustain": TestSustain(Check); break;
                             case "swamp_water": TestSwampWater(Check); break;
                             case "v18": TestV18(Check); break;

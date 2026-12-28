@@ -47,10 +47,12 @@ namespace PocketDungeon
                 slotCdMax[i] = 0f;
                 touchSpell[i] = false;
             }
+            FillMana();
         }
 
         void TickSpellSlotCooldowns(float dt)
         {
+            TickMana(dt);
             for (int i = 0; i < SpellSlotCount; i++)
                 if (slotCd[i] > 0f) slotCd[i] = Mathf.Max(0f, slotCd[i] - dt);
         }
@@ -76,13 +78,15 @@ namespace PocketDungeon
         {
             if (index < 0 || index >= SpellSlotCount || !hero || !world || toadTime > 0f) return false;
             if (slotCd[index] > 0f) return false;
-            return FindSpellEntry(runSpellSlots[index]) != null;
+            var entry = FindSpellEntry(runSpellSlots[index]);
+            return entry != null && HasManaFor(entry);
         }
 
         void CastSpellSlot(int index, Vector3 move)
         {
             if (!CanCastSpellSlot(index)) return;
             var entry = FindSpellEntry(runSpellSlots[index]);
+            mana = Mathf.Max(0f, mana - SpellManaCost(entry));
             float cd = Mathf.Max(1.5f, TreeCooldown(entry) * EffCooldownMult());
             slotCdMax[index] = cd;
             slotCd[index] = cd;
@@ -114,7 +118,8 @@ namespace PocketDungeon
                 Fill(orb.transform, 5, 5, 66, 66, DeepInk, 0, 1, Disc);
                 Fill(orb.transform, 11, 11, 54, 54, Color.white, 0, 1, SpellIconSprite(entry)).preserveAspect = true;
                 Titled(Label(entry.name, card.transform, 6, 94, 240, 30, 18, parchment, true, true));
-                Label(entry.desc, card.transform, 12, 126, 228, 56, 13, new Color(.84f, .80f, .92f), false, true);
+                Label($"Custo: {SpellManaCost(entry)} de mana", card.transform, 12, 122, 228, 22, 14, Ink("7FB6FF"), true, true);
+                Label(entry.desc, card.transform, 12, 144, 228, 44, 12, new Color(.84f, .80f, .92f), false, true);
             }
 
             var arm = FindWare(journal.arm);

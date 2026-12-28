@@ -242,6 +242,12 @@ namespace PocketDungeon
             Piece("Cristais",purse,new Vector2(14,0),24,Ink("7FD8F5"),GemIcon);
             gemText=Label("",purse,138,0,66,38,19,parchment,true);
             lootStatus=null;
+            // Mana: barra azul ao lado da bolsa, alinhada com a ponta da barra de vida.
+            var manaRoom=Fill(ui,248,100,272,26,DeepInk,0,1,Pill).rectTransform;
+            manaBar=Fill(manaRoom,3,3,ManaWidth,20,Ink("3E8EF0"),0,1,Pill);
+            var manaShine=Fill(manaBar.rectTransform,8,3,ManaWidth-16,5,new Color(1,1,1,.22f),0,1,Pill).rectTransform;
+            manaText=Label("",manaRoom,0,0,272,26,15,Color.white,true,true);
+            manaBar.raycastTarget=manaShine.GetComponent<Image>().raycastTarget=false;
 
             var place=Fill(ui,-190,18,380,42,NightInk,.5f,1,Pill).rectTransform;
             placePlate=place;
@@ -274,7 +280,8 @@ namespace PocketDungeon
             BuildQuestMarks(); // on top, so a mark is never hidden by the HUD
             DrawPlayStatus();
         }
-        const float LifeWidth=420, ChargeWidth=294, BossWidth=466;
+        const float LifeWidth=420, ChargeWidth=294, BossWidth=466, ManaWidth=266;
+        Image manaBar; Text manaText;
         static void BindPointer(GameObject target,Action<PointerEventData> down,Action<PointerEventData> up,Action<PointerEventData> drag=null)
         {
             var trigger=target.AddComponent<EventTrigger>();
@@ -294,6 +301,12 @@ namespace PocketDungeon
             Stretch(life,LifeWidth*left);
             DrawSustainUI();
             Stretch(chargeBar,ChargeWidth*Mathf.Clamp01(special/100));
+            if(manaBar)
+            {
+                Stretch(manaBar.rectTransform,ManaWidth*Mathf.Clamp01(mana/MaxMana));
+                manaBar.color=Color.Lerp(Ink("3E8EF0"),Ink("E5484D"),manaFlash);
+                manaText.text=$"Mana {Mathf.FloorToInt(mana)} / {Mathf.CeilToInt(MaxMana)}";
+            }
             coinText.text=journal.gold.ToString();gemText.text=journal.earnedCrystals.ToString();
             var boss=foes.Find(e=>e.boss&&e.hp>0) ?? foes.Find(e=>IsMiniBoss(e)&&e.hp>0);
             if(bossPanel.gameObject.activeSelf!=(boss!=null))bossPanel.gameObject.SetActive(boss!=null);

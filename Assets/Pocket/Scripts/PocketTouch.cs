@@ -359,15 +359,17 @@ namespace PocketDungeon
                 if (sb.icon.sprite != spIcon) sb.icon.sprite = spIcon;
                 float cd = slotCd[i];
                 float ready = cd <= 0f ? 1f : 1f - cd / Mathf.Max(slotCdMax[i], .1f);
-                bool full = cd <= 0f && toadTime <= 0f;
-                sb.name.text = cd > .05f ? $"{cd:0.0}s" : "";
+                bool broke = cd <= 0f && !HasManaFor(entry);
+                bool full = cd <= 0f && toadTime <= 0f && !broke;
+                sb.name.text = cd > .05f ? $"{cd:0.0}s" : broke ? SpellManaCost(entry).ToString() : "";
+                sb.name.color = broke ? Ink("8FC2FF") : Color.white;
                 float pulse = full ? 1f + Mathf.Sin(time * 5.2f + i) * .025f : 1f;
                 sb.scale = Mathf.Lerp(sb.scale, sb.pressed ? .92f : pulse, 1 - Mathf.Exp(-28 * dt));
                 sb.root.localScale = Vector3.one * sb.scale;
                 sb.face.color = full ? new Color(.11f, .085f, .16f, .92f) : new Color(.30f, .25f, .40f, .96f);
-                sb.icon.color = Color.white; // a sombra em relógio é que mostra a recarga
-                sb.veil.fillAmount = full ? 0f : Mathf.Clamp01(1f - ready);
-                sb.arc.fillAmount = full ? 0f : Mathf.Clamp01(ready);
+                sb.icon.color = broke ? new Color(.45f, .55f, .85f, .6f) : Color.white; // a sombra em relógio é que mostra a recarga
+                sb.veil.fillAmount = broke ? 1f : full ? 0f : Mathf.Clamp01(1f - ready);
+                sb.arc.fillAmount = full || broke ? 0f : Mathf.Clamp01(ready);
                 sb.halo.color = Fade(Ink(entry.tint), full ? .32f + Mathf.Sin(time * 5.2f + i) * .14f : 0f);
             }
         }
