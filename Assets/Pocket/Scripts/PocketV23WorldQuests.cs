@@ -713,7 +713,7 @@ namespace PocketDungeon
                 rune.transform.localPosition = Vector3.up * 0.062f;
                 rune.transform.localScale = new Vector3(2.10f, 1f, 2.10f);
                 rune.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
-                var runeMat = new Material(PocketFx.Mat(true, RuneTexture(), "plate_rune"));
+                var runeMat = new Material(PocketFx.Mat(true, PoolTex(), "plate_rune"));
                 acidMaterials.Add(runeMat);
                 var rr = rune.GetComponent<MeshRenderer>();
                 rr.sharedMaterial = runeMat; rr.shadowCastingMode = ShadowCastingMode.Off; rr.receiveShadows = false;
@@ -906,7 +906,7 @@ namespace PocketDungeon
                 pool.transform.position = new Vector3(spot.x, yG + 0.062f, spot.z);
                 pool.transform.localScale = new Vector3(sz, 1f, sz);
                 pool.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
-                var pMat = new Material(PocketFx.Mat(true, RuneTexture(), "sunbeam_pool"));
+                var pMat = new Material(PocketFx.Mat(true, PoolTex(), "sunbeam_pool"));
                 pMat.SetColor("_BaseColor", new Color(color.r * 2.85f, color.g * 2.45f, color.b * 1.4f, 0.96f));
                 acidMaterials.Add(pMat);
                 var pr = pool.GetComponent<MeshRenderer>();

@@ -114,15 +114,11 @@ namespace PocketDungeon
     public sealed partial class PocketGame
     {
         GameObject heroShieldAura;
-        ParticleSystem heroShieldSparks;
-        Transform heroShieldRingA, heroShieldRingB;
         float chargeTrailClock, dodgeTrailClock;
 
         void ResetV16Vfx()
         {
             heroShieldAura = null;
-            heroShieldSparks = null;
-            heroShieldRingA = heroShieldRingB = null;
             chargeTrailClock = dodgeTrailClock = 0f;
         }
 
@@ -360,68 +356,10 @@ namespace PocketDungeon
         }
 
         // ---------- 4. Shield Barrier Ring & Absorb/Block Flash ----------
-        void UpdateShieldVfx(float dt)
-        {
-            if (!hero || !world) return;
-            bool active = health > 0 && (orbShield > 0.01f || barrier > 0.01f || action == 2);
-            if (!active)
-            {
-                if (heroShieldAura && heroShieldAura.activeSelf) heroShieldAura.SetActive(false);
-                return;
-            }
-            if (!heroShieldAura)
-            {
-                heroShieldAura = new GameObject("VFX_BarreiraEscudo");
-                heroShieldAura.transform.SetParent(hero, false);
-                heroShieldAura.transform.localPosition = Vector3.up * 0.95f;
-
-                var ringMat = PocketFx.Mat(true, PocketVfxTex.Ring(), "shield_aura");
-                ringMat.SetColor("_BaseColor", new Color(0.32f, 0.78f, 1f, 0.85f));
-
-                GameObject MakeRing(string n, Quaternion rot, float s)
-                {
-                    var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    q.name = n;
-                    Destroy(q.GetComponent<Collider>());
-                    q.transform.SetParent(heroShieldAura.transform, false);
-                    q.transform.localRotation = rot;
-                    q.transform.localScale = Vector3.one * s;
-                    var r = q.GetComponent<Renderer>();
-                    r.sharedMaterial = ringMat;
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                    return q;
-                }
-                heroShieldRingA = MakeRing("AnelEscudoA", Quaternion.Euler(90f, 0f, 0f), 2.15f).transform;
-                heroShieldRingB = MakeRing("AnelEscudoB", Quaternion.Euler(70f, 25f, 0f), 1.85f).transform;
-
-                heroShieldSparks = PocketFx.Make("ParticulasEscudo", heroShieldAura.transform, heroShieldAura.transform.position, true, PocketFx.Spark());
-                var main = heroShieldSparks.main;
-                main.simulationSpace = ParticleSystemSimulationSpace.Local;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.15f);
-                main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.24f);
-                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.32f, 0.78f, 1f), new Color(0.82f, 0.96f, 1f));
-                main.maxParticles = 18;
-                var em = heroShieldSparks.emission; em.rateOverTime = 12f;
-                var shape = heroShieldSparks.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = 0.92f;
-                shape.rotation = new Vector3(-90f, 0f, 0f);
-                var vel = heroShieldSparks.velocityOverLifetime; vel.enabled = true;
-                vel.orbitalY = new ParticleSystem.MinMaxCurve(2.6f);
-                vel.y = new ParticleSystem.MinMaxCurve(0.35f, 0.65f);
-                var col = heroShieldSparks.colorOverLifetime; col.enabled = true;
-                col.color = PocketFx.Fade(Color.white, 1f, 0.15f, 0.65f);
-                heroShieldSparks.Play();
-            }
-            if (!heroShieldAura.activeSelf) heroShieldAura.SetActive(true);
-            float pulse = 1f + Mathf.Sin(Time.time * 4.5f) * 0.05f;
-            float blockBoost = action == 2 ? 1.12f : 1f;
-            if (heroShieldRingA) { heroShieldRingA.Rotate(0f, 0f, 42f * dt, Space.Self); heroShieldRingA.localScale = Vector3.one * (2.15f * pulse * blockBoost); }
-            if (heroShieldRingB) { heroShieldRingB.Rotate(0f, 0f, -64f * dt, Space.Self); heroShieldRingB.localScale = Vector3.one * (1.85f * (2f - pulse) * blockBoost); }
-        }
-
         void VfxShieldAbsorb(Vector3 pos, bool perfectBlock)
         {
             if (!world) return;
+            shieldHit = .2f;
             var ring = OneShotFx("VFX_EscudoAbsorve", pos + Vector3.up * 1.0f, true, PocketVfxTex.Ring(), 0.48f);
             if (ring)
             {

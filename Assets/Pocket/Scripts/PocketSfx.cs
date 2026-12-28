@@ -242,79 +242,32 @@ namespace PocketDungeon
             PlaySfx("hero_sword_swing_" + idx, 0.96f, 0.96f, 1.04f);
         }
 
-        // Roteamento de som por tipo de arma (variantes do mesmo tipo compartilham o som).
-        // Quando os WAVs dedicados do Lote 2 chegarem em Resources/Pocket/Audio/Lote2/, entram automaticamente;
-        // enquanto isso, usa combinações distintas apenas de arquivos já existentes no projeto.
-        bool TryPlayLote2Weapon(string key, float vol = 0.96f, float pMin = 0.96f, float pMax = 1.04f)
-        {
-            string res = "Lote2/" + key;
-            return GetSfxClip(res) && PlaySfx(res, vol, pMin, pMax, "weapon_" + key, protectLongTail: true);
-        }
+        // Som de ataque por tipo de arma: três variações de cada (Resources/Pocket/Audio/Lote2),
+        // macias e graves para aguentar a repetição. A espada usa os cortes originais.
+        int lastWeaponVariant = -1;
 
         void SfxHeroAttack(ArmKind kind, bool third)
         {
-            int v = PickNonRepeatingVariant(3, ref lastSwingVariant) + 1;
-            string group = "hero_weapon_" + kind;
-            switch (kind)
+            if (kind == ArmKind.Sword)
             {
-                case ArmKind.Sword:
-                    PlaySfx("hero_sword_swing_" + v, third ? 1.02f : 0.96f, third ? 0.88f : 0.96f, third ? 0.95f : 1.04f, group);
-                    break;
-                case ArmKind.Axe:
-                    if (third && TryPlayLote2Weapon("axe_spin", 1.02f)) break;
-                    if (!third && TryPlayLote2Weapon("axe_swing", 1.0f)) break;
-                    // Machado: corte bem mais grave e pesado (diferente da espada); 3º golpe gira com arrasto grave.
-                    PlaySfx("hero_sword_swing_" + v, 1.04f, 0.64f, 0.72f, group);
-                    if (third) PlaySfx("hero_charge", 0.72f, 0.74f, 0.82f, "hero_weapon_axe_spin");
-                    break;
-                case ArmKind.Hammer:
-                    if (third && TryPlayLote2Weapon("hammer_shockwave", 1.05f)) break;
-                    if (!third && TryPlayLote2Weapon("hammer_hit", 1.02f)) break;
-                    // Martelo: pancada metálica/rochosa grave; 3º golpe soma explosão surda de onda de choque.
-                    PlaySfx("trap_rocks", 0.92f, 0.68f, 0.76f, group);
-                    if (third) PlaySfx("scene_barrel_explosion", 0.58f, 0.72f, 0.80f, "hero_weapon_hammer_wave");
-                    break;
-                case ArmKind.Daggers:
-                    if (third && TryPlayLote2Weapon("dagger_shadowstep", 0.96f)) break;
-                    if (!third && TryPlayLote2Weapon("dagger_flurry", 0.94f)) break;
-                    // Adagas: cortes agudos e rápidos; 3º golpe adiciona passo das sombras.
-                    PlaySfx("hero_sword_swing_" + v, 0.80f, 1.42f, 1.56f, group);
-                    if (third) PlaySfx("hero_dodge", 0.82f, 1.24f, 1.34f, "hero_weapon_dagger_step");
-                    break;
-                case ArmKind.Spear:
-                    if (TryPlayLote2Weapon("polearm_thrust", 0.98f)) break;
-                    // Lança: estocada perfurante seca.
-                    PlaySfx("trap_darts", 0.94f, third ? 0.80f : 0.92f, third ? 0.88f : 1.02f, group);
-                    break;
-                case ArmKind.Halberd:
-                    if (third && TryPlayLote2Weapon("halberd_pull", 1.0f)) break;
-                    if (!third && TryPlayLote2Weapon("polearm_thrust", 0.98f)) break;
-                    // Alabarda: varrida larga de aço pesado; 3º golpe tem som metálico de gancho/puxão.
-                    PlaySfx("hero_block", 0.78f, 0.68f, 0.76f, group);
-                    if (third) PlaySfx("scene_lever", 0.86f, 0.78f, 0.86f, "hero_weapon_halberd_pull");
-                    break;
-                case ArmKind.Bow:
-                    if (TryPlayLote2Weapon("bow_shot", 0.98f)) break;
-                    // Arco: estalo seco da corda e sibilo da flecha.
-                    PlaySfx("trap_darts", 0.96f, third ? 1.04f : 1.22f, third ? 1.12f : 1.32f, group);
-                    break;
-                case ArmKind.Staff:
-                    if (TryPlayLote2Weapon("staff_orb_cast", 0.98f)) break;
-                    // Cajado: disparo arcano encorpado.
-                    PlaySfx("hero_charge", 0.88f, third ? 0.76f : 0.88f, third ? 0.84f : 0.96f, group);
-                    break;
-                case ArmKind.Wand:
-                    if (TryPlayLote2Weapon("wand_spark", 0.92f)) break;
-                    // Varinha: faísca mágica ágil e cristalina.
-                    PlaySfx("status_stun", 0.76f, third ? 1.48f : 1.62f, third ? 1.58f : 1.76f, group);
-                    break;
-                case ArmKind.Fists:
-                    if (TryPlayLote2Weapon(third ? "fist_punch_2" : "fist_punch_1", 0.96f)) break;
-                    // Punhos: soco seco e encorpado; 3º golpe traz sopro de uppercut.
-                    PlaySfx("monster_hit_" + (v % 2 + 1), 0.88f, third ? 0.86f : 1.12f, third ? 0.94f : 1.24f, group);
-                    if (third) PlaySfx("hero_dodge", 0.68f, 0.84f, 0.92f, "hero_weapon_fist_upper");
-                    break;
+                int v = PickNonRepeatingVariant(3, ref lastSwingVariant) + 1;
+                PlaySfx("hero_sword_swing_" + v, third ? .92f : .84f, third ? .86f : .92f, third ? .92f : .98f, "hero_weapon_" + kind);
+                return;
             }
+            string key = kind switch
+            {
+                ArmKind.Axe => third ? "axe_spin" : "axe_swing",
+                ArmKind.Hammer => third ? "hammer_quake" : "hammer_hit",
+                ArmKind.Daggers => third ? "dagger_step" : "dagger_cut",
+                ArmKind.Spear => third ? "spear_lunge" : "spear_thrust",
+                ArmKind.Halberd => third ? "halberd_sweep" : "halberd_swing",
+                ArmKind.Bow => "bow_shot",
+                ArmKind.Staff => third ? "staff_storm" : "staff_bolt",
+                ArmKind.Wand => "wand_spark",
+                _ => "fist_punch"
+            };
+            int variant = PickNonRepeatingVariant(3, ref lastWeaponVariant) + 1;
+            PlaySfx($"Lote2/{key}_{variant}", kind == ArmKind.Wand ? .7f : .9f, .97f, 1.03f, "hero_weapon_" + kind, protectLongTail: true);
         }
 
         void SfxMonsterHit()

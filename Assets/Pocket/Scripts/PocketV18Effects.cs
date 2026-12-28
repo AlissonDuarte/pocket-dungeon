@@ -379,14 +379,13 @@ namespace PocketDungeon
                     StrikeStyle.Rock => "scorch_01",
                     StrikeStyle.Poison => "smoke_04",
                     StrikeStyle.Fire => "scorch_02",
-                    StrikeStyle.Ice => "magic_02",
                     StrikeStyle.Arcane => "magic_05",
                     StrikeStyle.Shockwave => "scorch_01",
                     StrikeStyle.EnemyMelee => "circle_02",
                     _ => "circle_02"
                 };
                 Texture2D fillTex = isMagicStyle
-                    ? RuneTexture()
+                    ? AreaTex()
                     : s.style == StrikeStyle.Poison ? VfxPackTex("circle_02")
                     : s.style == StrikeStyle.Fire ? VfxPackTex("fire_01")
                     : VfxPackTex("circle_03");
@@ -396,7 +395,7 @@ namespace PocketDungeon
                     dia * 1.08f, dia * 1.08f, DiscTexture(), new Color(0.06f, 0.03f, 0.08f, 0.44f), false);
 
                 MakeGroundQuad("RunaBase", root.transform, s.center + Vector3.up * 0.045f,
-                    dia, dia, VfxPackTex(baseName), new Color(c.r * 1.1f, c.g * 1.1f, c.b * 1.1f, 0.56f), true);
+                    dia, dia, s.style == StrikeStyle.Ice ? FrostTex() : VfxPackTex(baseName), new Color(c.r * 1.1f, c.g * 1.1f, c.b * 1.1f, 0.56f), true);
 
                 var fillQuad = MakeGroundQuad("RunaCarga", root.transform, s.center + Vector3.up * 0.07f,
                     dia, dia, fillTex,
@@ -531,12 +530,12 @@ namespace PocketDungeon
             string ringTex = s.style switch
             {
                 StrikeStyle.Fire => "fire_01",
-                StrikeStyle.Ice => "magic_02",
                 StrikeStyle.Poison => "smoke_04",
                 StrikeStyle.Arcane => "magic_05",
                 _ => "circle_03"
             };
-            VfxGroundRing(s.center, s.width * 2.15f, ringTex, detCol, 0.48f);
+            if (s.style == StrikeStyle.Ice) FadeQuad(s.center + Vector3.up * .09f, FrostTex(), detCol * 1.8f, s.width * 2.3f, .7f, .25f);
+            else VfxGroundRing(s.center, s.width * 2.15f, ringTex, detCol, 0.48f);
             VfxRadialSparks(s.center + Vector3.up * 0.35f, Color.Lerp(detCol, Color.white, 0.45f), detCol, s.width > 2.2f ? 18 : 11);
             if (!s.player) VfxEnemyPowerDetonation(s);
             else if (s.style is StrikeStyle.Fire or StrikeStyle.Poison or StrikeStyle.EnemyMelee or StrikeStyle.Shockwave)

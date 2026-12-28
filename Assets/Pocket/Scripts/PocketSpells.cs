@@ -644,7 +644,7 @@ namespace PocketDungeon
             }
             if (spellClock + dt > StormWarmup)
             {
-                FadeQuad(hero.position + Vector3.up * .1f, RuneTexture(), new Color(1.2f, .8f, 2.8f, 1f), 3.2f, StormWarmup + .3f, -.6f);
+                FadeQuad(hero.position + Vector3.up * .1f, SwirlTex(), new Color(1.2f, .8f, 2.8f, 1f), 3.2f, StormWarmup + .3f, -.6f);
                 Sfx("status_freeze", .5f, 1.3f, 1.4f);
             }
             if (spellClock > 0) return;

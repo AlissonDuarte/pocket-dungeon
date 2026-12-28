@@ -38,7 +38,7 @@ namespace PocketDungeon
             Color gold = new Color(1f, .78f, .28f), light = new Color(1f, .95f, .72f);
             Vector3 p = hero.position;
             SpawnEnergyPillar(p, gold, light, 1.1f, 5.5f, 1.5f);
-            FadeQuad(p + Vector3.up * .09f, RuneTexture(), gold * 1.9f, 4.2f, RewardShow, .9f);
+            FadeQuad(p + Vector3.up * .09f, LaurelTex(), gold * 1.9f, 4.2f, RewardShow, .9f);
             SpellBurst(p, gold, 3.2f);
             VfxRadialSparks(p + Vector3.up, gold, light, 30);
             VfxHealBurst(p);

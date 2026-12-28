@@ -22,6 +22,9 @@ namespace PocketDungeon
             public float speed, life, damage;
             public bool pierce, homing;
             public Color color;
+            public string kind;
+            public float size, age, emit;
+            public Transform spin;
             public Action<Opponent> onHit;
             public Action<Vector3> onEnd;
             public readonly HashSet<Opponent> hit = new();
@@ -101,8 +104,9 @@ namespace PocketDungeon
             Sfx("hero_heal", .9f, .98f, 1.05f);
         }
 
-        void Shield(float fraction)
+        void Shield(float fraction, string style = null)
         {
+            if (style != null) shieldStyle = style;
             barrier = Mathf.Max(barrier, MaxNow * fraction);
             VfxShieldAbsorb(hero.position, perfectBlock: false);
         }
@@ -141,22 +145,32 @@ namespace PocketDungeon
             return root;
         }
 
-        TreeShot Bolt(Vector3 direction, float damage, Color color, float size = .34f, float speed = 15f, bool pierce = false, bool homing = false, Vector3? from = null)
+        TreeShot Bolt(Vector3 direction, float damage, Color color, float size = .34f, float speed = 15f, bool pierce = false, bool homing = false, Vector3? from = null, string kind = null)
         {
             var origin = (from ?? hero.position) + Vector3.up * 1.05f;
             var shot = new TreeShot
             {
-                body = Marker("Disparo", origin, color, size), direction = Flat(direction).normalized, speed = speed,
+                body = Marker("Disparo", origin, color, kind == null ? size : 0, kind == null), kind = kind, size = size, direction = Flat(direction).normalized, speed = speed,
                 life = 1.1f, damage = damage, pierce = pierce, homing = homing, color = color
             };
+            if (kind != null)
+            {
+                DressShot(shot);
+                // Os mísseis saem em leque: com luz própria em cada um a tela estoura em branco.
+                if (kind != "arcane")
+                {
+                    var glow = color / Mathf.Max(1f, color.maxColorComponent); glow.a = 1f;
+                    SpellLight(shot.body, origin, glow, 3.5f, 1.6f);
+                }
+            }
             treeShots.Add(shot);
             return shot;
         }
 
-        void Ring(Vector3 centre, Color color, float radius, float life = .45f, float grow = 1.6f)
+        void Ring(Vector3 centre, Texture2D mark, Color color, float radius, float life = .45f, float grow = 1.6f)
         {
             FadeQuad(centre + Vector3.up * .1f, PocketVfxTex.Ring(), color, radius * 1.7f, life, grow);
-            FadeQuad(centre + Vector3.up * .08f, RuneTexture(), color * .8f, radius * 1.5f, life * 1.3f, .2f);
+            FadeQuad(centre + Vector3.up * .08f, mark, color * .8f, radius * 1.5f, life * 1.3f, .2f);
         }
 
         void Beam(Vector3 from, Vector3 to, Color color, float width, float life = .24f)
@@ -178,7 +192,7 @@ namespace PocketDungeon
             {
                 done.Add(target);
                 var at = target.body.position;
-                Beam(from, at, color, .7f);
+                Zap(from + Vector3.up, at + Vector3.up, color);
                 SpellBurst(at, color, 1.1f);
                 Damage(target, damage);
                 var next = FoeNearest(at, 6f, done);
@@ -190,7 +204,7 @@ namespace PocketDungeon
         void Spin(float radius, float damage, Color color)
         {
             VfxWeaponArc(Kind, radius, 360f, true);
-            Ring(hero.position, color, radius, .3f, 2.2f);
+            Ring(hero.position, SlashTex(), color, radius, .3f, 2.2f);
             foreach (var foe in FoesNear(hero.position, radius)) Damage(foe, damage);
             shake = Mathf.Max(shake, .18f);
         }
@@ -208,21 +222,31 @@ namespace PocketDungeon
         void Meteor(Vector3 at, float radius, float damage)
         {
             Schedule(at, forward, radius, 0, .65f, damage, true, false);
-            var rock = Marker("Meteoro", at + new Vector3(2.5f, 9f, 1f), Ink("FF7A2A"), radius * .55f);
+            var rock = MeteorRock(at + new Vector3(2.5f, 9f, 1f), radius * .5f);
             var from = rock.position;
-            float t = 0;
+            float t = 0, puff = 0;
             Zone(.65f, 0, null, dt =>
             {
-                t += dt;
-                if (rock) rock.position = Vector3.Lerp(from, at + Vector3.up * .3f, t / .65f);
-            }, () => { SpellBurst(at, Ink("FF7A2A"), radius * 1.8f); shake = Mathf.Max(shake, .25f); }, rock);
+                t += dt; puff -= dt;
+                if (!rock) return;
+                rock.position = Vector3.Lerp(from, at + Vector3.up * .3f, t / .65f);
+                rock.GetChild(0).Rotate(300f * dt, 100f * dt, 0);
+                if (puff > 0) return;
+                puff = .035f;
+                MeteorFire(rock.position, radius * .5f, (from - at).normalized, 2);
+            }, () =>
+            {
+                FireBurst(at + Vector3.up * .5f, radius * .9f);
+                Debris(at + Vector3.up * .4f, RockMesh(true, 5), 6, 4f, radius * .14f);
+                shake = Mathf.Max(shake, .25f);
+            }, rock);
         }
 
         // Golpe em leque à frente do herói.
-        List<Opponent> Cone(float radius, float degrees, float damage, Color color, bool crit = false)
+        List<Opponent> Cone(float radius, float degrees, float damage, Color color, bool crit = false, Texture2D mark = null)
         {
             VfxWeaponArc(Kind, radius, degrees, true);
-            Ring(hero.position + forward * radius * .5f, color, radius * .6f, .35f);
+            Ring(hero.position + forward * radius * .5f, mark ? mark : SlashTex(), color, radius * .6f, .35f);
             var hit = FoesNear(hero.position, radius)
                 .Where(f => Vector3.Angle(forward, Flat(f.body.position - hero.position)) <= degrees * .5f + 12f).ToList();
             foreach (var foe in hit) Damage(foe, damage, false, crit);
@@ -230,17 +254,16 @@ namespace PocketDungeon
             return hit;
         }
 
-        void Blast(Vector3 at, float radius, float damage, Color color, Action<Opponent> each = null)
+        void Blast(Vector3 at, float radius, float damage, Color color, Action<Opponent> each = null, Texture2D mark = null)
         {
-            SpellBurst(at, color, radius * 1.3f); Ring(at, color * 2.2f, radius, .45f);
+            SpellBurst(at, color, radius * 1.3f); Ring(at, mark ? mark : ImpactTex(), color * 2.2f, radius, .45f);
             shake = Mathf.Max(shake, .22f);
             foreach (var foe in FoesNear(at, radius)) { Damage(foe, damage); each?.Invoke(foe); }
         }
 
         void Lightning(Vector3 at, Color color)
         {
-            FadeOrientedQuad("Relampago", at + Vector3.up * 2.4f, Quaternion.Euler(90f, 0, 0), new Vector3(.9f, 1f, 4.8f),
-                SpearLanceTexture(), true, color, .22f, .2f);
+            Zap(at + new Vector3(.6f, 6.5f, .2f), at + Vector3.up * .2f, color, .3f, .26f);
             SpellBurst(at, color, 1.4f);
         }
 
@@ -358,11 +381,11 @@ namespace PocketDungeon
                     Sfx("hero_charge", .7f, .62f, .7f);
                     for (int i = b ? -1 : 0; i <= (b ? 1 : 0); i++)
                     {
-                        var shot = Bolt(Quaternion.Euler(0, i * 18f, 0) * forward, sp * (b ? 1.3f : 2.4f), shade, .6f, 15f, false, true);
+                        var shot = Bolt(Quaternion.Euler(0, i * 18f, 0) * forward, sp * (b ? 1.3f : 2.4f), shade, .6f, 12f, false, true, null, "shadow");
                         shot.onHit = foe =>
                         {
                             Restore(a ? .08f : .04f);
-                            if (foe.body) Beam(foe.body.position, hero.position, color * 2f, .35f, .25f);
+                            if (foe.body) SoulReturn(foe.body.position);
                             if (foe.body) SpellBurst(foe.body.position, Ink("B07CF0"), 1.4f);
                         };
                     }
@@ -415,8 +438,8 @@ namespace PocketDungeon
                     action = 4; actionTime = .55f; invincible = .9f; landed = false;
                     dash = forward; PlayHero("Charge", 1.6f, true);
                     if (b) Shield(.2f);
-                    Zone(.55f, .08f, () => Ring(hero.position, color, 1.8f, .3f), null,
-                        a ? () => Blast(hero.position, 3.2f, SpellPower * 1.6f, color) : null);
+                    Zone(.55f, .08f, () => Ring(hero.position, SlashTex(), color, 1.8f, .3f), null,
+                        a ? () => Blast(hero.position, 3.2f, SpellPower * 1.6f, color, mark: CrackTex()) : null);
                     break;
                 case "golpeamplo":
                     Sfx("hero_charge", .8f, 1.1f, 1.18f);
@@ -454,12 +477,12 @@ namespace PocketDungeon
                     invincible = Mathf.Max(invincible, .6f);
                     PlayHero("Charge", 1.6f, true);
                     float wide = a ? 5f : 3.5f;
-                    Blast(hero.position, wide, sp * 2.4f, color, foe => ApplyFoeStun(foe, (foe.boss ? .4f : 1.2f) * (a ? 1.6f : 1f)));
+                    Blast(hero.position, wide, sp * 2.4f, color, foe => ApplyFoeStun(foe, (foe.boss ? .4f : 1.2f) * (a ? 1.6f : 1f)), CrackTex());
                     VfxHammerCrater(hero.position, wide - .5f);
                     if (b)
                     {
                         var spot = hero.position;
-                        Zone(.5f, 0, null, null, () => { Blast(spot, 4f, SpellPower * 1.8f, color); VfxHammerCrater(spot, 3.5f); });
+                        Zone(.5f, 0, null, null, () => { Blast(spot, 4f, SpellPower * 1.8f, color, mark: CrackTex()); VfxHammerCrater(spot, 3.5f); });
                     }
                     break;
                 }
@@ -472,7 +495,7 @@ namespace PocketDungeon
                     Shield(a ? .4f : .25f);
                     if (b) foreach (var foe in FoesNear(centre, 4.5f)) ApplyFoeStun(foe, foe.boss ? .8f : 2.2f);
                     VfxSpecialBurst(centre, Ink("FFE57A"), Ink("C79C6E"), 3f);
-                    Zone(avatarTime, .6f, () => Ring(hero.position, Hdr("FFB347", 1.8f), 1.6f, .55f, .7f));
+                    Zone(avatarTime, .6f, () => Ring(hero.position, ThornTex(), Hdr("FFB347", 1.8f), 1.6f, .55f, .7f));
                     break;
                 }
                 case "pancada":
@@ -483,14 +506,13 @@ namespace PocketDungeon
                 case "trovoada":
                     Sfx("hero_charge", 1f, .7f, .76f);
                     VfxHammerCrater(centre, a ? 5f : 3.5f);
-                    Blast(centre, a ? 6f : 4.2f, sp * 1.4f, Ink("CFE6FF"), foe => ApplyFoeSlow(foe, 3.5f));
-                    if (b) Zone(1f, 0, null, null, () => Blast(centre, 4.2f, SpellPower * 1.2f, Ink("CFE6FF"), foe => ApplyFoeSlow(foe, 3.5f)));
+                    Blast(centre, a ? 6f : 4.2f, sp * 1.4f, Ink("CFE6FF"), foe => ApplyFoeSlow(foe, 3.5f), CrackTex());
+                    if (b) Zone(1f, 0, null, null, () => Blast(centre, 4.2f, SpellPower * 1.2f, Ink("CFE6FF"), foe => ApplyFoeSlow(foe, 3.5f), CrackTex()));
                     break;
                 case "refletir":
                     Sfx("hero_shield", 1f, 1.1f, 1.16f);
                     guardTime = b ? 8f : 5f; guardReduce = .3f; guardReflect = a ? 1.6f : .8f;
-                    Ring(centre, color, 2f, .7f, .2f);
-                    Zone(guardTime, .5f, () => Ring(hero.position, Hdr("CFE6FF", 1.8f), 1.2f, .5f, .2f));
+                    shieldStyle = "mirror"; shieldHit = .25f;
                     break;
                 case "muralha":
                     Sfx("hero_shield", 1f, .8f, .86f);
@@ -512,11 +534,13 @@ namespace PocketDungeon
                     if (balls == 3) damage *= .65f;
                     for (int i = 0; i < balls; i++)
                     {
-                        var ball = Bolt(Quaternion.Euler(0, (i - (balls - 1) * .5f) * 24f, 0) * forward, 0, flame, size, big ? 8f : 13f);
+                        var ball = Bolt(Quaternion.Euler(0, (i - (balls - 1) * .5f) * 24f, 0) * forward, 0, flame, size, big ? 8f : 11f, false, false, null, "fire");
                         ball.life = big ? 1.6f : 1.1f;
                         ball.onEnd = at =>
                         {
-                            Blast(at, radius, damage, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 3f));
+                            Blast(at, radius, damage, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 3f), FlameTex());
+                            FireBurst(at + Vector3.up * .7f, radius * .75f);
+                            Debris(at + Vector3.up * .6f, RockMesh(true, 5), big ? 9 : 5, radius * 1.3f, size * .25f);
                             if (big && b)
                                 for (int k = 0; k < 6; k++)
                                     FirePatch(k == 0 ? at : at + Quaternion.Euler(0, k * 72f, 0) * Vector3.forward * 1.8f, SpellPower * .45f);
@@ -531,13 +555,12 @@ namespace PocketDungeon
                     float wide = b ? 3.8f : 2.6f;
                     void Erupt()
                     {
-                        for (int i = 0; i < 5; i++)
-                            FadeQuad(at + Vector3.up * (.5f + i * .8f), PocketFx.SoftDot(), Hdr("FF7A2A", 2.6f), 3.2f - i * .3f, .6f, .2f);
-                        Blast(at, wide, SpellPower * 2.4f, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 4f));
+                        FlamePillar(at, wide);
+                        Blast(at, wide, SpellPower * 2.4f, Ink("FF7A2A"), foe => ApplyFoeBurn(foe, 4f), FlameTex());
                         for (int i = 0; i < 5; i++)
                             FirePatch(i == 0 ? at : at + Quaternion.Euler(0, i * 90f, 0) * Vector3.forward * wide * .46f, SpellPower * .3f);
                     }
-                    Ring(at, flame, wide, .5f, -.4f);
+                    Ring(at, FlameTex(), flame, wide, .5f, -.4f);
                     Zone(.45f, 0, null, null, Erupt);
                     if (a) Zone(1.2f, 0, null, null, Erupt);
                     break;
@@ -545,41 +568,28 @@ namespace PocketDungeon
                 case "meteoro":
                 {
                     Sfx("hero_charge", 1f, .6f, .66f);
-                    var at = AimSpot(11f, 5f);
-                    Schedule(at, forward, 4.5f, 0, 1.1f, sp * (a ? 9f : 6f), true, false);
-                    var rock = Marker("Meteoro", at + new Vector3(3f, 12f, 1.5f), Ink("FF5A1E"), 2.4f);
-                    var from = rock.position;
-                    float t = 0, puff = 0;
-                    Zone(1.1f, 0, null, dt =>
-                    {
-                        t += dt; puff -= dt;
-                        if (!rock) return;
-                        rock.position = Vector3.Lerp(from, at + Vector3.up, t / 1.1f);
-                        if (puff > 0) return;
-                        puff = .05f;
-                        FadeQuad(rock.position, PocketFx.SoftDot(), flame, 3f, .5f, -.4f);
-                    }, () =>
-                    {
-                        SpellBurst(at, Ink("FF7A2A"), 8f); Ring(at, flame, 5f, .8f, 1.8f);
-                        FadeFlashLight(at + Vector3.up * 2f, Ink("FF7A2A"), 14f, 7f, .6f);
-                        shake = Mathf.Max(shake, .6f);
-                        foreach (var foe in FoesNear(at, 4.5f)) ApplyFoeBurn(foe, 4f);
-                        if (b) Repeat(3, .35f, i => Meteor(at + Quaternion.Euler(0, i * 120f, 0) * forward * 2.8f, 2.4f, SpellPower * 1.8f));
-                    }, rock);
+                    var target = FoeNearest(centre, 11f);
+                    var way = target != null ? Flat(target.body.position - centre).normalized : forward;
+                    float gap = target != null ? Distance(target.body.position, centre) : 6f;
+                    // Cai antes do alvo, para rolar por cima dele.
+                    var at = centre + way * Mathf.Clamp(gap - 2.6f, 1.8f, 7f);
+                    float size = a ? 2.5f : 1.9f;
+                    RollingMeteor(at, way, size, 1f, sp * (a ? 6f : 4f), sp * (a ? 6f : 4f));
+                    if (b) Zone(1.6f, 0, null, null, () => Repeat(3, .35f, i => Meteor(at + Quaternion.Euler(0, (i - 1) * 55f, 0) * way * 3.6f, 2.4f, SpellPower * 1.8f)));
                     break;
                 }
                 case "nova":
                 {
                     Sfx("status_stun", .9f, 1.15f, 1.22f);
-                    Ring(centre, ice, 4f, .6f, 2f); SpellBurst(centre, Ink("9ADCFF"), 4.5f);
+                    Ring(centre, FrostTex(), ice, 4f, .6f, 2f); FrostNova(centre, 4f);
                     var frozen = FoesNear(centre, 4f);
-                    foreach (var foe in frozen) { Damage(foe, sp * .9f); ApplyFoeStun(foe, (foe.boss ? 1.2f : 2.6f) * (a ? 1.7f : 1f)); ApplyFoeSlow(foe, 4f); }
+                    foreach (var foe in frozen) { IceTomb(foe, a ? 4.3f : 2.5f); Damage(foe, sp * .9f); ApplyFoeStun(foe, (foe.boss ? 1.2f : 2.6f) * (a ? 1.7f : 1f)); ApplyFoeSlow(foe, 4f); }
                     Zone(a ? 4.4f : 2.6f, 0, null, null, () =>
                     {
                         foreach (var foe in frozen.Where(f => f.hp > 0 && f.body))
                         {
                             var at = foe.body.position;
-                            SpellBurst(at, Ink("CFEFFF"), 2f);
+                            IceBurst(at + Vector3.up * .9f, 1.4f);
                             foreach (var other in FoesNear(at, 2f)) Damage(other, SpellPower * (b ? 3f : 1f));
                         }
                     });
@@ -592,8 +602,7 @@ namespace PocketDungeon
                     for (int i = 0; i < count; i++)
                     {
                         var way = Quaternion.Euler(0, (i - (count - 1) * .5f) * 20f, 0) * forward;
-                        var lance = Bolt(way, sp * 2f, ice, .36f, 22f, true);
-                        Beam(centre, centre + way * 10f, ice, .45f);
+                        var lance = Bolt(way, sp * 2f, ice, .42f, 16f, true, false, null, "ice");
                         lance.onHit = foe =>
                         {
                             if (foe.stun > 0 || foe.slow > 0) Damage(foe, SpellPower * 1.6f, false, true);
@@ -606,11 +615,11 @@ namespace PocketDungeon
                 case "barreira":
                     Sfx("status_stun", .8f, 1.3f, 1.38f);
                     CastGrimoireBarrier(Ink("9ADCFF"));
-                    Shield(a ? .6f : .35f);
+                    Shield(a ? .6f : .35f, "ice");
                     glacialTime = 6f;
                     Zone(6f, .4f, () =>
                     {
-                        Ring(hero.position, ice, b ? 3.2f : 1.5f, .45f, .2f);
+                        if (b) Ring(hero.position, FrostTex(), ice, 3.2f, .45f, .2f);
                         foreach (var foe in FoesNear(hero.position, b ? 3.4f : 1.7f)) ApplyFoeStun(foe, foe.boss ? .4f : 1.4f);
                     });
                     break;
@@ -619,14 +628,10 @@ namespace PocketDungeon
                     Sfx("status_stun", 1f, .8f, .86f);
                     var at = AimSpot(10f, 4f);
                     float wide = a ? 6f : 4f;
+                    Blizzard(at, wide, 6f, b);
                     Zone(6f, .4f, () =>
                     {
-                        Ring(at, ice, wide, .6f, .2f);
-                        for (int i = 0; i < 9; i++)
-                        {
-                            var p = at + Quaternion.Euler(0, UnityEngine.Random.value * 360f, 0) * Vector3.forward * UnityEngine.Random.Range(0, wide - .2f);
-                            FadeQuad(p + Vector3.up * UnityEngine.Random.Range(.3f, 2.8f), PocketFx.SoftDot(), ice, .36f, .45f, -.6f);
-                        }
+                        Ring(at, FrostTex(), ice, wide, .6f, .2f);
                         foreach (var foe in FoesNear(at, wide)) { Damage(foe, SpellPower * (b ? .8f : .4f), true); ApplyFoeSlow(foe, 1.5f); }
                     });
                     break;
@@ -634,7 +639,7 @@ namespace PocketDungeon
                 case "misseis":
                     Repeat(a ? 9 : 5, .1f, i =>
                     {
-                        var missile = Bolt(Quaternion.Euler(0, (i - (a ? 4 : 2)) * (a ? 16f : 22f), 0) * forward, SpellPower * (b ? 1.05f : .6f), arc, .26f, 15f, false, true);
+                        var missile = Bolt(Quaternion.Euler(0, (i - (a ? 4 : 2)) * (a ? 16f : 22f), 0) * forward, SpellPower * (b ? 1.05f : .6f), arc, .26f, 13f, false, true, null, "arcane");
                         missile.life = 1.4f;
                         Sfx("hero_dodge", .5f, 1.45f, 1.6f);
                     });
@@ -645,20 +650,25 @@ namespace PocketDungeon
                     var from = hero.position;
                     Leap(5.5f);
                     invincible = Mathf.Max(invincible, .6f);
-                    Beam(from, hero.position, arc, 1.1f, .35f);
-                    Zone(.35f, 0, null, null, () => Blast(from, 3f, SpellPower * 1.5f, Ink("8C5BFF")));
-                    if (a) Blast(hero.position, 3f, SpellPower * 1.5f, Ink("8C5BFF"));
+                    Zap(from + Vector3.up, hero.position + Vector3.up, arc, .35f, .3f);
+                    Shockwave(from, new Color(1.3f, .8f, 2.8f, 1f), 3f);
+                    Zone(.35f, 0, null, null, () => Blast(from, 3f, SpellPower * 1.5f, Ink("8C5BFF"), mark: SwirlTex()));
+                    if (a) Blast(hero.position, 3f, SpellPower * 1.5f, Ink("8C5BFF"), mark: SwirlTex());
                     if (b) Shield(.25f);
                     break;
                 }
                 case "explosao":
                     Sfx("hero_charge", 1f, 1.25f, 1.32f);
-                    void Wave(float damage) => Blast(centre, 4f, damage, Ink("8C7BFF"),
-                        foe => { if (foe.hp > 0 && !foe.boss) foe.push = Flat(foe.body.position - centre).normalized * 12f; });
+                    void Wave(float damage)
+                    {
+                        Shockwave(centre, new Color(1.3f, .8f, 2.8f, 1f), 4.2f);
+                        Blast(centre, 4f, damage, Ink("8C7BFF"),
+                            foe => { if (foe.hp > 0 && !foe.boss) foe.push = Flat(foe.body.position - centre).normalized * 12f; }, SwirlTex());
+                    }
                     if (a)
                     {
                         Pull(centre, 7f, 14f);
-                        Ring(centre, arc, 6f, .4f, -.6f);
+                        Ring(centre, SwirlTex(), arc, 6f, .4f, -.6f);
                         Zone(.4f, 0, null, null, () => Wave(SpellPower * 2.2f));
                     }
                     else Wave(sp * 2.2f);
@@ -667,14 +677,14 @@ namespace PocketDungeon
                 case "orbe":
                 {
                     Sfx("scene_bell_A", .85f, .75f, .8f);
-                    var orb = Bolt(forward, 0, arc, a ? 1.9f : 1.3f, 4f, true);
+                    var orb = Bolt(forward, 0, arc, a ? 1.9f : 1.3f, 4f, true, false, null, "orb");
                     orb.life = 2.8f;
-                    if (b) orb.onEnd = at => Blast(at, 4f, SpellPower * 2.5f, Ink("8C7BFF"));
+                    if (b) orb.onEnd = at => Blast(at, 4f, SpellPower * 2.5f, Ink("8C7BFF"), mark: SwirlTex());
                     Zone(2.8f, .25f, () =>
                     {
                         if (!orb.body) return;
                         var at = orb.body.position - Vector3.up * 1.05f;
-                        Ring(at, arc, 2.2f, .3f, .4f);
+                        Ring(at, SwirlTex(), arc, 2.2f, .3f, .4f);
                         Pull(at, a ? 4.5f : 3f, a ? 6f : 3f);
                         foreach (var foe in FoesNear(at, a ? 3.2f : 2.2f)) Damage(foe, SpellPower * .55f);
                     });
@@ -686,8 +696,8 @@ namespace PocketDungeon
                 {
                     Sfx("hero_charge", .9f, 1.45f, 1.55f);
                     var target = FoeNearest(centre, 10f);
-                    if (target == null) { Beam(centre, centre + forward * 7f, bolt, .6f); break; }
-                    Beam(centre, target.body.position, bolt, .8f);
+                    if (target == null) { Zap(centre + Vector3.up, centre + forward * 7f + Vector3.up, bolt); break; }
+                    Zap(centre + Vector3.up, target.body.position + Vector3.up, bolt);
                     Lightning(target.body.position, bolt);
                     Damage(target, sp * (a ? 3.7f : 2.3f));
                     if (b)
@@ -698,7 +708,7 @@ namespace PocketDungeon
                             var other = FoeNearest(target.body.position, 6f, done);
                             if (other == null) break;
                             done.Add(other);
-                            Beam(target.body.position, other.body.position, bolt, .6f);
+                            Zap(target.body.position + Vector3.up, other.body.position + Vector3.up, bolt);
                             Damage(other, sp * 1.4f);
                         }
                     }
@@ -708,7 +718,7 @@ namespace PocketDungeon
                 {
                     Sfx("hero_charge", .9f, 1.35f, 1.45f);
                     var first = FoeNearest(centre, 10f);
-                    if (first == null) { Beam(centre, centre + forward * 6f, bolt, .6f); break; }
+                    if (first == null) { Zap(centre + Vector3.up, centre + forward * 6f + Vector3.up, bolt); break; }
                     Chain(centre, first, a ? 10 : 6, sp * 1.35f, bolt, b ? 1.4f : 0);
                     break;
                 }
@@ -751,7 +761,7 @@ namespace PocketDungeon
                 case "lobo":
                     Sfx("hero_dodge", 1f, .6f, .66f);
                     SpiritWolf(a ? 16f : 10f, 90f, a ? .9f : .55f);
-                    if (b) { Ring(centre, bolt, 4f, .5f, 2f); foreach (var foe in FoesNear(centre, 4f)) ApplyFoeStun(foe, foe.boss ? .6f : 2f); }
+                    if (b) { Ring(centre, ImpactTex(), bolt, 4f, .5f, 2f); foreach (var foe in FoesNear(centre, 4f)) ApplyFoeStun(foe, foe.boss ? .6f : 2f); }
                     break;
                 case "ferais":
                     Sfx("hero_charge", 1f, .6f, .66f);
@@ -762,15 +772,14 @@ namespace PocketDungeon
                     break;
                 case "choque":
                     Sfx("status_stun", .9f, 1.05f, 1.12f);
-                    for (int i = b ? -5 : -2; i <= (b ? 5 : 2); i++)
-                        Beam(centre, centre + Quaternion.Euler(0, i * 20f, 0) * forward * 4.5f, ice, .5f, .35f);
-                    foreach (var foe in Cone(4.5f, b ? 220f : 100f, sp * 1.6f, ice)) { ApplyFoeStun(foe, (foe.boss ? .6f : 1.8f) * (a ? 1.8f : 1f)); ApplyFoeSlow(foe, 3f); }
+                    FrostWave(centre, forward, b ? 220f : 100f, 4.5f);
+                    foreach (var foe in Cone(4.5f, b ? 220f : 100f, sp * 1.6f, ice, mark: FrostTex())) { ApplyFoeStun(foe, (foe.boss ? .6f : 1.8f) * (a ? 1.8f : 1f)); ApplyFoeSlow(foe, 3f); }
                     break;
                 case "onda":
                     TreeHeal(a ? .4f : .25f);
                     if (b) Blast(centre, 3.8f, sp * 1.2f, Ink("5FD8FF"),
-                        foe => { if (foe.hp > 0 && !foe.boss) foe.push = Flat(foe.body.position - centre).normalized * 11f; });
-                    Ring(centre, water, 2.2f, .6f, 1.2f);
+                        foe => { if (foe.hp > 0 && !foe.boss) foe.push = Flat(foe.body.position - centre).normalized * 11f; }, SwirlTex());
+                    Ring(centre, SwirlTex(), water, 2.2f, .6f, 1.2f);
                     break;
                 case "totemcura":
                     Sfx("hero_heal", 1f, .92f, 1f);
@@ -782,7 +791,9 @@ namespace PocketDungeon
                     CastGrimoireBarrier(Ink("8FCB4A"));
                     Shield(a ? .5f : .25f);
                     if (b) foreach (var foe in FoesNear(centre, 4f)) ApplyFoeStun(foe, foe.boss ? .7f : 2.4f);
-                    Zone(10f, 1f, () => { Restore(.02f); Ring(hero.position, Hdr("8FCB4A", 1.6f), 1.2f, .5f, .4f); });
+                    shieldStyle = "earth"; shieldHit = .25f;
+                    Debris(centre + Vector3.up * .2f, RockMesh(false, 4), 10, 3.5f, .34f);
+                    Zone(10f, 1f, () => Restore(.02f));
                     break;
                 case "curacadeia":
                 {
@@ -848,7 +859,7 @@ namespace PocketDungeon
                 var next = s.body.position + s.direction * (s.speed * dt);
                 bool wall = ConstructionBlocks(s.body.position, next, .15f);
                 s.body.position = next;
-                FadeQuad(next, PocketFx.SoftDot(), s.color, .55f, .16f, -.5f);
+                ShotTrail(s, dt);
                 bool stop = wall || s.life <= 0;
                 foreach (var foe in FoesNear(next, .35f))
                 {
@@ -859,6 +870,8 @@ namespace PocketDungeon
                 }
                 if (!stop) continue;
                 treeShots.Remove(s);
+                if (s.kind == "ice") IceBurst(s.body.position, .8f);
+                else if (s.kind == "shadow") { for (int k = 0; k < 12; k++) Puff(PShade, s.body.position + Jitter(.5f), Jitter(2f)); Shockwave(s.body.position - Vector3.up, new Color(1.4f, .2f, 2.4f, 1f), .9f, .3f); }
                 s.onEnd?.Invoke(s.body.position - Vector3.up * 1.05f);
                 Destroy(s.body.gameObject);
             }

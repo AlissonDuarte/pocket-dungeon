@@ -107,7 +107,7 @@ namespace PocketDungeon
                 else if (kind == (int)ArmKind.Staff)
                 {
                     HeroHit(); hitStop = 0;
-                    for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
+                    SpellFrame(dt); yield return null;
                     Still(folder, $"arsenal_golpe_{kind}_voo");
                     for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
                     Still(folder, $"arsenal_golpe_{kind}");
@@ -127,6 +127,29 @@ namespace PocketDungeon
                     Still(folder, $"arsenal_golpe_{kind}");
                 }
             }
+
+            // Sequência quadro a quadro dos golpes de martelo, lança e alabarda.
+            foreach (int kind in new[] { 2, 4, 5 })
+                for (int step = 0; step < 3; step++)
+                {
+                    journal.arm = Wares.Find(w => w.kind == kind && w.tier == 1).id; journal.shield = "";
+                    SpellScene(0); spellClock = 0;
+                    forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
+                    foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
+                    foes.Clear();
+                    for (int i = 0; i < 8; i++) { SpellFrame(dt); yield return null; }
+                    var (hit, total) = AttackBeat((ArmKind)kind, step);
+                    PlayWeaponAttackAnimation((ArmKind)kind, step, 1f, total, hit);
+                    for (int i = 1; i <= 8; i++)
+                    {
+                        float until = i <= 5 ? hit * i / 5f : hit + (total - hit) * (i - 5) / 3.2f;
+                        while (heroPose.active && heroPose.U < (i <= 5 ? i / 5f : 1f + (i - 5) / 3.2f) - .02f) { SpellFrame(dt * .5f); yield return null; }
+                        ClearUI(); view.fieldOfView = 40;
+                        view.transform.position = hero.position + new Vector3(.7f, 4.2f, -6.4f);
+                        view.transform.LookAt(hero.position + new Vector3(.5f, .9f, 0));
+                        Still(folder, $"seq_{kind}_{step}_{i}");
+                    }
+                }
 
             // Captura dedicada: Arco com Espada de Brasa (flecha 3D em chamas, horizontal, sem orbe, cravando e queimando)
             journal.arm = "6:Arco Dourado"; journal.shield = "";
@@ -209,6 +232,65 @@ namespace PocketDungeon
             for (int i = 0; i < 4; i++) yield return null;
             Still(folder, "arsenal_guardia_tela");
             journal.heroine = false;
+
+            // Marcas de chão: cada textura solta e os efeitos em cena.
+            foreach (var mark in new[] { CrackTex(), ImpactTex(), ShardTex(), ThornTex(), SurgeTex(), AreaTex(), FlameTex(), FrostTex(), SwirlTex(), HexTex(), SlashTex(), LaurelTex(), PoolTex() })
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, mark.name + ".png"), mark.EncodeToPNG());
+            journal.arm = "0:Espada de Aço"; journal.shield = "";
+            var scenes = new (string name, int frames, System.Action act)[]
+            {
+                ("entrada", 9, () => TriggerEnemyEntrance(foes[2])),
+                ("aura", 60, () => TriggerEnemyEntrance(foes[2])),
+                ("fase", 8, () => { foes[2].boss = true; TriggerBossPhaseVfx(foes[2]); }),
+                ("morte", 9, () => { foes[2].boss = true; VfxDramaticDeath(foes[2]); }),
+                ("area", 14, () => Schedule(hero.position + forward * 2.5f, forward, 2.6f, 0, .6f, 1f, true, false)),
+                ("corte", 4, () => CastPower("mortal", 0, Hdr("C79C6E"))),
+                ("fogo", 8, () => CastPower("coluna", 0, Hdr("FF8A3D"))),
+                ("gelo", 6, () => CastPower("nova", 0, Hdr("9ADCFF"))),
+                ("escudo", 5, () => CastPower("refletir", 0, Hdr("CFE6FF"))),
+                ("arcano", 5, () => CastPower("explosao", 0, Hdr("C79BEA"))),
+                ("louros", 12, () => ShowRewardFx()),
+            };
+            foreach (var scene in scenes)
+            {
+                SpellScene(0);
+                ResetTreePowers();
+                for (int i = 0; i < 40; i++) { SpellFrame(dt); UpdateTreePowers(dt); yield return null; }
+                scene.act();
+                for (int i = 0; i < scene.frames; i++) { SpellFrame(dt); UpdateTreePowers(dt); yield return null; }
+                Still(folder, "chao_" + scene.name);
+            }
+            // Habilidades 3D: cada uma em dois ou três momentos.
+            journal.arm = "7:Cajado Astral"; journal.shield = "";
+            foreach (var (id, path, shots) in new[] {
+                ("bola", 0, new[] { 7, 12, 22 }), ("pirobola", 2, new[] { 10, 22, 50 }), ("meteoro", 0, new[] { 31, 36, 42 }),
+                ("coluna", 0, new[] { 14, 22, 34 }), ("nevasca", 2, new[] { 25, 55, 90 }), ("nova", 0, new[] { 6, 14, 40 }),
+                ("choque", 0, new[] { 4, 10, 20 }), ("lanca", 1, new[] { 6, 11, 18 }), ("toque", 2, new[] { 7, 14, 30 }),
+                ("misseis", 0, new[] { 8, 15, 24 }), ("orbe", 0, new[] { 12, 30, 50 }), ("explosao", 0, new[] { 3, 8, 14 }),
+                ("raio", 2, new[] { 2, 5, 8 }), ("barreira", 0, new[] { 8, 30, 60 }), ("escudoterra", 0, new[] { 8, 30, 60 }),
+                ("muralha", 0, new[] { 8, 30, 60 }), ("refletir", 0, new[] { 8, 30, 60 }) })
+            {
+                SpellScene(0); ResetTreePowers(); barrier = 0; spellClock = 0;
+                foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
+                foes.Clear();
+                forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
+                foreach (var offset in new[] { new Vector3(4.2f, 0, 0), new Vector3(5.8f, 0, 1.3f), new Vector3(6.4f, 0, -1.1f) })
+                {
+                    Spawn("guerreiro", hero.position + offset);
+                    var f = foes[foes.Count - 1];
+                    f.stun = 30; f.rest = 99; f.emerge = 0; f.hp = f.max = 999999;
+                    f.body.rotation = Quaternion.LookRotation(Vector3.left);
+                }
+                for (int i = 0; i < 40; i++) { SpellFrame(dt); yield return null; }
+                CastPower(id, path, Hdr("FFE57A"));
+                int frame = 0;
+                for (int n = 0; n < shots.Length; n++)
+                {
+                    for (; frame < shots[n]; frame++) { SpellFrame(dt); yield return null; }
+                    Still(folder, $"fx_{id}_{n}");
+                }
+            }
+            ResetTreePowers(); barrier = 0;
             view.targetTexture = null;
             Debug.Log("POCKET ARSENAL OK");
             Application.Quit();

@@ -30,7 +30,7 @@ namespace PocketDungeon
         readonly HashSet<int> delivered = new();
         readonly Vector3[] mapBounds = new Vector3[2];
         int selectedBook, difficulty, currentArea, fighting = -1, wave, combo, mode;
-        float time, health, maxHealth, special, cooldown, dodgeDelay, actionTime, attackTime, comboTime, invincible;
+        float time, health, maxHealth, special, cooldown, dodgeDelay, actionTime, attackTime, attackRest, comboTime, invincible;
         float hazardClock, areaClock, statusClock, fogDistance, poison, chill, barrier;
         Vector3 forward = Vector3.forward, dash, cameraVelocity;
         Vector2 touchMove;
@@ -249,7 +249,7 @@ namespace PocketDungeon
         }
         void skillTimerReset()
         {
-            cooldown=dodgeDelay=actionTime=attackTime=comboTime=invincible=hazardClock=areaClock=poison=chill=barrier=0;
+            cooldown=dodgeDelay=actionTime=attackTime=attackRest=comboTime=invincible=hazardClock=areaClock=poison=chill=barrier=0;
             puzzleArea=-1;plateOrder=null;rideDuration=0;rideVehicle=null;pullTime=0;
             radiant=steelWindow=shadowCrit=healClock=0;skillsCast=steelStacks=0;glacial=false;
             sinkTime = 0; heroMomentum = Vector3.zero;

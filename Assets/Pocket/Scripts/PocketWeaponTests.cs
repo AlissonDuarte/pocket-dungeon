@@ -91,7 +91,7 @@ namespace PocketDungeon
 
             // Golpes à distância e leves com VFX em camadas (núcleo, gêmeo escuro, rastro triplo preservado, clarão e explosão).
             spell = 0;
-            foreach (string rangedId in new[] { "6:Arco Longo", "7:Cajado do Bosque", "8:Varinha Gélida" })
+            foreach (string rangedId in new[] { "6:Arco Longo", "8:Varinha Gélida" })
             {
                 runArm = rangedId; RefreshHeroWeapons();
                 int fades0 = fades.Count, shots0 = shots.Count;
@@ -108,6 +108,14 @@ namespace PocketDungeon
                 check(trailGo != null && !shot.head.gameObject.activeSelf && !shot.wideTrail.emitting,
                     $"{rangedId}: rastro permanece visível no impacto sem sumir instantaneamente");
             }
+
+            // Cajado: raio instantâneo, sem projétil.
+            runArm = "7:Cajado do Bosque"; RefreshHeroWeapons();
+            dummy.hp = dummy.max = 500f; dummy.body.position = hero.position + forward * 2.5f;
+            int staffShots = shots.Count;
+            combo = 0; HeroHit();
+            check(shots.Count == staffShots && dummy.hp < 500f, "Cajado: raio acerta o inimigo na hora, sem orbe");
+            check(FindObjectsByType<PocketBolt>(FindObjectsSortMode.None).Length > 0, "Cajado: relâmpago visível");
 
             foreach (string meleeId in new[] { "3:Adagas de Prata", "4:Lança Gélida", "9:Garras de Ferro" })
             {

@@ -86,7 +86,7 @@ namespace PocketDungeon
 
             // Círculo rúnico de conjuração na frente do herói + feixe em 4 camadas (gêmeo escuro + corpo ciano + núcleo branco + anéis).
             FadeOrientedQuad("AlvorecerSelo", start + dir * .75f, look * Quaternion.Euler(90f, 0f, 0f),
-                new Vector3(2.4f, 1f, 2.4f), RuneTexture(), true, tint * 2.5f, .42f, 1.4f);
+                new Vector3(2.4f, 1f, 2.4f), SwirlTex(), true, tint * 2.5f, .42f, 1.4f);
             FadeOrientedQuad("AlvorecerSombra", mid - Vector3.up * .06f, look,
                 new Vector3(2.05f, 1f, len), SpearLanceTexture(), false, new Color(.02f, .06f, .16f, .88f), .46f, .25f);
             FadeOrientedQuad("AlvorecerFeixe", mid, look,
@@ -129,23 +129,8 @@ namespace PocketDungeon
             prismBarrierRoot.SetParent(world, false);
             prismBarrierRoot.position = hero.position;
 
-            // 6 painéis hexagonais translúcidos em volta do herói + anel rúnico no piso.
-            var hexMat = new Material(PocketFx.Mat(true, PocketVfxTex.Ring(), "prism_hex"));
-            hexMat.SetColor("_BaseColor", new Color(.55f, 1.75f, 2.85f, .88f));
-            for (int i = 0; i < 6; i++)
-            {
-                float ang = i * 60f * Mathf.Deg2Rad;
-                var panel = new GameObject("Hex_" + i, typeof(MeshFilter), typeof(MeshRenderer));
-                panel.transform.SetParent(prismBarrierRoot, false);
-                panel.transform.localPosition = new Vector3(Mathf.Sin(ang) * 1.32f, 1.02f, Mathf.Cos(ang) * 1.32f);
-                panel.transform.localRotation = Quaternion.Euler(90f, i * 60f, 0f);
-                panel.transform.localScale = new Vector3(1.18f, 1f, 1.45f);
-                panel.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
-                var r = panel.GetComponent<MeshRenderer>();
-                r.sharedMaterial = hexMat;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
+            // O visual é a cúpula 3D de UpdateShieldVfx, em volta do herói.
+            shieldHit = .25f;
             SpellBurst(hero.position, tint, 2.8f);
             // Repulsão imediata de inimigos colados ao erguer a barreira.
             foreach (var foe in foes.ToArray())
@@ -170,7 +155,7 @@ namespace PocketDungeon
             root.SetParent(world, false);
             root.position = center;
 
-            FadeQuad(center + Vector3.up * .08f, RuneTexture(), new Color(.48f, 2.25f, .96f, .92f), radius * 2.15f, 5.1f, .05f);
+            FadeQuad(center + Vector3.up * .08f, HexTex(), new Color(.48f, 2.25f, .96f, .92f), radius * 2.15f, 5.1f, .05f);
             FadeQuad(center + Vector3.up * .10f, PocketVfxTex.Ring(), new Color(.85f, 2.65f, 1.25f, .96f), radius * 1.95f, 5.0f, .04f);
 
             Color[] flowerColors = { Ink("FFB6D9"), Ink("FFE57A"), Ink("9EE8FF"), Ink("FFFFFF"), Ink("C7A6FF") };
@@ -194,7 +179,7 @@ namespace PocketDungeon
             Sfx("status_stun", .95f, .92f, 1.0f);
             Vector3 center = hero.position + forward * 3.0f;
             float radius = 4.4f;
-            FadeQuad(center + Vector3.up * .10f, RuneTexture(), tint * 2.4f, radius * 2.0f, 2.8f, .08f);
+            FadeQuad(center + Vector3.up * .10f, HexTex(), tint * 2.4f, radius * 2.0f, 2.8f, .08f);
             FadeQuad(center + Vector3.up * .12f, PocketVfxTex.Ring(), new Color(2.4f, 1.5f, 2.9f, .95f), radius * 1.7f, .55f, 2.4f);
 
             int bound = 0;
@@ -238,7 +223,7 @@ namespace PocketDungeon
 
             Primitive(PrimitiveType.Capsule, "EcoCorpo", spot + Vector3.up * 1.0f, new Vector3(.62f, .88f, .62f), tint, root);
             Primitive(PrimitiveType.Sphere, "EcoCabeca", spot + Vector3.up * 1.92f, Vector3.one * .48f, Color.white, root);
-            var ring = AddHeadQuad(root, "EcoRuna", Vector3.up * .12f, Quaternion.identity, Vector3.one * 2.3f, RuneTexture(), true, tint * 2.3f).transform;
+            var ring = AddHeadQuad(root, "EcoRuna", Vector3.up * .12f, Quaternion.identity, Vector3.one * 2.3f, SwirlTex(), true, tint * 2.3f).transform;
             SpellLight(root, spot + Vector3.up * 1.3f, tint, 6.2f, 3.0f);
             var motes = Stream("VFX_EcoMotes", "star_06", Color.white, tint, .75f, .24f, .7f, -.3f, 36);
             lightEchoes.Add(new ActiveLightEcho { root = root, ring = ring, motes = motes, position = spot, life = 5f, shotTick = .45f });
@@ -252,7 +237,7 @@ namespace PocketDungeon
             grimoireBuffTime = 5f;
             dodgeDelay = 0f;
             SpellBurst(hero.position, tint, 2.5f);
-            FadeQuad(hero.position + Vector3.up * .12f, RuneTexture(), tint * 2.3f, 3.0f, .55f, 1.8f);
+            FadeQuad(hero.position + Vector3.up * .12f, SwirlTex(), tint * 2.3f, 3.0f, .55f, 1.8f);
         }
 
         void UpdateActiveGrimoires(float dt)

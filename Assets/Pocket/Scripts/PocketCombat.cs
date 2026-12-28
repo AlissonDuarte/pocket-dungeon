@@ -85,7 +85,7 @@ namespace PocketDungeon
             for (int i = 0; i < SpellSlotCount; i++) touchSpell[i] = false;
             // The toad cannot fight, but keeps the dodge and its invincibility.
             if(toadTime>0){attackHeld=skill=charge=false; pressedSpellSlot=-1;}
-            cooldown-=dt; dodgeDelay-=dt;invincible-=dt;comboTime-=dt;poison-=dt;chill-=dt;
+            cooldown-=dt; dodgeDelay-=dt;invincible-=dt;comboTime-=dt;attackRest-=dt;poison-=dt;chill-=dt;
             TickSpellSlotCooldowns(dt);
             if(poisonProof>0)poison=0;
             if(freezeProof>0)chill=0;
@@ -96,6 +96,7 @@ namespace PocketDungeon
             {
                 if(dodge&&dodgeDelay<=0)
                 {
+                    if(heroPose)heroPose.StopAttack();
                     action=3;actionTime=.24f;invincible=.34f;
                     dodgeDelay=1.1f*(1-Mathf.Min(.4f,EffAttr(PocketTree.Vel)*.01f))*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1)*(grimoireBuffTime>0?.5f:1f);
                     dash=move.sqrMagnitude>.02f?move.normalized:forward;
@@ -113,6 +114,7 @@ namespace PocketDungeon
                 }
                 else if(pressedSpellSlot>=0&&CanCastSpellSlot(pressedSpellSlot))
                 {
+                    if(heroPose)heroPose.StopAttack();
                     CastSpellSlot(pressedSpellSlot, move);
                 }
                 else if(charge&&special>=100)
@@ -137,15 +139,16 @@ namespace PocketDungeon
                     }
                     if(EffAttr(PocketTree.Int)>=PocketTree.FirstPassive)special=Mathf.Min(100,special+10);
                 }
-                else if(attackHeld&&(action==0||action==2))
+                else if(attackHeld&&attackRest<=0&&(action==0||action==2))
                 {
                     if(comboTime<=0)combo=0;
                     forward=Aim(move,Arm.ranged?9.5f:Mathf.Max(4.8f,Arm.reach+1.6f));
                     action=1;landed=false;
-                    float rate=EffRate*(radiant>0?1.30f:1)*(grimoireBuffTime>0?1.30f:1)*Arm.speed;
-                    attackTime=(Kind==ArmKind.Bow ? .22f : combo==2 ? .34f : .18f)/rate;
-                    actionTime=(combo==2 ? .62f:.40f)/rate;
-                    PlayWeaponAttackAnimation(Kind, combo, rate, actionTime, attackTime);
+                    var beat=AttackBeat(Kind,combo);
+                    float haste=AttackHaste;
+                    attackTime=beat.hit/haste;
+                    actionTime=beat.length/haste;
+                    PlayWeaponAttackAnimation(Kind, combo, haste*Arm.speed, actionTime, attackTime);
                     SfxHeroAttack(Kind, combo==2);
                 }
             }
@@ -205,7 +208,7 @@ namespace PocketDungeon
             actionTime-=dt;
             if(action!=0&&actionTime<=0)
             {
-                if(action==1){combo=(combo+1)%3;comboTime=.8f;}
+                if(action==1){attackRest=(combo==2?ComboRest(Kind):ComboLink)/AttackHaste;combo=(combo+1)%3;comboTime=.8f+attackRest;}
                 charged.Clear();action=0;
             }
             if(use)UseNearest();

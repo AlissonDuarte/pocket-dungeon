@@ -19,6 +19,9 @@ namespace PocketDungeon
         public float elapsed, duration, hitAt;
         public bool active;
 
+        // 0..1 da guarda ao impacto, 1..2 da continuação à volta.
+        public float U => elapsed < hitAt ? elapsed / Mathf.Max(.01f, hitAt) : 1f + (elapsed - hitAt) / Mathf.Max(.01f, duration - hitAt);
+
         public void Bind(Transform character)
         {
             if (!character) return;
@@ -94,10 +97,15 @@ namespace PocketDungeon
                     }
                     break;
 
-                case 2: // Hammer: ergue bem alto acima da cabeça e esmaga para baixo
-                    AddRot(chest, Mathf.Lerp(-26f, 36f, s) * env, 0f, 0f);
-                    AddRot(upperR, Mathf.Lerp(-76f, 46f, s) * env, 0f, 0f);
-                    AddRot(upperL, Mathf.Lerp(-72f, 42f, s) * env, 0f, 0f);
+                case 2: // Martelo, Lança e Alabarda: os braços seguem a arma (PocketSwing); aqui só o tronco.
+                case 4:
+                case 5:
+                    if (PocketSwing.Sample(kind, combo, U, out var swing))
+                    {
+                        AddRot(spine, swing.pitch * .4f, swing.yaw * .4f, 0f);
+                        AddRot(chest, swing.pitch * .5f, swing.yaw * .6f, 0f);
+                        AddRot(head, -swing.pitch * .35f, -swing.yaw * .6f, 0f);
+                    }
                     break;
 
                 case 3: // Daggers: estocadas e cortes rápidos alternando direita e esquerda
@@ -109,22 +117,6 @@ namespace PocketDungeon
                     AddRot(leadUp, Mathf.Lerp(18f, -58f, s) * env, 0f, (leftLead ? 14f : -14f) * env);
                     AddRot(leadLo, Mathf.Lerp(-32f, 18f, s) * env, 0f, 0f);
                     AddRot(offUp, 22f * env, 0f, (leftLead ? -18f : 18f) * env);
-                    break;
-                }
-
-                case 4: // Spear: postura lateral + estocada linear longa para frente
-                    AddRot(chest, 12f * env, Mathf.Lerp(-38f, 18f, s) * env, 0f);
-                    AddRot(upperR, Mathf.Lerp(26f, -68f, s) * env, Mathf.Lerp(-22f, 8f, s) * env, 0f);
-                    AddRot(lowerR, Mathf.Lerp(-45f, 14f, s) * env, 0f, 0f);
-                    AddRot(upperL, Mathf.Lerp(-24f, -48f, s) * env, 18f * env, 0f);
-                    break;
-
-                case 5: // Halberd: varrida horizontal ampla de um lado ao outro
-                {
-                    float dir = combo == 1 ? -1f : 1f;
-                    AddRot(chest, 10f * env, Mathf.Lerp(-52f, 56f, s) * dir * env, 0f);
-                    AddRot(upperR, -22f * env, Mathf.Lerp(-36f, 44f, s) * dir * env, -32f * env);
-                    AddRot(upperL, -22f * env, Mathf.Lerp(-28f, 36f, s) * dir * env, 28f * env);
                     break;
                 }
 
@@ -378,6 +370,7 @@ namespace PocketDungeon
                 ArmKind.Wand => 1.65f * rate,
                 ArmKind.Daggers or ArmKind.Fists => 1.65f * rate,
                 ArmKind.Hammer or ArmKind.Axe => (comboIndex == 2 ? 1.30f : 1.15f) * rate,
+                ArmKind.Spear or ArmKind.Halberd => 1.0f * rate,
                 _ => (comboIndex == 2 ? 1.55f : 1.35f) * rate
             };
             PlayHero(clip, animSpeed, true);

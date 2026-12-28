@@ -100,11 +100,61 @@ namespace PocketDungeon
             var center = (mainShoulder.position + shoulder.position) * .5f;
             float lift = Mathf.Clamp(Vector3.Dot(mainHand.position - center, character.up), -.42f, .35f);
             var mainTarget = center + character.up * lift + character.forward * .35f + side * .12f;
-            Solve(mainShoulder, mainElbow, mainHand, mainTarget);
             var axis = (character.up + side * .4f).normalized;
-            transform.rotation = Quaternion.LookRotation(Vector3.Cross(axis, character.right), axis);
-            if (outwardBlade) transform.rotation *= Quaternion.Euler(0, 180, 0);
-            Solve(shoulder, elbow, hand, transform.position + axis * .15f);
+            var rest = Quaternion.LookRotation(Vector3.Cross(axis, character.right), axis);
+            if (outwardBlade) rest *= Quaternion.Euler(0, 180, 0);
+            bool striking = false;
+            if (!pose) pose = character.GetComponent<PocketWeaponPose>();
+            if (pose && pose.active && PocketSwing.Sample(pose.kind, pose.combo, pose.U, out var swing))
+            {
+                float arm = Vector3.Distance(mainShoulder.position, mainElbow.position) + Vector3.Distance(mainElbow.position, mainHand.position);
+                var goal = center + character.rotation * (swing.pos * arm);
+                var along = (character.rotation * swing.dir).normalized;
+                var edge = Vector3.Cross(character.rotation * swing.plane, along).normalized;
+                mainTarget = Vector3.Lerp(mainTarget, goal, swing.weight);
+                rest = Quaternion.Slerp(rest, Quaternion.LookRotation(Vector3.Cross(edge, along), along), swing.weight);
+                striking = pose.U > .74f && pose.U < 1.3f;
+            }
+            Solve(mainShoulder, mainElbow, mainHand, mainTarget);
+            transform.rotation = rest;
+            Solve(shoulder, elbow, hand, transform.position + transform.up * .15f);
+            Trail(striking);
+        }
+
+        PocketWeaponPose pose;
+        TrailRenderer trail;
+
+        // Rastro na ponta da arma: é o que deixa o movimento legível na tela pequena.
+        void Trail(bool on)
+        {
+            if (!trail)
+            {
+                if (!on) return;
+                float tip = .5f;
+                foreach (var filter in GetComponentsInChildren<MeshFilter>())
+                {
+                    if (!filter.sharedMesh) continue;
+                    var b = filter.sharedMesh.bounds;
+                    for (int c = 0; c < 8; c++)
+                    {
+                        var corner = b.center + Vector3.Scale(b.extents, new Vector3((c & 1) * 2 - 1, (c & 2) - 1, (c & 4) / 2 - 1));
+                        tip = Mathf.Max(tip, transform.InverseTransformPoint(filter.transform.TransformPoint(corner)).y);
+                    }
+                }
+                var go = new GameObject("RastroDaArma");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0, tip * .82f, 0);
+                trail = go.AddComponent<TrailRenderer>();
+                trail.material = PocketFx.Mat(true, PocketFx.SoftDot(), "swingtrail");
+                trail.time = .16f;
+                trail.minVertexDistance = .04f;
+                trail.widthCurve = AnimationCurve.Linear(0, .46f, 1, .04f);
+                trail.startColor = new Color(.95f, .9f, .75f, .85f);
+                trail.endColor = new Color(.9f, .7f, .35f, 0f);
+                trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                trail.Clear();
+            }
+            trail.emitting = on;
         }
         static void Solve(Transform shoulder, Transform elbow, Transform hand, Vector3 target)
         {

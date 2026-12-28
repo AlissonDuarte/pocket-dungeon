@@ -81,7 +81,6 @@ namespace PocketDungeon
 
                 // 3b. Roteamento de som por tipo de arma (10 tipos: machado distinto de espada, variantes compartilham)
                 var weaponClips = new Dictionary<ArmKind, string>();
-                var weaponPitches = new Dictionary<ArmKind, float>();
                 foreach (ArmKind k in Enum.GetValues(typeof(ArmKind)))
                 {
                     sfxClock += 0.5f;
@@ -89,15 +88,9 @@ namespace PocketDungeon
                     SfxHeroAttack(k, false);
                     Check(sfxHistoryLog.Count > 0, $"Tipo de arma {k} dispara som de ataque");
                     weaponClips[k] = sfxHistoryLog[0];
-                    var playing = sfxVoices.LastOrDefault(v => v && v.clip && v.clip.name == sfxHistoryLog[0]);
-                    weaponPitches[k] = playing ? playing.pitch : 1f;
                 }
-                Check(Mathf.Abs(weaponPitches[ArmKind.Axe] - weaponPitches[ArmKind.Sword]) > 0.15f,
-                    $"Machado soa distinto da Espada (pitch machado={weaponPitches[ArmKind.Axe]:F2} vs espada={weaponPitches[ArmKind.Sword]:F2})");
-                Check(weaponClips[ArmKind.Hammer] != weaponClips[ArmKind.Sword] && weaponClips[ArmKind.Bow] != weaponClips[ArmKind.Sword]
-                    && weaponClips[ArmKind.Staff] != weaponClips[ArmKind.Sword] && weaponClips[ArmKind.Wand] != weaponClips[ArmKind.Sword]
-                    && weaponClips[ArmKind.Fists] != weaponClips[ArmKind.Sword],
-                    "Tipos de arma usam famílias sonoras distintas");
+                Check(weaponClips.Values.Select(n => n.Substring(0, n.LastIndexOf('_'))).Distinct().Count() == weaponClips.Count,
+                    "Cada tipo de arma tem o próprio som");
 
                 // 4. Separation of old 'block' by concrete action in Cripta
                 OpenBook(0);

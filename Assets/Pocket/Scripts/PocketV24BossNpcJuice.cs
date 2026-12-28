@@ -266,8 +266,8 @@ namespace PocketDungeon
 
             // Camada 1: sombra de contraste ("black twin") para destacar o brilho no chão
             FadeQuad(p + Vector3.up * 0.04f, DiscTexture(), pal.dark, radius * 1.9f, isBoss ? 1.15f : 0.85f, 0.35f, true, false);
-            // Camada 2: círculo rúnico HDR girando e expandindo
-            FadeQuad(p + Vector3.up * 0.08f, RuneTexture(), new Color(pal.primary.r * 1.7f, pal.primary.g * 1.7f, pal.primary.b * 1.7f, 0.95f), radius * 1.8f, isBoss ? 1.05f : 0.78f, 0.55f);
+            // Camada 2: o chão racha e a cor do chefe vaza pelas fendas
+            FadeQuad(p + Vector3.up * 0.08f, CrackTex(), new Color(pal.primary.r * 1.7f, pal.primary.g * 1.7f, pal.primary.b * 1.7f, 0.95f), radius * 2.0f, isBoss ? 1.15f : 0.85f, 0.3f);
             // Camada 3: anel de choque expansivo
             FadeQuad(p + Vector3.up * 0.11f, PocketVfxTex.Ring(), new Color(pal.secondary.r * 1.8f, pal.secondary.g * 1.8f, pal.secondary.b * 1.8f, 0.95f), radius * 1.25f, 0.62f, 1.45f);
             // Camada 4: pilar vertical de energia + faíscas ascendentes
@@ -351,7 +351,7 @@ namespace PocketDungeon
             darkRing.transform.localPosition = new Vector3(0f, 0.03f, 0f);
 
             var runeRing = MakeGroundQuad("AuraRuna", aura, foe.body.position + Vector3.up * 0.055f, dia, dia,
-                RuneTexture(), new Color(pal.primary.r * 1.25f, pal.primary.g * 1.25f, pal.primary.b * 1.25f, isBoss ? 0.72f : 0.56f), true);
+                ThornTex(), new Color(pal.primary.r * 1.25f, pal.primary.g * 1.25f, pal.primary.b * 1.25f, isBoss ? 0.92f : 0.8f), true);
             runeRing.transform.localPosition = new Vector3(0f, 0.055f, 0f);
 
             var ps = PocketFx.Make("AuraBrasas", aura, foe.body.position + Vector3.up * 0.25f, true, VfxPackTex("spark_04"));
@@ -379,7 +379,7 @@ namespace PocketDungeon
             var pal = EnemyPaletteFor(boss);
             Vector3 p = boss.body.position;
             FadeQuad(p + Vector3.up * 0.05f, DiscTexture(), pal.dark, 9.2f, 0.9f, 0.45f, true, false);
-            FadeQuad(p + Vector3.up * 0.09f, RuneTexture(), new Color(pal.secondary.r * 1.9f, pal.secondary.g * 1.9f, pal.secondary.b * 1.9f, 0.98f), 8.2f, 0.85f, 0.7f);
+            FadeQuad(p + Vector3.up * 0.09f, SurgeTex(), new Color(pal.secondary.r * 1.9f, pal.secondary.g * 1.9f, pal.secondary.b * 1.9f, 0.98f), 8.2f, 0.85f, 0.7f);
             FadeQuad(p + Vector3.up * 0.12f, PocketVfxTex.Ring(), new Color(pal.primary.r * 2f, pal.primary.g * 2f, pal.primary.b * 2f, 0.95f), 5.0f, 0.55f, 1.8f);
             SpawnEnergyPillar(p, pal.secondary, pal.primary, 2.3f, 6.2f, 0.85f);
             VfxRadialSparks(p + Vector3.up * 1.0f, pal.secondary, pal.primary, 30);
@@ -683,11 +683,11 @@ namespace PocketDungeon
 
             // 1. Mancha escura de contraste
             FadeQuad(at + Vector3.up * 0.04f, VfxPackTex("scorch_02"), dark, size * 1.15f, s.heavyImpact ? 0.72f : 0.48f, 0.2f, true, false);
-            // 2. Onda de choque + runa luminosa
+            // 2. Onda de choque + respingo luminoso
             FadeQuad(at + Vector3.up * 0.09f, PocketVfxTex.Ring(), new Color(secondary.r * 1.75f, secondary.g * 1.75f, secondary.b * 1.75f, 0.95f), size * 0.9f, 0.42f, 1.15f);
             if (s.heavyImpact)
             {
-                FadeQuad(at + Vector3.up * 0.11f, RuneTexture(), new Color(primary.r * 1.65f, primary.g * 1.65f, primary.b * 1.65f, 0.88f), size * 1.05f, 0.56f, 0.45f);
+                FadeQuad(at + Vector3.up * 0.11f, ImpactTex(), new Color(primary.r * 1.65f, primary.g * 1.65f, primary.b * 1.65f, 0.88f), size * 1.25f, 0.56f, 0.45f);
                 shake = Mathf.Max(shake, s.width >= 2.8f ? 0.24f : 0.14f);
             }
             // 3. Faíscas + fumaça de dissipação
@@ -763,7 +763,7 @@ namespace PocketDungeon
             // Morte em camadas para chefe / chefe menor: onda de choque + pilar de alma + clarão
             float r = foe.boss ? 5.2f : 3.4f;
             FadeQuad(p + Vector3.up * 0.05f, DiscTexture(), pal.dark, r * 1.8f, 1.25f, 0.45f, true, false);
-            FadeQuad(p + Vector3.up * 0.09f, RuneTexture(), new Color(pal.secondary.r * 1.9f, pal.secondary.g * 1.9f, pal.secondary.b * 1.9f, 0.96f), r * 1.6f, 1.05f, 0.85f);
+            FadeQuad(p + Vector3.up * 0.09f, ShardTex(), new Color(pal.secondary.r * 1.9f, pal.secondary.g * 1.9f, pal.secondary.b * 1.9f, 0.96f), r * 1.6f, 1.05f, 0.85f);
             FadeQuad(p + Vector3.up * 0.12f, PocketVfxTex.Ring(), new Color(pal.primary.r * 2.0f, pal.primary.g * 2.0f, pal.primary.b * 2.0f, 0.96f), r * 1.2f, 0.72f, 1.65f);
             SpawnEnergyPillar(p, pal.secondary, pal.primary, r * 0.42f, foe.boss ? 6.5f : 4.2f, 1.05f);
             VfxRadialSparks(p + Vector3.up * 0.8f, pal.secondary, pal.primary, foe.boss ? 34 : 20);

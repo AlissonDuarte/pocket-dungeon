@@ -133,8 +133,8 @@ namespace PocketDungeon
                     "Supernova", "Explosão bem maior.", "Brasas", "Deixa o chão em chamas."),
                 P("coluna", "Coluna de Chamas", 9f, "spell_sp6", "Uma coluna de fogo sobe sob o alvo e deixa o chão ardendo.",
                     "Vulcão", "A coluna sobe duas vezes.", "Base Larga", "Área bem maior."),
-                P("meteoro", "Meteoro", 20f, "spell_sk3", "Uma rocha em brasa cai do céu sobre o alvo.",
-                    "Cataclismo", "Um impacto muito mais forte.", "Chuva", "Três meteoros menores caem depois."),
+                P("meteoro", "Meteoro", 20f, "spell_sk3", "Uma rocha em brasa cai do céu e sai rolando, atropelando quem está na frente.",
+                    "Cataclismo", "Rocha maior e muito mais forte.", "Chuva", "Três meteoros menores caem depois."),
                 // ---------- Mago · Gelo ----------
                 P("nova", "Nova Congelante", 10f, "spell_chains", "Congela quem está perto; o gelo estilhaça depois.",
                     "Zero Absoluto", "O gelo prende por muito mais tempo.", "Estilhaços", "A quebra do gelo fere o triplo."),

@@ -28,7 +28,7 @@ namespace PocketDungeon
             new() { name = "Lança", speed = .9f, damage = 1.05f, reach = 3.8f, dot = .75f, text = "Alcance longo e estreito. O 3º golpe empurra longe." },
             new() { name = "Alabarda", speed = .75f, damage = 1.25f, reach = 3.2f, dot = -.1f, text = "Arco largo. O 3º golpe puxa os inimigos para perto." },
             new() { name = "Arco", speed = .9f, damage = .95f, reach = 7.5f, dot = .15f, ranged = true, text = "Flechas à distância. A 3ª atravessa todos." },
-            new() { name = "Cajado", speed = .7f, damage = 1.15f, reach = 7f, dot = .15f, ranged = true, text = "Orbes que explodem em área. A 3ª explosão é maior." },
+            new() { name = "Cajado", speed = .7f, damage = 1.15f, reach = 7f, dot = .15f, ranged = true, text = "Raio que salta nos inimigos vizinhos. O 3º é mais forte." },
             new() { name = "Varinha", speed = 1.3f, damage = .65f, reach = 7f, dot = .15f, oneHand = true, ranged = true, text = "Disparos rápidos que carregam o especial mais depressa." },
             new() { name = "Punhos", speed = 1.6f, damage = .6f, reach = 1.8f, dot = .3f, text = "Muito rápidos. O 3º golpe cura um pouco." },
         };
@@ -173,6 +173,32 @@ namespace PocketDungeon
             return true;
         }
 
+        // ---------- ritmo do ataque básico ----------
+        // Segurar o botão dá 1, 2, 3 e um respiro; armas pesadas preparam e respiram mais.
+        const float ComboLink = .08f;
+        float AttackHaste => EffRate * (radiant > 0 ? 1.30f : 1) * (grimoireBuffTime > 0 ? 1.30f : 1);
+
+        static float ComboRest(ArmKind kind) => kind is ArmKind.Daggers or ArmKind.Fists or ArmKind.Wand ? .45f
+            : kind is ArmKind.Hammer or ArmKind.Axe or ArmKind.Halberd ? .55f : .50f;
+
+        (float hit, float length) AttackBeat(ArmKind kind, int step)
+        {
+            if (kind == ArmKind.Hammer) return step == 2 ? (.50f, .95f) : (.36f, .70f);
+            if (kind == ArmKind.Halberd) return step == 0 ? (.26f, .54f) : step == 1 ? (.34f, .66f) : (.36f, .80f);
+            if (kind == ArmKind.Spear) return step == 0 ? (.24f, .50f) : step == 1 ? (.30f, .60f) : (.34f, .72f);
+            float speed = ArmTypes[(int)kind].speed;
+            return ((kind == ArmKind.Bow ? .22f : step == 2 ? .34f : .18f) / speed, (step == 2 ? .62f : .40f) / speed);
+        }
+
+        // O respiro não pode enfraquecer o herói: o golpe compensa o tempo parado.
+        float RhythmBonus(ArmKind kind)
+        {
+            float before = (.40f + .40f + .62f) / ArmTypes[(int)kind].speed;
+            float now = 2 * ComboLink + ComboRest(kind);
+            for (int i = 0; i < 3; i++) now += AttackBeat(kind, i).length;
+            return now / before;
+        }
+
         // ---------- golpes ----------
         void HeroHit()
         {
@@ -184,6 +210,7 @@ namespace PocketDungeon
             float baseStat = EffDamage() * (kind is ArmKind.Staff or ArmKind.Wand ? EffMagic() : Scale(PocketTree.For));
             float strength = baseStat * (1f + TreeStats.attack) * (third ? 1.8f : 1) * (blessings.Contains("furia") ? FuryPool : 1) * type.damage * ArmBonus;
             strength *= 1 + steelStacks * .10f;
+            strength *= RhythmBonus(kind);
 
             if (type.ranged) FireWeapon(kind, strength, third);
             else MeleeHit(kind, type, strength, third);
@@ -207,12 +234,16 @@ namespace PocketDungeon
             float reach = type.reach + (third ? .5f : 0);
             float dot = third ? type.dot - .25f : type.dot;
             float degrees = kind == ArmKind.Spear ? 50f : third ? 190f : 130f;
+            bool thrust = kind == ArmKind.Spear && combo != 1 || kind == ArmKind.Halberd && combo == 0;
+            if (thrust) { degrees = 50f; dot = Mathf.Max(dot, .65f); reach = type.reach + (third ? .5f : .3f); }
+            if (kind == ArmKind.Spear && combo == 1) { degrees = 150f; dot = .05f; }
             if (third && kind == ArmKind.Axe) { dot = -1.1f; reach = 2.9f; degrees = 360f; }
             if (third && kind == ArmKind.Halberd) { dot = -.3f; reach = 3.6f; degrees = 220f; }
             if (spell == SpellBlade) BladeSwing(reach, degrees);
             else if (kind == ArmKind.Daggers) VfxDaggerCrossSlash(reach, third);
             else if (kind == ArmKind.Fists) VfxFistBlast(reach, third);
-            else if (kind == ArmKind.Spear) VfxSpearThrust(reach, third);
+            else if (thrust) VfxSpearThrust(reach, third);
+            else if (kind == ArmKind.Halberd && combo == 1 || kind == ArmKind.Hammer && combo != 1) VfxOverheadSlash(kind, reach, third);
             else VfxWeaponArc(kind, reach, degrees, third);
 
             var hit = new List<Opponent>();
@@ -544,6 +575,25 @@ namespace PocketDungeon
         }
 
         // Lança: estocada perfurante longa com lança de energia, gêmeo escuro e anéis de vento sônico.
+        // Golpe de cima para baixo: meia-lua em pé e o impacto no chão à frente.
+        void VfxOverheadSlash(ArmKind kind, float reach, bool third)
+        {
+            if (!world || !hero) return;
+            var dir = forward.sqrMagnitude > .001f ? Flat(forward).normalized : Vector3.forward;
+            var look = Quaternion.LookRotation(dir);
+            var (dark, main, edge, spark) = MeleePalette(kind);
+            var chest = hero.position + Vector3.up * .95f;
+            float r = reach * (third ? .95f : .82f);
+            FadeArc(chest, look * Quaternion.Euler(0, 0, 82f), r, .35f, 1.16f, 170f, FireSlashTexture(), false, dark, .30f, .45f);
+            FadeArc(chest, look * Quaternion.Euler(0, 0, 90f), r, .42f, 1.14f, 160f, FireSlashTexture(), true, main, .28f, .7f);
+            FadeArc(chest, look * Quaternion.Euler(0, 0, 90f), r, .84f, 1.14f, 150f, PocketVfxTex.SlashArc(), true, edge, .18f, .8f);
+            var ground = hero.position + dir * (reach * .62f);
+            FadeOrientedQuad("ImpactoChao", ground + Vector3.up * .08f, look, new Vector3(2.1f, 1f, 2.1f), VfxPackTex("scorch_01"), false, new Color(.12f, .07f, .02f, .7f), .6f, .25f);
+            FadeQuad(ground + Vector3.up * .11f, PocketVfxTex.Ring(), main, kind == ArmKind.Hammer ? 2.4f : 1.7f, .28f, 2.4f);
+            VfxDodgeDust(ground, dir);
+            FadeFlashLight(ground + Vector3.up, spark, 3.6f, 2.6f, .16f);
+        }
+
         void VfxSpearThrust(float reach, bool third)
         {
             if (!world || !hero) return;
@@ -635,8 +685,40 @@ namespace PocketDungeon
         void FireWeapon(ArmKind kind, float strength, bool third)
         {
             if (kind == ArmKind.Bow) Fire(forward, strength, 19f, .44f, ShotLook.Arrow, pierce: third, third: third, kind: kind);
-            else if (kind == ArmKind.Staff) Fire(forward, strength, 12f, .65f, ShotLook.Orb, third: third, blast: third ? 2.5f : 1.6f, kind: kind);
+            else if (kind == ArmKind.Staff) StaffBolt(strength, third);
             else Fire(forward, strength, 17f, .44f, ShotLook.Spark, third: third, charge: .6f, kind: kind);
+        }
+
+        // Cajado: um raio instantâneo, a evolução da faísca da varinha. Atinge o primeiro alvo da linha e salta nos vizinhos.
+        void StaffBolt(float strength, bool third)
+        {
+            if (!world || !hero) return;
+            var dir = Flat(forward).normalized;
+            var origin = hero.position;
+            var end = origin + dir * 7.8f;
+            Opponent target = null;
+            for (float d = .5f; d <= 7.8f && target == null; d += .25f)
+            {
+                var at = origin + dir * d;
+                if (ConstructionBlocks(origin, at)) { end = at; break; }
+                foreach (var foe in foes)
+                    if (foe.hp > 0 && foe.body && Distance(foe.body.position, at) <= foe.data.radius + .45f) { target = foe; end = foe.body.position; break; }
+            }
+            float blast = third ? 2.5f : 1.6f;
+            var from = origin + Vector3.up * 1.45f + dir * .6f;
+            var tip = new Vector3(end.x, (target != null ? end.y : origin.y) + 1.0f, end.z);
+            PocketBolt.Cast(world, from, tip, third ? .34f : .24f, third ? 2 : 1);
+            FadeQuad(tip, VfxPackTex("star_06"), new Color(1.5f, 2.0f, 3.0f, 1f), third ? 1.5f : 1.05f, .14f, 2.0f, false);
+            FadeQuad(new Vector3(tip.x, origin.y + .1f, tip.z), PocketVfxTex.Ring(), new Color(.45f, .8f, 1.8f, .8f), blast * .9f, .22f, 2.0f);
+            FadeFlashLight(tip, new Color(.55f, .75f, 1f), 4f, third ? 3f : 2.2f, .14f);
+            var ground = new Vector3(tip.x, origin.y, tip.z);
+            foreach (var foe in foes.ToArray())
+            {
+                if (foe.hp <= 0 || !foe.body || Distance(foe.body.position, ground) > blast + foe.data.radius) continue;
+                if (foe != target) PocketBolt.Cast(world, tip, foe.body.position + Vector3.up, .10f, 0);
+                var away = Flat(foe.body.position - ground);
+                StrikeFoe(foe, strength, third, away.sqrMagnitude > .01f ? away.normalized : dir, ArmKind.Staff);
+            }
         }
 
         static Color ShotColour(ShotLook look) => look switch
@@ -753,7 +835,7 @@ namespace PocketDungeon
             Vector3 feet = new Vector3(pos.x, hero ? hero.position.y + .09f : pos.y - 1f, pos.z);
             if (look == ShotLook.Orb)
             {
-                FadeQuad(feet, RuneTexture(), primary * 2.35f, 2.35f * s, .34f, 1.35f);
+                FadeQuad(feet, PocketFx.SoftDot(), primary * 2.35f, 2.35f * s, .34f, 1.35f);
                 FadeQuad(pos, VfxPackTex("flare_01"), Color.Lerp(primary, Color.white, .45f) * 2.5f, 2.15f * s, .24f, 2.4f, false);
             }
             else
@@ -802,7 +884,7 @@ namespace PocketDungeon
                 float r = blast * (third ? 1.15f : 1.05f);
                 FadeOrientedQuad("OrbeCrateraSombra", floor, Quaternion.identity, new Vector3(r * 2.10f, 1f, r * 2.10f),
                     VfxPackTex("scorch_01"), false, new Color(.02f, .06f, .18f, .92f), .62f, .32f);
-                FadeQuad(floor + Vector3.up * .02f, RuneTexture(), new Color(.22f, 1.45f, 2.35f, .96f), r * 1.78f, .48f, 1.35f);
+                FadeQuad(floor + Vector3.up * .02f, ImpactTex(), new Color(.22f, 1.45f, 2.35f, .96f), r * 1.78f, .48f, 1.35f);
                 FadeQuad(floor + Vector3.up * .04f, PocketVfxTex.Ring(), new Color(.45f, 1.85f, 2.75f, 1f), r * 1.35f, .42f, 4.8f);
                 FadeQuad(floor + Vector3.up * .05f, VfxPackTex("circle_01"), accent * 1.75f, r * .92f, .30f, 3.6f);
                 FadeQuad(chest, VfxPackTex("star_06"), new Color(.75f, 2.05f, 2.85f, .92f), r * 1.15f, .18f, 2.4f, false);
@@ -976,28 +1058,6 @@ namespace PocketDungeon
                     new Vector3(.95f * mult, 1f, 1.55f * mult), SpearLanceTexture(), false, dark);
                 AddHeadQuad(head, "PontaEnergia", new Vector3(0, .01f, .18f), Quaternion.identity,
                     new Vector3(.75f * mult, 1f, 1.65f * mult), SpearLanceTexture(), true, primary * 2.35f);
-            }
-            else if (look == ShotLook.Orb)
-            {
-                // Orbe em 5 camadas do Cajado: fundo escuro, halo rúnico giratório, plasma safira, redemoinho e estrela branca.
-                AddHeadQuad(head, "OrbeSombra", new Vector3(0, -.04f, 0), Quaternion.identity,
-                    Vector3.one * (1.95f * mult), VfxPackTex("light_02"), false, dark);
-                spinRing = AddHeadQuad(head, "OrbeRunas", new Vector3(0, .01f, 0), Quaternion.identity,
-                    Vector3.one * (1.85f * mult), RuneTexture(), true, primary * 2.35f).transform;
-                foreach (var (tex, s, tint) in new[]
-                {
-                    ("light_02", 1.55f * mult, primary * 1.65f),
-                    ("twirl_01", 1.25f * mult, Color.Lerp(primary, Color.white, .28f) * 1.95f),
-                    ("star_06", .88f * mult, new Color(2.2f, 2.75f, 3.0f, 1f))
-                })
-                {
-                    var core = PocketFx.Make("Nucleo", head, go.transform.position, true, VfxPackTex(tex));
-                    var main = core.main; main.simulationSpace = ParticleSystemSimulationSpace.Local;
-                    main.startSpeed = 0; main.startLifetime = 9f; main.startSize = s; main.startColor = tint; main.maxParticles = 1;
-                    var emission = core.emission; emission.enabled = false;
-                    core.Play();
-                    core.Emit(1);
-                }
             }
             else
             {
