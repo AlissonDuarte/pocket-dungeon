@@ -74,7 +74,7 @@ namespace PocketDungeon
             if (atlas != null) return;
             atlas=JsonUtility.FromJson<AtlasData>(Resources.Load<TextAsset>("Pocket/Atlas").text);
             foreach(var b in atlas.books)MirrorToGodotView(b);
-            journal=Journal.Read(); MigrateJournalGrimoires(journal); Journal.BeforeWrite=RefreshRun;
+            journal=Journal.Read(); Journal.BeforeWrite=RefreshRun;
             sounds=gameObject.AddComponent<AudioSource>();
             view=new GameObject("Câmera",typeof(Camera),typeof(AudioListener)).GetComponent<Camera>();
             view.fieldOfView=49;
@@ -172,7 +172,7 @@ namespace PocketDungeon
             hubHero = new GameObject("Viajante da biblioteca").transform;
             hubHero.SetParent(libRoot, false);
             hubHero.SetPositionAndRotation(new Vector3(-4.62f, 0, -1.74f), Quaternion.Euler(0, 22f, 0));
-            var hubModel = Model("models/guardian", hubHero.position, hubHero, 1.85f, 202f);
+            var hubModel = Model(HeroModel, hubHero.position, hubHero, 1.85f, 202f);
             if (hubModel) { SetupCharacterAnim(hubModel); PlayChar(hubHero, "Idle_A"); }
             Glow(new Vector3(-5.8f, 2.6f, -5.0f), Ink("FDE3BD"), 6f, 3.1f);
             RefreshHubOutfit();
@@ -205,6 +205,8 @@ namespace PocketDungeon
             SyncMusicTarget();
         }
 
+        string HeroModel => journal != null && journal.heroine ? "models/guardiana" : "models/guardian";
+
         public void OpenBook(int index) => OpenBook(index, UnityEngine.Random.Range(1, int.MaxValue));
         void OpenBook(int index, int seed)
         {
@@ -212,17 +214,17 @@ namespace PocketDungeon
             selectedBook=index; book=atlas.books[index]; theme=Array.Find(atlas.themes,t=>t.id==book.theme);
             ClearWorld(); board=new Board(book);
             mode=1; time=0; fighting=-1; currentArea=0; action=0; skillTimerReset();
-            runArm=journal.arm; runShield=journal.shield; runGrimoire=MigrateGrimoireId(journal.grimoire);
+            runArm=journal.arm; runShield=journal.shield; runGrimoire="";
             maxHealth=EffMaxHealth(); health=maxHealth; special=0; won=false; forward=Vector3.forward;
             ResetV18Effects();
             BuildMap();
             BuildTileSpikes();
             var spawn=book.cells.FirstOrDefault(t=>t.c=="P"&&t.area==0) ?? book.cells.First(t=>t.area==0);
             hero=new GameObject("Viajante").transform; hero.SetParent(world); hero.position=board.Center(spawn);
-            costume=NativeModel("models/guardian",hero.position,hero,1f,0)?.transform;
+            costume=NativeModel(HeroModel,hero.position,hero,1f,0)?.transform;
             if(!costume)costume=Box("Viajante",hero.position+Vector3.up*.86f,new Vector3(.65f,1.72f,.55f),Ink("DFBA76"),hero).transform;
             else { SetupCharacterAnim(costume.gameObject,true); PlayHero("Idle_A", 1f, true); }
-            runArm=journal.arm; runShield=journal.shield; runGrimoire=MigrateGrimoireId(journal.grimoire); if(!runRestoring)SpendGrimoire();
+            runArm=journal.arm; runShield=journal.shield; runGrimoire="";
             RefreshHeroWeapons();
             if(journal.skin>0 && new MockPocketStore(false).Unlocked("dlc.skin.capas_biblioteca"))
             {

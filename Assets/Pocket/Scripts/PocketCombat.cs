@@ -12,7 +12,7 @@ namespace PocketDungeon
         {
             public Transform body;
             public Foe data; public string skin; public float skinSize;
-            public float hp, max, windup, rest, stun, burn, slow, mark, poison, broken, stunGuard;
+            public float hp, max, windup, rest, stun, burn, slow, mark, curse, poison, broken, stunGuard;
             public Vector3 aim, detour;
             public float nextDetour;
             public int phase, attackCount;
@@ -97,7 +97,7 @@ namespace PocketDungeon
                 if(dodge&&dodgeDelay<=0)
                 {
                     action=3;actionTime=.24f;invincible=.34f;
-                    dodgeDelay=1.1f*(1-EffAttr(2)*.035f)*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1)*(grimoireBuffTime>0?.5f:1f);
+                    dodgeDelay=1.1f*(1-Mathf.Min(.4f,EffAttr(PocketTree.Vel)*.01f))*(blessings.Contains("vento")?doubledBlessing=="vento"?.5f:.75f:1)*(grimoireBuffTime>0?.5f:1f);
                     dash=move.sqrMagnitude>.02f?move.normalized:forward;
                     forward=dash;
                     PerfectDodge();
@@ -135,7 +135,7 @@ namespace PocketDungeon
                         forward=Aim(move,8);
                         PlayHero("Block",1f,false);
                     }
-                    if(EffAttr(4)>=5)special=Mathf.Min(100,special+10);
+                    if(EffAttr(PocketTree.Int)>=PocketTree.FirstPassive)special=Mathf.Min(100,special+10);
                 }
                 else if(attackHeld&&(action==0||action==2))
                 {
@@ -266,7 +266,7 @@ namespace PocketDungeon
                     if(shield!=null&&shield.tier==2)Damage(foe,amount*.8f);
                     if(blessings.Contains("espinhos"))Damage(foe,amount*(doubledBlessing=="espinhos"?1.4f:.7f));
                 }
-                if(journal.attributes[3]>=4||journal.nodes[14]>0)barrier=journal.attributes[3]>=4?18:15;
+                if(EffAttr(PocketTree.Vid)>=PocketTree.FirstPassive||journal.nodes[14]>0)barrier=EffAttr(PocketTree.Vid)>=PocketTree.FirstPassive?18:15;
                 if(RunShield is {} guard)barrier=Mathf.Max(barrier,8+guard.tier*6);
                 VfxShieldAbsorb(hero.position,perfectBlock:true);
                 Sfx("hero_block",1f,.97f,1.03f);return;
@@ -325,7 +325,7 @@ namespace PocketDungeon
             amount*=MissionDamage(foe)*TreeVersus(foe);
             if(foe.broken>0)amount*=1.25f;
             PassiveDamage(Mathf.Min(foe.hp,amount));
-            foe.hp-=amount*(foe.mark>0?1.15f:1);special=Mathf.Min(100,special+amount*.27f*(1+EffAttr(4)*.05f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
+            foe.hp-=amount*(foe.mark>0?1.15f:1)*(foe.curse>0?1.25f:1);special=Mathf.Min(100,special+amount*.27f*(1+EffAttr(PocketTree.Int)*.01f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
             if(!tick)
             {
                 SfxMonsterHit();
@@ -343,7 +343,7 @@ namespace PocketDungeon
             if(foe.hp>0)return;
             TryPlayEnemyAudioHook(foe, EnemyAudioEvent.Death);
             Fell(foe);
-            if(!foe.summoned)TreeKill();
+            if(!foe.summoned)TreeKill(foe);
             VfxDramaticDeath(foe);
             Vector3 p=foe.body.position;
             if(!foe.summoned)
@@ -390,7 +390,7 @@ namespace PocketDungeon
                     e.push*=Mathf.Exp(-12*dt);
                 }
                 if(e.burn>0){e.burn-=dt;DotDamage(e,dt*journal.Damage*(doubledBlessing=="brasa"?.60f:spell==SpellBlade?.50f:.30f));if(e.hp<=0)continue;}
-                e.stun-=dt;e.slow-=dt;e.mark-=dt;
+                e.stun-=dt;e.slow-=dt;e.mark-=dt;e.curse-=dt;
                 if(e.stun>0)continue;
                 var p=e.body.position;
                 Vector3 delta=Flat(hero.position-p);

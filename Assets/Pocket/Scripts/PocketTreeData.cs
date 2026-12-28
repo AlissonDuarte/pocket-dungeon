@@ -3,52 +3,90 @@ using System.Collections.Generic;
 
 namespace PocketDungeon
 {
-    // Build: até 4 poderes de qualquer classe, cada um com 1 de 2 melhorias,
-    // e um bônus para quem leva 2 ou 4 poderes da mesma classe.
+    // Build sem classes: a arma define o ataque, os atributos abrem os grimórios e até 4 ficam equipados.
     public static class PocketTree
     {
-        public const int MaxLevel = 15, MaxButtons = 4, ClassCount = 3, SpecsPerClass = 3, PowersPerSpec = 4;
-        public const int PerClass = SpecsPerClass * PowersPerSpec;
+        public const int MaxLevel = 15, MaxButtons = 4;
+        public const int For = 0, Vid = 1, Vel = 2, Int = 3, Nat = 4, Fog = 5, Gel = 6, Som = 7, AttrCount = 8;
+        public const int StartPoints = 5, PointsPerLevel = 3, FirstPassive = 10, SecondPassive = 20;
 
-        // Nível que abre cada botão de combate e cada melhoria.
-        public static readonly int[] SlotLevel = { 1, 2, 4, 6 };
-        public static readonly int[] UpgradeLevel = { 8, 10, 12, 14 };
+        public static readonly string[] AttrNames = { "Força", "Vida", "Velocidade", "Inteligência", "Natureza", "Fogo", "Gelo", "Sombra" };
+        public static readonly string[] AttrShort = { "FOR", "VID", "VEL", "INT", "NAT", "FOG", "GEL", "SOM" };
+        public static readonly string[] AttrColors = { "D9A066", "E0525A", "7CF2D4", "6FA8FF", "8FCB4A", "FF8A3D", "9ADCFF", "B07CF0" };
+        public static readonly string[] AttrPerPoint =
+        {
+            "+2% dano físico", "+3% vida", "+1% movimento e ataque", "+2% dano mágico",
+            "+2% cura e raios", "+2% dano de fogo", "+2% dano de gelo", "+2% dano de sombra"
+        };
+        public static readonly string[,] AttrPassives =
+        {
+            { "Chance de atordoar", "Golpes atingem em área" }, { "Regenera vida", "Escapa da morte uma vez por sala" },
+            { "Chance de esquivar", "Chance de ataque duplo" }, { "Recarga mais rápida", "Poderes podem ecoar" },
+            { "Cura ao abater", "Raio em cadeia nos ataques" }, { "Ataques queimam", "Abates explodem" },
+            { "Ataques deixam lento", "Ataques podem congelar" }, { "Rouba vida", "Invoca uma sombra" }
+        };
 
-        public sealed class Class { public string name, color, pair, full; }
-        public sealed class Spec { public string name; public int cls; }
+        public enum School { Physical, Fire, Ice, Arcane, Lightning, Nature, Shadow }
+        public static readonly string[] SchoolNames = { "Físico", "Fogo", "Gelo", "Arcano", "Raios", "Natureza", "Sombra" };
+        public static readonly string[] SchoolColors = { "C79C6E", "FF8A3D", "9ADCFF", "C79BEA", "6FD8FF", "8FCB4A", "B07CF0" };
 
-        // Bônus somados das classes. Frações: .08f = 8%.
+        // Passivas dos atributos. Frações: .08f = 8%.
         public struct Bonus
         {
             public float damage, attack, magic, crit, critDamage, health, armor, evade, move, rate, cooldown;
             public float lifesteal, regen, reflect, healing, killHeal, castBarrier, castHeal;
-            public float burnHit, slowHit, stunHit, bleedHit, chainHit;
+            public float burnHit, slowHit, stunHit, bleedHit, chainHit, freezeHit, doubleHit, echo;
             public float vsBurn, vsSlow, vsStun, execute;
-            public bool secondWind;
+            public bool secondWind, areaHit, killBlast, shadowPet;
+        }
+
+        public static Bonus Passives(int[] a)
+        {
+            var b = new Bonus();
+            if (a == null) return b;
+            b.healing = a[Nat] * .02f;
+            if (a[For] >= FirstPassive) b.stunHit = .10f;
+            b.areaHit = a[For] >= SecondPassive;
+            if (a[Vid] >= FirstPassive) b.regen = .005f;
+            b.secondWind = a[Vid] >= SecondPassive;
+            if (a[Vel] >= FirstPassive) b.evade = .10f;
+            if (a[Vel] >= SecondPassive) b.doubleHit = .15f;
+            if (a[Int] >= FirstPassive) b.cooldown = .12f;
+            if (a[Int] >= SecondPassive) b.echo = .15f;
+            if (a[Nat] >= FirstPassive) b.killHeal = .04f;
+            if (a[Nat] >= SecondPassive) b.chainHit = .15f;
+            if (a[Fog] >= FirstPassive) b.burnHit = .25f;
+            b.killBlast = a[Fog] >= SecondPassive;
+            if (a[Gel] >= FirstPassive) b.slowHit = .30f;
+            if (a[Gel] >= SecondPassive) b.freezeHit = .08f;
+            if (a[Som] >= FirstPassive) b.lifesteal = .05f;
+            b.shadowPet = a[Som] >= SecondPassive;
+            return b;
         }
 
         public sealed class Power
         {
             public string id, name, desc, icon, tag;
             public string[] pathName, pathDesc;
-            public int index, spec;
+            public int index, price;
+            public int[] need = new int[AttrCount];
+            public School school;
             public float cooldown;
-            public int Class => index / PerClass;
+            public string Color => SchoolColors[(int)school];
+            public int UpgradePrice => price / 2;
+            public bool Meets(int[] attr)
+            {
+                if (attr == null) return true;
+                for (int i = 0; i < AttrCount; i++) if (attr[i] < need[i]) return false;
+                return true;
+            }
+            public string Requirement()
+            {
+                var parts = new List<string>();
+                for (int i = 0; i < AttrCount; i++) if (need[i] > 0) parts.Add($"{AttrNames[i]} {need[i]}");
+                return string.Join(" · ", parts);
+            }
         }
-
-        public static readonly Class[] Classes =
-        {
-            new() { name = "Guerreiro", color = "C79C6E", pair = "+15% de vida máxima", full = "-10% de dano recebido e escapa da morte uma vez por sala" },
-            new() { name = "Mago", color = "40C7EB", pair = "+15% de poder mágico", full = "poderes recarregam 15% mais rápido" },
-            new() { name = "Xamã", color = "3D8BFF", pair = "regenera vida e cura 20% mais", full = "ataques podem soltar raios em cadeia" }
-        };
-
-        public static readonly Spec[] Specs =
-        {
-            new() { name = "Armas", cls = 0 }, new() { name = "Fúria", cls = 0 }, new() { name = "Proteção", cls = 0 },
-            new() { name = "Fogo", cls = 1 }, new() { name = "Gelo", cls = 1 }, new() { name = "Arcano", cls = 1 },
-            new() { name = "Elemental", cls = 2 }, new() { name = "Aperfeiçoamento", cls = 2 }, new() { name = "Restauração", cls = 2 }
-        };
 
         static Power P(string id, string name, float cooldown, string icon, string desc,
             string pathA, string descA, string pathB, string descB)
@@ -141,14 +179,64 @@ namespace PocketDungeon
                 P("escudoterra", "Escudo de Terra", 16f, "spell_barrier", "Escudo de pedra que também regenera a vida.",
                     "Rocha", "Escudo muito mais forte.", "Raízes", "Prende quem está perto."),
                 P("curacadeia", "Cura em Cadeia", 14f, "spell_sk7", "Cura muito, limpa veneno e frio e a água salta nos inimigos.",
-                    "Transbordar", "Recupera 45% da vida.", "Tromba d'Água", "Salta mais longe e fere o dobro.")
+                    "Transbordar", "Recupera 45% da vida.", "Tromba d'Água", "Salta mais longe e fere o dobro."),
+                // ---------- Sombra ----------
+                P("toque", "Toque Sombrio", 5f, "spell_sk2", "Dispara sombra que fere e devolve parte do dano como vida.",
+                    "Sanguessuga", "Devolve o dobro de vida.", "Trio", "Dispara três sombras."),
+                P("maldicao", "Maldição", 12f, "spell_chains", "Amaldiçoa os inimigos da área: recebem mais dano.",
+                    "Praga", "A maldição também corrói.", "Grilhões", "Deixa os amaldiçoados lentos."),
+                P("passo", "Passo das Sombras", 9f, "spell_sp7", "Some e reaparece golpeando pelas costas.",
+                    "Emboscada", "O golpe fere muito mais.", "Fumaça", "Deixa uma nuvem que atordoa."),
+                P("servo", "Servo das Sombras", 26f, "spell_sk3", "Invoca um guerreiro sombrio que luta por 15 s.",
+                    "Legião", "Invoca dois.", "Pacto", "O servo cura você ao golpear.")
             };
-            for (int i = 0; i < all.Length; i++)
+            for (int i = 0; i < all.Length; i++) all[i].index = i;
+            void Need(string id, School school, int price, params (int attr, int value)[] need)
             {
-                all[i].index = i;
-                all[i].spec = i / PowersPerSpec;
-                all[i].tag = Specs[all[i].spec].name;
+                var p = Array.Find(all, x => x.id == id);
+                p.school = school; p.tag = SchoolNames[(int)school]; p.price = price;
+                foreach (var (attr, value) in need) p.need[attr] = value;
             }
+            Need("pancada", School.Physical, 300, (Vid, 8));
+            Need("investida", School.Physical, 300, (For, 8));
+            Need("golpeamplo", School.Physical, 300, (For, 10));
+            Need("trovoada", School.Physical, 400, (For, 8), (Vid, 8));
+            Need("mortal", School.Physical, 600, (For, 14));
+            Need("sede", School.Physical, 600, (For, 12), (Vid, 8));
+            Need("redemoinho", School.Physical, 700, (For, 12), (Vel, 10));
+            Need("salto", School.Physical, 700, (For, 14), (Vel, 8));
+            Need("refletir", School.Physical, 700, (Vid, 16));
+            Need("laminas", School.Physical, 1200, (For, 18), (Vel, 14));
+            Need("muralha", School.Physical, 1200, (Vid, 22), (For, 10));
+            Need("avatar", School.Physical, 1500, (For, 18), (Vid, 14));
+            Need("bola", School.Fire, 300, (Fog, 8));
+            Need("pirobola", School.Fire, 600, (Fog, 14));
+            Need("coluna", School.Fire, 700, (Fog, 14), (Int, 8));
+            Need("meteoro", School.Fire, 1500, (Fog, 20), (Int, 14));
+            Need("lanca", School.Ice, 300, (Gel, 8));
+            Need("nova", School.Ice, 600, (Gel, 12), (Int, 10));
+            Need("barreira", School.Ice, 700, (Gel, 14), (Vid, 8));
+            Need("nevasca", School.Ice, 1500, (Gel, 20), (Int, 14));
+            Need("misseis", School.Arcane, 300, (Int, 8));
+            Need("lampejo", School.Arcane, 500, (Int, 10), (Vel, 8));
+            Need("explosao", School.Arcane, 600, (Int, 14));
+            Need("orbe", School.Arcane, 1500, (Int, 24));
+            Need("raio", School.Lightning, 300, (Nat, 8));
+            Need("golpetempestade", School.Lightning, 600, (For, 10), (Nat, 10));
+            Need("cadeia", School.Lightning, 800, (Nat, 14), (Int, 10), (For, 8));
+            Need("tempestade", School.Lightning, 1500, (Nat, 20), (Int, 14));
+            Need("onda", School.Nature, 400, (Nat, 10), (Int, 8));
+            Need("totemfogo", School.Nature, 400, (Nat, 8), (Fog, 8));
+            Need("choque", School.Nature, 400, (Nat, 8), (Gel, 8));
+            Need("lobo", School.Nature, 700, (Nat, 14));
+            Need("totemcura", School.Nature, 700, (Nat, 14), (Int, 10));
+            Need("escudoterra", School.Nature, 700, (Nat, 12), (Vid, 12));
+            Need("curacadeia", School.Nature, 1000, (Nat, 18), (Int, 14));
+            Need("ferais", School.Nature, 1500, (Nat, 22), (Vel, 10));
+            Need("toque", School.Shadow, 300, (Som, 8));
+            Need("maldicao", School.Shadow, 600, (Som, 14), (Int, 8));
+            Need("passo", School.Shadow, 800, (Som, 12), (Vel, 14));
+            Need("servo", School.Shadow, 1500, (Som, 20), (Int, 12));
             return all;
         }
 
@@ -161,51 +249,31 @@ namespace PocketDungeon
 
         public sealed class State
         {
-            public readonly List<int> bar = new(); // índices dos poderes, na ordem dos botões
+            public readonly List<int> bar = new();    // grimórios ativos, na ordem dos botões
+            public readonly List<int> locked = new(); // equipados, mas sem atributos para usar
             public readonly int[] path = new int[All.Length]; // 0 sem melhoria, 1 ou 2
-            public int upgrades;
             public Bonus bonus;
-            public bool Has(int power) => bar.Contains(power);
-            public int ClassCountOf(int cls)
-            {
-                int n = 0;
-                foreach (int p in bar) if (All[p].Class == cls) n++;
-                return n;
-            }
+            public bool Has(int power) => bar.Contains(power) || locked.Contains(power);
+            public int Equipped => bar.Count + locked.Count;
         }
 
-        public static int Open(int[] levels, int heroLevel)
+        // O save guarda "poder" (equipar) e "poder:1" / "poder:2" (melhoria escolhida).
+        // Com attr, um grimório cujo requisito não é atendido fica bloqueado.
+        public static State Read(IList<string> history, int[] attr = null)
         {
-            int n = 0;
-            while (n < levels.Length && heroLevel >= levels[n]) n++;
-            return n;
-        }
-
-        // O save guarda "poder" (equipar) e "poder:1" / "poder:2" (melhoria); reler valida botões e níveis.
-        public static State Read(IList<string> history, int heroLevel = MaxLevel)
-        {
-            var s = new State();
+            var s = new State { bonus = Passives(attr) };
             if (history == null) return s;
-            int slots = Open(SlotLevel, heroLevel), upgrades = Open(UpgradeLevel, heroLevel);
             foreach (var entry in history)
             {
-                if (string.IsNullOrEmpty(entry)) continue;
-                int colon = entry.IndexOf(':');
-                int power = Index(colon < 0 ? entry : entry.Substring(0, colon));
-                if (power < 0) continue;
-                if (colon < 0) { if (!s.Has(power) && s.bar.Count < slots) s.bar.Add(power); continue; }
-                int path = entry.EndsWith(":2") ? 2 : 1;
-                if (!s.Has(power) || (s.path[power] == 0 && s.upgrades >= upgrades)) continue;
-                if (s.path[power] == 0) s.upgrades++;
-                s.path[power] = path;
+                int power = string.IsNullOrEmpty(entry) || entry.IndexOf(':') >= 0 ? -1 : Index(entry);
+                if (power >= 0 && !s.Has(power) && s.Equipped < MaxButtons) (All[power].Meets(attr) ? s.bar : s.locked).Add(power);
             }
-            int war = s.ClassCountOf(0), mage = s.ClassCountOf(1), shaman = s.ClassCountOf(2);
-            if (war >= 2) s.bonus.health = .15f;
-            if (war >= 4) { s.bonus.armor = .10f; s.bonus.secondWind = true; }
-            if (mage >= 2) s.bonus.magic = .15f;
-            if (mage >= 4) s.bonus.cooldown = .15f;
-            if (shaman >= 2) { s.bonus.regen = .005f; s.bonus.healing = .20f; }
-            if (shaman >= 4) s.bonus.chainHit = .15f;
+            foreach (var entry in history)
+            {
+                int colon = string.IsNullOrEmpty(entry) ? -1 : entry.IndexOf(':');
+                int power = colon < 0 ? -1 : Index(entry.Substring(0, colon));
+                if (power >= 0 && s.Has(power)) s.path[power] = entry.EndsWith(":2") ? 2 : 1;
+            }
             return s;
         }
     }

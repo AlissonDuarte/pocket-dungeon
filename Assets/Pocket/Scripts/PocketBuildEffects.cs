@@ -13,9 +13,9 @@ namespace PocketDungeon
             var a=journal.attributes;
             return index switch
             {
-                0=>true,1=>a[0]>=5&&journal.School(3)>=3,2=>journal.School(3)>=3&&journal.School(2)>=3,
-                3=>a[1]>=5&&journal.School(4)>=3,4=>a[3]>=5&&journal.School(2)>=3,5=>a[0]>=6&&a[3]>=4,
-                6=>a[4]>=5&&journal.School(0)>=4,7=>a[1]>=4&&journal.School(1)>=3,8=>a[0]>=4&&journal.School(1)>=3,
+                0=>true,1=>a[0]>=10&&journal.School(3)>=3,2=>journal.School(3)>=3&&journal.School(2)>=3,
+                3=>a[2]>=10&&journal.School(4)>=3,4=>a[1]>=10&&journal.School(2)>=3,5=>a[0]>=12&&a[1]>=8,
+                6=>a[3]>=10&&journal.School(0)>=4,7=>a[2]>=8&&journal.School(1)>=3,8=>a[0]>=8&&journal.School(1)>=3,
                 9=>journal.School(2)>=3&&journal.School(0)>=3,10=>journal.School(3)>=3&&journal.School(4)>=3,_=>false
             };
         }
@@ -44,7 +44,7 @@ namespace PocketDungeon
         {
             if(Wearing("esporos_azuis"))for(int i=0;i<4;i++)Mote(hero.position+new Vector3((i-1.5f)*.3f,.35f+i%2*.4f,0),Ink("5AA8FF"),.8f,.2f);
             if(journal.nodes[18]>0)shadowCrit=1.5f;
-            if(journal.attributes[2]>=5&&foes.Any(f=>f.windup>0&&Distance(f.body.position,hero.position)<3.5f))
+            if(journal.attributes[2]>=10&&foes.Any(f=>f.windup>0&&Distance(f.body.position,hero.position)<3.5f))
                 cooldown-=.5f;
         }
         void SealHit(bool third,bool critical,Opponent foe,float damage)
@@ -78,7 +78,7 @@ namespace PocketDungeon
                     if(ultimate)Schedule(target,aim,3,3,1.3f,damage*.45f,true,false,glacial?StrikeStyle.Ice:StrikeStyle.Fire);
                     foreach(var f in foes.Where(f=>Distance(f.body.position,target)<3))
                     {
-                        if(glacial){if(f.burn>0)Damage(f,journal.Damage*journal.Magic*1.2f);if(f.hp>0)ApplyFoeSlow(f,2);}
+                        if(glacial){if(f.burn>0)Damage(f,journal.Damage*EffMagic()*1.2f);if(f.hp>0)ApplyFoeSlow(f,2);}
                         else if(f.hp>0)ApplyFoeBurn(f,3);
                     }
                     break;
@@ -106,7 +106,7 @@ namespace PocketDungeon
                     break;
                 case 4:
                     if(ultimate){radiant=6;PlayHero("Charge");}
-                    else{Schedule(target,aim,2.4f,2,.30f,damage,true,false,StrikeStyle.Arcane);health=Mathf.Min(MaxNow,health+8*journal.Magic);VfxHealBurst(hero.position);Sfx("hero_heal",.85f);}
+                    else{Schedule(target,aim,2.4f,2,.30f,damage,true,false,StrikeStyle.Arcane);health=Mathf.Min(MaxNow,health+8*EffMagic());VfxHealBurst(hero.position);Sfx("hero_heal",.85f);}
                     break;
                 case 5:
                     if(ultimate)

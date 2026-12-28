@@ -39,20 +39,33 @@ namespace PocketDungeon
         string[] treeBonusBuild;
         int treeBonusLevel;
 
-        // Bônus de classe; recalculado quando a build ou o nível mudam.
+        // Passivas dos atributos; recalculadas quando a build ou os atributos mudam.
         PocketTree.Bonus TreeStats
         {
             get
             {
                 if (journal == null) return default;
-                if (treeBonusBuild != journal.build || treeBonusLevel != journal.level)
+                int key = 17;
+                for (int n = 0; n < PocketTree.AttrCount; n++) key = key * 31 + EffAttr(n);
+                if (treeBonusBuild != journal.build || treeBonusLevel != key)
                 {
-                    treeBonusBuild = journal.build; treeBonusLevel = journal.level;
-                    treeBonus = TreeState.bonus;
+                    treeBonusBuild = journal.build; treeBonusLevel = key;
+                    treeBonus = PocketTree.Passives(EffAttrs());
                 }
                 return treeBonus;
             }
         }
+
+        // Escala de cada grimório pelo atributo da sua escola.
+        float SchoolMult(PocketTree.School school) => school switch
+        {
+            PocketTree.School.Physical => Scale(PocketTree.For) / EffMagic(),
+            PocketTree.School.Fire => Scale(PocketTree.Fog),
+            PocketTree.School.Ice => Scale(PocketTree.Gel),
+            PocketTree.School.Shadow => Scale(PocketTree.Som),
+            PocketTree.School.Lightning or PocketTree.School.Nature => Scale(PocketTree.Nat),
+            _ => 1f
+        };
 
         float TreeDamageMult => avatarTime > 0 ? 1.4f : 1f;
         float TreeMoveMult => avatarTime > 0 ? 1.15f : 1f;
@@ -264,7 +277,7 @@ namespace PocketDungeon
                 foreach (var foe in FoesNear(at, radius))
                 {
                     Beam(root.position - Vector3.up * 1.4f, foe.body.position, color * 2f, .3f, .15f);
-                    Damage(foe, SpellPower * .5f, true);
+                    Damage(foe, SpellPower * .5f * Scale(PocketTree.Fog), true);
                     ApplyFoeBurn(foe, 1f);
                 }
             }, null, null, root);
@@ -287,7 +300,7 @@ namespace PocketDungeon
                 var foe = FoeNearest(root.position, 1.4f);
                 if (foe == null) return;
                 FadeQuad(foe.body.position + Vector3.up, PocketFx.SoftDot(), Hdr("8FE6FF"), 1.4f, .2f, 1f);
-                Damage(foe, SpellPower * bite);
+                Damage(foe, SpellPower * bite * Scale(PocketTree.Nat));
             }, dt =>
             {
                 if (!root) return;
@@ -312,17 +325,23 @@ namespace PocketDungeon
             }
             PlayHero("Use_Item", 1.5f, true);
             int node = int.Parse(entry.id.Substring(2));
-            CastPower(PocketTree.All[node].id, TreeState.path[node], Hdr(entry.tint));
+            var power = PocketTree.All[node];
+            int path = TreeState.path[node];
+            var tint = Hdr(entry.tint);
+            CastPower(power.id, path, tint);
             var stats = TreeStats;
+            if (stats.echo > 0 && power.id != "avatar" && power.id != "servo" && UnityEngine.Random.value < stats.echo)
+                Zone(.5f, 0, null, null, () => CastPower(power.id, path, tint));
             if (stats.castBarrier > 0) Shield(stats.castBarrier);
             if (stats.castHeal > 0) Restore(stats.castHeal);
-            if (EffAttr(4) >= 5) special = Mathf.Min(100, special + 10);
+            if (EffAttr(PocketTree.Int) >= PocketTree.FirstPassive) special = Mathf.Min(100, special + 10);
         }
 
         void CastPower(string power, int path, Color color)
         {
             bool a = path == 1, b = path == 2;
             var centre = hero.position;
+            float SpellPower = this.SpellPower * SchoolMult(PocketTree.All[PocketTree.Index(power)].school);
             float sp = SpellPower;
             var blood = Ink("E0525A");
             var ice = Hdr("9ADCFF");
@@ -330,8 +349,62 @@ namespace PocketDungeon
             var arc = Hdr("B9A8FF", 2.4f);
             var bolt = Hdr("8FE6FF");
             var water = Hdr("5FD8FF");
+            var shade = Hdr("7A3FD0");
             switch (power)
             {
+                // ---------- Sombra ----------
+                case "toque":
+                {
+                    Sfx("hero_charge", .7f, .62f, .7f);
+                    for (int i = b ? -1 : 0; i <= (b ? 1 : 0); i++)
+                    {
+                        var shot = Bolt(Quaternion.Euler(0, i * 18f, 0) * forward, sp * (b ? 1.3f : 2.4f), shade, .6f, 15f, false, true);
+                        shot.onHit = foe =>
+                        {
+                            Restore(a ? .08f : .04f);
+                            if (foe.body) Beam(foe.body.position, hero.position, color * 2f, .35f, .25f);
+                            if (foe.body) SpellBurst(foe.body.position, Ink("B07CF0"), 1.4f);
+                        };
+                    }
+                    break;
+                }
+                case "maldicao":
+                {
+                    Sfx("hero_charge", .9f, .5f, .56f);
+                    var near = FoeNearest(centre, 9f);
+                    var spot = near != null ? near.body.position : Move(centre, forward * 4f);
+                    FadeQuad(spot + Vector3.up * .08f, PocketVfxTex.Ring(), Hdr("B07CF0", 2.2f), 8f, .9f, .25f);
+                    FadeQuad(spot + Vector3.up * .12f, PocketFx.SoftDot(), shade, 7f, 1.2f, .2f);
+                    SpellBurst(spot, Ink("B07CF0"), 3.4f);
+                    foreach (var foe in FoesNear(spot, 3.8f))
+                    {
+                        foe.curse = 7f;
+                        Damage(foe, sp * .8f);
+                        if (foe.hp <= 0) continue;
+                        if (a) Bleed(foe, 6f, sp * .3f, Ink("B07CF0"));
+                        if (b) ApplyFoeSlow(foe, 6f);
+                    }
+                    break;
+                }
+                case "passo":
+                {
+                    Sfx("hero_charge", .8f, 1.6f, 1.75f);
+                    SpellBurst(centre, Ink("4A2A6E"), 2.4f);
+                    invincible = Mathf.Max(invincible, .7f);
+                    var target = FoeNearest(centre, 9f);
+                    if (target == null) { Leap(4f); break; }
+                    StepBehind(target);
+                    Beam(centre, hero.position, shade, .7f, .25f);
+                    SpellBurst(hero.position, Ink("B07CF0"), 2f);
+                    if (b) Blast(hero.position, 2.8f, sp * .5f, shade, foe => ApplyFoeStun(foe, 1.2f));
+                    if (target.hp > 0) Damage(target, sp * (a ? 5f : 3f), false, true);
+                    break;
+                }
+                case "servo":
+                    Sfx("hero_charge", 1f, .42f, .48f);
+                    SummonShadow(15f, b);
+                    if (a) SummonShadow(15f, b);
+                    break;
                 // ---------- Guerreiro ----------
                 case "mortal":
                     Sfx("hero_charge", .85f, .9f, .96f);
@@ -807,14 +880,14 @@ namespace PocketDungeon
         bool TreeReceive(ref float amount, Opponent foe)
         {
             var stats = TreeStats;
-            float evade = stats.evade + PassiveEvade;
+            float evade = stats.evade;
             if (evade > 0 && UnityEngine.Random.value < evade)
             {
                 PopNumber(hero.position + Vector3.up * 1.9f, 0, Ink("9FF0D0"), .12f, " esquivou");
                 invincible = .25f;
                 return true;
             }
-            amount *= PassiveArmor * (1f - stats.armor);
+            amount *= 1f - stats.armor;
             if (stats.reflect > 0 && foe != null && foe.hp > 0) Damage(foe, amount * stats.reflect);
             if (guardTime > 0)
             {
@@ -822,7 +895,6 @@ namespace PocketDungeon
                 amount *= 1f - guardReduce;
             }
             if (glacialTime > 0 && foe != null) ApplyFoeStun(foe, foe.boss ? .4f : 1.4f);
-            PassiveStruck(foe);
             return false;
         }
 
@@ -834,6 +906,11 @@ namespace PocketDungeon
             bool Roll(float chance) => chance > 0 && UnityEngine.Random.value < chance;
             if (Roll(stats.burnHit)) ApplyFoeBurn(foe, 3f);
             if (Roll(stats.slowHit)) ApplyFoeSlow(foe, 2f);
+            if (Roll(stats.freezeHit))
+            {
+                ApplyFoeStun(foe, foe.boss ? .4f : 1.2f);
+                if (foe.body) SpellBurst(foe.body.position, Ink("9ADCFF"), 1.3f);
+            }
             if (Roll(stats.stunHit)) ApplyFoeStun(foe, foe.boss ? .4f : 1f);
             if (Roll(stats.bleedHit)) Bleed(foe, 4f, SpellPower * .25f, Ink("E0525A"));
             if (Roll(stats.chainHit)) Chain(hero.position, foe, 3, SpellPower * .7f, Hdr("8FE6FF"));
@@ -851,8 +928,9 @@ namespace PocketDungeon
             return mult;
         }
 
-        void TreeKill()
+        void TreeKill(Opponent foe)
         {
+            PassiveKill(foe);
             float heal = TreeStats.killHeal;
             if (heal > 0 && health > 0) Restore(heal);
         }

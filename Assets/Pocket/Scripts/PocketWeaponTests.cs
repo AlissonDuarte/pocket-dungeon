@@ -164,8 +164,7 @@ namespace PocketDungeon
             check(dummy.burn > 0f && stuckArrows.Count > 0, "Flecha em chamas queima o alvo e crava");
             spell = 0;
 
-            // Marcador de quest na tela fora de todos os botões (incluindo Grimório) e do joystick em 360°
-            runGrimoire = "11:Lança do Alvorecer";
+            // Marcador de quest na tela fora de todos os botões (incluindo Passivas) e do joystick em 360°
             BuildPlayUI();
             Canvas.ForceUpdateCanvases();
             var markTest = MarkAt(0);
@@ -180,41 +179,30 @@ namespace PocketDungeon
             check(hudOverlaps == 0, $"Marcador de quest fora de todos os botões e do joystick em 360° (sobreposições={hudOverlaps})");
 
             // Atributos reais de armas e escudos
-            runArm = "0:Espada de Aço"; runShield = "";
-            float swordDmg = EffDamage(), swordCrit = EffCrit(), swordMagic = EffMagic(), swordCdr = EffCooldownMult(), swordHp = EffMaxHealth();
-            runArm = "1:Machado de Brasa";
-            check(EffDamage() > swordDmg && EquipAttr(0) >= 3, $"Machado de Brasa dá Força e aumenta dano real ({swordDmg:0.0} -> {EffDamage():0.0})");
-            runArm = "6:Arco Dourado";
-            check(EffCrit() > swordCrit && EquipAttr(1) >= 3, $"Arco Dourado dá Destreza e aumenta crítico ({swordCrit:P0} -> {EffCrit():P0})");
-            runArm = "7:Cajado Astral";
-            check(EffMagic() > swordMagic && EffCooldownMult() < swordCdr && EquipAttr(4) >= 4, $"Cajado Astral dá Inteligência e reduz recarga ({swordMagic:0.00}x -> {EffMagic():0.00}x)");
-            runArm = "0:Espada de Aço"; runShield = "10:Égide Espelhada";
-            check(EffMaxHealth() > swordHp && EquipAttr(3) >= 3, $"Escudo com 1 mão dá Vigor e aumenta vida máxima ({swordHp:0} -> {EffMaxHealth():0})");
-            runArm = "2:Martelo Solar"; runShield = "10:Égide Espelhada";
-            check(RunShield == null && EquipAttr(3) == 2, "Arma de 2 mãos ignora bônus de Vigor do escudo");
-
-            // Grimórios: passivas de uso único, gastas ao entrar numa dungeon
-            var grimList = Wares.Where(w => w.kind == GrimoireTab).ToList();
-            check(grimList.Count == 8 && grimList.All(w => !string.IsNullOrEmpty(w.grimoireKey)), $"8 grimórios passivos na loja ({grimList.Count})");
-            journal.armory = new[] { grimList[0].id }; journal.grimoire = grimList[0].id;
-            runGrimoire = grimList[0].id;
-            SpendGrimoire();
-            check(journal.grimoire == "" && !OwnsWare(grimList[0]) && runGrimoire == grimList[0].id,
-                "Grimório é gasto ao entrar e continua ativo até o fim da dungeon");
-
-            // Build: os 36 poderes conjuram sem melhoria e com cada uma das duas
-            check(PocketTree.All.Length == 36 && PocketTree.All.Select(x => x.id).Distinct().Count() == 36
-                && PocketTree.All.All(x => x.pathName.Length == 2), "36 poderes com 2 melhorias cada");
+            var oldAttrs = journal.attributes; var oldBooks = journal.books; var oldArm = journal.arm; var oldShield = journal.shield;
             var oldBuild = journal.build; int oldLevel = journal.level;
-            void Settle() { for (int k = 0; k < 40; k++) { UpdateTreePowers(.25f); UpdatePassive(.25f); } }
+            journal.attributes = new int[PocketTree.AttrCount]; journal.build = Array.Empty<string>();
+            runArm = "0:Espada de Aço"; runShield = "";
+            float strength = Scale(PocketTree.For), swordMagic = EffMagic(), swordRate = EffRate, swordHp = EffMaxHealth();
+            runArm = "1:Machado de Brasa";
+            check(Scale(PocketTree.For) > strength && EquipAttr(PocketTree.For) == 5 && EquipAttr(PocketTree.Fog) == 5, "Machado de Brasa dá Força e Fogo");
+            runArm = "6:Arco Dourado";
+            check(EffRate > swordRate && EquipAttr(PocketTree.Vel) == 6 && EquipAttr(PocketTree.Nat) == 4, "Arco Dourado dá Velocidade e Natureza");
+            runArm = "7:Cajado Astral";
+            check(EffMagic() > swordMagic && EquipAttr(PocketTree.Int) == 6, $"Cajado Astral dá Inteligência ({swordMagic:0.00}x -> {EffMagic():0.00}x)");
+            runArm = "0:Espada de Aço"; runShield = "10:Égide Espelhada";
+            check(EffMaxHealth() > swordHp && EquipAttr(PocketTree.Vid) == 7, $"Escudo com 1 mão dá Vida ({swordHp:0} -> {EffMaxHealth():0})");
+            runArm = "2:Martelo Solar";
+            check(RunShield == null && EquipAttr(PocketTree.Vid) == 0, "Arma de 2 mãos ignora o escudo");
+            runArm = "0:Espada de Aço"; runShield = "";
+
+            // Grimórios: os 40 conjuram sem melhoria e com cada uma das duas
+            check(PocketTree.All.Length == 40 && PocketTree.All.Select(x => x.id).Distinct().Count() == 40
+                && PocketTree.All.All(x => x.pathName.Length == 2), "40 grimórios com 2 melhorias cada");
+            void Settle() { for (int k = 0; k < 80; k++) { UpdateTreePowers(.25f); UpdatePassive(.25f); } }
             journal.level = PocketTree.MaxLevel;
-            foreach (var g in grimList)
-            {
-                runGrimoire = g.id; ResetPassive(); Settle();
-                dummy.hp = dummy.max = 100000f;
-                for (int k = 0; k < 4; k++) PassiveAttack();
-            }
-            runGrimoire = ""; ResetPassive();
+            journal.attributes = Enumerable.Repeat(30, PocketTree.AttrCount).ToArray();
+            ResetPassive();
             foreach (var power in PocketTree.All)
                 for (int path = 0; path <= 2; path++)
                 {
@@ -226,23 +214,32 @@ namespace PocketDungeon
                     ResetSpellSlotCooldowns();
                     CastSpellSlot(0, Vector3.zero);
                     check(runSpellSlots[0] == "t:" + power.index && slotCd[0] > 0f, $"{power.name} ({path}) conjura e entra em recarga");
-                    Settle(); Settle();
+                    Settle();
                     check(treeShots.Count == 0 && treeZones.Count == 0, $"{power.name} ({path}) termina sem deixar efeito preso");
                 }
             ResetTreePowers();
-            PocketTree.State Read(params string[] ids) => PocketTree.Read(ids, PocketTree.MaxLevel);
-            check(Read("mortal", "bola", "raio", "sede", "pancada").bar.Count == 4, "No máximo 4 poderes, misturando classes");
-            check(PocketTree.Read(new[] { "mortal", "bola", "raio" }, 2).bar.Count == 2, "Botões abrem com o nível");
-            check(PocketTree.Read(new[] { "mortal", "mortal:1" }, 7).upgrades == 0 && Read("mortal", "mortal:1", "mortal:2").path[0] == 2,
-                "Melhoria abre com o nível e pode ser trocada");
-            journal.build = new[] { "mortal", "sede" };
-            float tough = EffMaxHealth();
+            ResetPassive();
+
+            PocketTree.State Read(params string[] ids) => PocketTree.Read(ids, journal.attributes);
+            check(Read("mortal", "bola", "raio", "sede", "pancada").bar.Count == 4, "No máximo 4 grimórios equipados");
+            var poor = PocketTree.Read(new[] { "mortal" }, new int[PocketTree.AttrCount]);
+            check(poor.bar.Count == 0 && poor.locked.Count == 1, "Sem os atributos o grimório fica bloqueado");
+            check(Read("mortal", "mortal:1", "mortal:2").path[PocketTree.Index("mortal")] == 2, "A melhoria pode ser trocada");
             journal.build = Array.Empty<string>();
-            check(tough > EffMaxHealth() * 1.1f, "Dois poderes de Guerreiro aumentam a vida máxima");
-            journal.build = new[] { "bola" };
-            check(EquipPower(PocketTree.Index("raio")) && UpgradePower(PocketTree.Index("raio"), 1) && TreeState.upgrades == 1, "Equipar e melhorar pela tela");
-            RemovePower(PocketTree.Index("raio"));
-            check(TreeState.bar.Count == 1 && TreeState.upgrades == 0, "Remover devolve o botão e a melhoria");
+            float tough = EffMaxHealth();
+            journal.attributes[PocketTree.Vid] = 0;
+            check(tough > EffMaxHealth() * 1.1f, "Atributo Vida aumenta a vida máxima");
+
+            journal.books = Array.Empty<string>(); journal.arm = ""; journal.shield = "";
+            journal.attributes = new int[PocketTree.AttrCount];
+            int raio = PocketTree.Index("raio");
+            check(!BuyBook(raio) && !EquipPower(raio), "Loja não vende nem equipa sem requisito");
+            journal.attributes[PocketTree.Nat] = 8;
+            check(BuyBook(raio) && EquipPower(raio) && !UpgradePower(raio, 1), "Comprar e equipar pela tela");
+            check(BuyUpgrade(raio) && UpgradePower(raio, 1) && TreeState.path[raio] == 1, "Comprar e escolher melhoria");
+            RemovePower(raio);
+            check(TreeState.bar.Count == 0 && OwnsBook(raio) && OwnsUpgrade(raio), "Remover mantém o grimório comprado");
+            journal.attributes = Enumerable.Repeat(30, PocketTree.AttrCount).ToArray();
             journal.build = new[] { "mortal", "bola", "raio", "sede" };
             SyncRunSpellSlots();
             ResetSpellSlotCooldowns();
@@ -258,6 +255,7 @@ namespace PocketDungeon
                 check(spellButtons[i] != null && spellButtons[i].icon != null && spellButtons[i].icon.sprite != null,
                     $"Botão do arco {i + 1} tem ícone próprio legível");
             journal.build = oldBuild; journal.level = oldLevel;
+            journal.attributes = oldAttrs; journal.books = oldBooks; journal.arm = oldArm; journal.shield = oldShield;
             // Geometria do arco: nenhum botão do arco sobrepõe o botão grande de ataque nem a Esquiva
             Canvas.ForceUpdateCanvases();
             bool arcClean = true;

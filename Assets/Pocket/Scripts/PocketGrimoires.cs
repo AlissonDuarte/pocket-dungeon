@@ -120,7 +120,7 @@ namespace PocketDungeon
         void CastGrimoireBarrier(Color tint)
         {
             Sfx("hero_shield", .95f, 1.02f, 1.08f);
-            float shieldValue = 28f + EffAttr(4) * 4f;
+            float shieldValue = 28f + EffAttr(PocketTree.Int) * 1.5f;
             barrier = Mathf.Max(barrier, shieldValue);
             grimoireBarrierTime = 6f;
 
@@ -301,7 +301,7 @@ namespace PocketDungeon
                     f.tick = .75f;
                     if (Distance(hero.position, f.center) <= f.radius + .4f)
                     {
-                        float heal = MaxNow * .055f + EffAttr(4) * 1.2f;
+                        float heal = MaxNow * .055f + EffAttr(PocketTree.Int) * .4f;
                         health = Mathf.Min(MaxNow, health + heal);
                         poison = chill = 0f;
                         VfxHealBurst(hero.position);

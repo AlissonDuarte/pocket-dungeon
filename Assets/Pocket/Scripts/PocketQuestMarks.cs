@@ -22,6 +22,9 @@ namespace PocketDungeon
 
         RectTransform questMarkLayer, stepBanner;
         Text stepBannerTitle, stepBannerText;
+        const float StepToastSeconds = 3f;
+        string stepToastKey;
+        float stepToastLeft;
         readonly List<QuestMark> questMarks = new();
         readonly List<(Vector3 at, float height)> sideTargets = new();
         readonly Dictionary<GameObject, float> markHeights = new();
@@ -136,13 +139,17 @@ namespace PocketDungeon
         {
             if (!stepBanner) return;
             bool show = main != null;
-            stepBanner.gameObject.SetActive(show);
-            if (!show) return;
+            if (!show) { stepBanner.gameObject.SetActive(false); stepToastKey = null; return; }
             var lore = LoreFor(main);
             int total = lore?.etapas != null && lore.etapas.Length > 0 ? lore.etapas.Length : 1;
             int step = Mathf.Min(CurrentStepIndex(main, lore), total - 1);
             stepBannerTitle.text = $"{main.title.ToUpperInvariant()}  ·  PASSO {step + 1}/{total}";
             stepBannerText.text = CurrentStepText(main);
+            // Aviso temporário: aparece quando o passo muda e some sozinho; o passo continua no canto superior esquerdo.
+            string key = $"{main.title}|{step}";
+            if (key != stepToastKey) { stepToastKey = key; stepToastLeft = StepToastSeconds; }
+            else if (!captureMode) stepToastLeft -= Time.unscaledDeltaTime;
+            stepBanner.gameObject.SetActive(stepToastLeft > 0f);
         }
 
         void PlaceMark(QuestMark mark, Vector3 at, float height, bool main)

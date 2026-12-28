@@ -184,12 +184,13 @@ namespace PocketDungeon
         }
 
         // O modelo do herói traz a espada soldada na malha: tira esses triângulos só dele.
-        Mesh swordlessHero;
+        Mesh swordlessHero, bakedHero;
 
         void HideBakedSword(Transform character)
         {
             var skin = character.GetComponentInChildren<SkinnedMeshRenderer>();
             if (!skin || !skin.sharedMesh || skin.sharedMesh == swordlessHero || (shieldlessHero && skin.sharedMesh == shieldlessHero) || !skin.sharedMesh.isReadable) return;
+            if (skin.sharedMesh != bakedHero) { bakedHero = skin.sharedMesh; swordlessHero = shieldlessHero = null; }
             if (!swordlessHero)
             {
                 int slot = Array.FindIndex(skin.bones, bone => bone.name == "handslot.r");

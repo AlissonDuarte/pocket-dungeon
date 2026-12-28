@@ -1,146 +1,163 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PocketDungeon
 {
-    // Grimórios: passivas compradas com ouro do jogo, gastas ao entrar numa dungeon.
+    // Passivas dos atributos e os servos das sombras.
     public sealed partial class PocketGame
     {
-        float passiveClock, allyHp, allyRest, allyClock;
-        int passiveHits;
-        Transform ally;
-        bool allyRigged;
-        string allyAnim;
+        sealed class Servant
+        {
+            public Transform body;
+            public bool rigged, heals, passive;
+            public string anim;
+            public float hp, clock, life, aura;
+        }
 
-        Ware RunPassive => RunGrimoireWare is { } w && w.kind == GrimoireTab ? w : null;
-        string PassiveKey => RunPassive?.grimoireKey ?? "";
-        float PassiveEvade => PassiveKey == "vento" ? .15f : 0f;
-        float PassiveArmor => PassiveKey == "carvalho" ? .85f : 1f;
+        readonly List<Servant> servants = new();
+        float servantRest;
+        bool killBlasting;
 
         void ResetPassive()
         {
-            if (ally) Destroy(ally.gameObject);
-            ally = null; passiveClock = allyHp = allyRest = allyClock = 0; passiveHits = 0;
+            foreach (var s in servants) if (s.body) Destroy(s.body.gameObject);
+            servants.Clear(); servantRest = 0; killBlasting = false;
         }
 
-        // Gasta o grimório equipado no momento em que a dungeon começa.
-        void SpendGrimoire()
+        void PassiveStrike(Opponent foe, float damage)
         {
-            var ware = FindWare(runGrimoire);
-            if (ware == null || ware.kind != GrimoireTab || !OwnsWare(ware)) { runGrimoire = ""; return; }
-            journal.armory = System.Array.FindAll(journal.armory, x => MigrateGrimoireId(x) != ware.id);
-            journal.grimoire = "";
-            journal.Write();
-        }
-
-        void PassiveStruck(Opponent foe)
-        {
-            if (PassiveKey != "geada" || foe == null || foe.hp <= 0) return;
-            ApplyFoeSlow(foe, 2f);
-            SpellBurst(foe.body.position, Ink("9ADCFF"), .9f);
-        }
-
-        // Chamado a cada ataque básico.
-        void PassiveAttack()
-        {
-            if (PassiveKey != "trovao" || ++passiveHits % 4 != 0) return;
-            var first = FoeNearest(hero.position, 8f);
-            if (first == null) { passiveHits--; return; }
-            Sfx("hero_charge", .5f, 1.5f, 1.65f);
-            Chain(hero.position, first, 3, SpellPower * .9f, Hdr("8FE6FF"));
-        }
-
-        void PassiveStrike(Opponent foe)
-        {
-            if (foe.hp > 0 && PassiveKey == "brasas") ApplyFoeBurn(foe, 3f);
+            var stats = TreeStats;
+            var at = foe.body ? foe.body.position : hero.position;
+            if (stats.areaHit)
+                foreach (var other in FoesNear(at, 1.9f))
+                    if (other != foe) Damage(other, damage * .35f);
+            if (stats.doubleHit > 0 && foe.hp > 0 && Random.value < stats.doubleHit)
+            {
+                FadeQuad(at + Vector3.up, PocketFx.SoftDot(), Hdr("7CF2D4"), 1.2f, .16f, 1f);
+                Damage(foe, damage * .7f);
+            }
             TreeStrike(foe);
         }
 
         void PassiveDamage(float amount)
         {
-            float steal = TreeStats.lifesteal + (PassiveKey == "carmesim" ? .05f : 0f);
+            float steal = TreeStats.lifesteal;
             if (steal > 0 && health > 0) health = Mathf.Min(MaxNow, health + amount * steal);
+        }
+
+        void PassiveKill(Opponent foe)
+        {
+            if (!TreeStats.killBlast || killBlasting || foe == null || !foe.body) return;
+            killBlasting = true;
+            var at = foe.body.position;
+            SpellBurst(at, Ink("FF8A3D"), 2.2f);
+            Blast(at, 2.4f, EffDamage() * .6f * Scale(PocketTree.Fog), Hdr("FF8A3D"), f => ApplyFoeBurn(f, 2f));
+            killBlasting = false;
         }
 
         void UpdatePassive(float dt)
         {
-            switch (PassiveKey)
-            {
-                case "aurora":
-                    passiveClock += dt;
-                    if (passiveClock < 10f || health >= MaxNow || health <= 0) return;
-                    passiveClock = 0;
-                    TreeHeal(.08f);
-                    break;
-                case "pacto":
-                    UpdateAlly(dt);
-                    break;
-            }
-        }
-
-        void AllyPlay(string clip, float speed)
-        {
-            if (!allyRigged || allyAnim == clip) return;
-            allyAnim = clip;
-            PlayChar(ally.GetChild(0), clip, speed, true);
-        }
-
-        void UpdateAlly(float dt)
-        {
             if (!hero || !world) return;
-            if (!ally)
+            if (TreeStats.shadowPet && !servants.Exists(s => s.passive))
             {
-                allyRest -= dt;
-                if (allyRest > 0 || atlas.enemies.Length == 0) return;
-                var data = System.Array.Find(atlas.enemies, x => x.model.Contains("skeletons/")) ?? atlas.enemies[0];
-                ally = new GameObject("Aliado do Pacto").transform;
-                ally.SetParent(world, false);
-                ally.position = Move(hero.position, -forward * 1.2f);
-                var model = NativeModel(data.model, ally.position, ally, (data.scale > 0 ? data.scale : 1) * .85f, 0);
-                if (model) allyRigged = SetupCharacterAnim(model);
-                else { Primitive(PrimitiveType.Sphere, "Espírito", ally.position + Vector3.up * .8f, Vector3.one * .9f, Ink("7FD6A0"), ally); allyRigged = false; }
-                allyHp = MaxNow * .6f; allyAnim = null; allyClock = .6f;
-                SpellBurst(ally.position, Ink("7FD6A0"), 2.4f);
-                return;
+                servantRest -= dt;
+                if (servantRest <= 0) SummonShadow(float.PositiveInfinity, false, true);
             }
+            for (int i = servants.Count - 1; i >= 0; i--) UpdateServant(i, dt);
+        }
 
-            // Inimigos encostados desgastam o aliado.
-            allyHp -= FoesNear(ally.position, 1.3f).Count * MaxNow * .05f * dt;
-            if (allyHp <= 0)
+        void SummonShadow(float life, bool heals, bool passive = false)
+        {
+            if (!hero || !world || atlas.enemies.Length == 0) return;
+            var data = System.Array.Find(atlas.enemies, x => x.model.Contains("skeletons/")) ?? atlas.enemies[0];
+            var s = new Servant { body = new GameObject("Servo das Sombras").transform, life = life, heals = heals, passive = passive, hp = MaxNow * .6f, clock = .6f };
+            s.body.SetParent(world, false);
+            var side = Vector3.Cross(Vector3.up, forward) * (servants.Count % 2 == 0 ? 1.2f : -1.2f);
+            s.body.position = Move(hero.position, side);
+            var model = NativeModel(data.model, s.body.position, s.body, (data.scale > 0 ? data.scale : 1) * .95f, 0);
+            if (model) s.rigged = SetupCharacterAnim(model);
+            else Primitive(PrimitiveType.Sphere, "Sombra", s.body.position + Vector3.up * .8f, Vector3.one * .9f, Ink("3A2450"), s.body);
+            foreach (var renderer in s.body.GetComponentsInChildren<Renderer>())
+                foreach (var material in renderer.materials)
+                {
+                    if (material.HasProperty("_Color")) material.color *= new Color(.34f, .2f, .55f, 1f);
+                    if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", material.GetColor("_BaseColor") * new Color(.34f, .2f, .55f, 1f));
+                }
+            SpellBurst(s.body.position, Ink("B07CF0"), 2.6f);
+            servants.Add(s);
+        }
+
+        void DropServant(int index, float rest)
+        {
+            var s = servants[index];
+            if (s.body) { SpellBurst(s.body.position, Ink("B07CF0"), 2f); Destroy(s.body.gameObject); }
+            if (s.passive) servantRest = rest;
+            servants.RemoveAt(index);
+        }
+
+        void ServantPlay(Servant s, string clip, float speed)
+        {
+            if (!s.rigged || s.anim == clip) return;
+            s.anim = clip;
+            PlayChar(s.body.GetChild(0), clip, speed, true);
+        }
+
+        void UpdateServant(int index, float dt)
+        {
+            var s = servants[index];
+            if (!s.body) { servants.RemoveAt(index); return; }
+            // Inimigos encostados desgastam o servo.
+            s.hp -= FoesNear(s.body.position, 1.3f).Count * MaxNow * .05f * dt;
+            s.life -= dt;
+            if (s.hp <= 0 || s.life <= 0) { DropServant(index, 20f); return; }
+
+            if ((s.aura -= dt) <= 0)
             {
-                SpellBurst(ally.position, Ink("7FD6A0"), 2f);
-                Destroy(ally.gameObject); ally = null; allyRest = 20f;
-                return;
+                s.aura = .22f;
+                FadeQuad(s.body.position + Vector3.up * .6f, PocketFx.SoftDot(), Hdr("7A3FD0"), 1.5f, .4f, .55f);
             }
-
-            if (Distance(ally.position, hero.position) > 9f) ally.position = Move(hero.position, -forward);
-            var target = FoeNearest(ally.position, 7f);
+            if (Distance(s.body.position, hero.position) > 9f) s.body.position = Move(hero.position, -forward);
+            var target = FoeNearest(s.body.position, 7f);
             var goal = target != null ? target.body.position : hero.position;
-            var toward = Flat(goal - ally.position);
+            var toward = Flat(goal - s.body.position);
             float reach = target != null ? 1.1f + target.data.radius : 2f;
-            if (toward.sqrMagnitude > .01f) ally.rotation = Quaternion.Slerp(ally.rotation, Quaternion.LookRotation(toward.normalized), dt * 10f);
+            if (toward.sqrMagnitude > .01f) s.body.rotation = Quaternion.Slerp(s.body.rotation, Quaternion.LookRotation(toward.normalized), dt * 10f);
 
-            allyClock -= dt;
+            s.clock -= dt;
             if (toward.magnitude > reach)
             {
-                ally.position = Move(ally.position, toward.normalized * (4.6f * dt));
-                if (allyClock <= .6f) AllyPlay("Walking_A", 1.3f);
+                s.body.position = Move(s.body.position, toward.normalized * (4.6f * dt));
+                if (s.clock <= .6f) ServantPlay(s, "Walking_A", 1.3f);
                 return;
             }
-            if (target == null) { if (allyClock <= .6f) AllyPlay("Idle_A", 1f); return; }
-            if (allyClock > 0) return;
-            allyClock = 1.2f;
-            allyAnim = null; AllyPlay("1H_Melee_Attack_Chop", 1.6f);
-            FadeQuad(target.body.position + Vector3.up, PocketFx.SoftDot(), Hdr("7FD6A0"), 1.3f, .2f, 1f);
-            Damage(target, EffDamage() * .6f);
+            if (target == null) { if (s.clock <= .6f) ServantPlay(s, "Idle_A", 1f); return; }
+            if (s.clock > 0) return;
+            s.clock = 1.2f;
+            s.anim = null; ServantPlay(s, "1H_Melee_Attack_Chop", 1.6f);
+            FadeQuad(target.body.position + Vector3.up, PocketFx.SoftDot(), Hdr("B07CF0"), 1.5f, .22f, 1f);
+            Damage(target, EffDamage() * .6f * Scale(PocketTree.Som));
+            if (s.heals) Restore(.02f);
         }
 
         void BuildPassiveChip(float safeR, float safeB)
         {
-            var ware = RunPassive;
-            if (ware == null) return;
+            var list = ActivePassives();
+            if (list.Count == 0) return;
             var art = SpellIconSprite(new SpellEntry { iconKey = "spell_echo" });
-            RoundButton("Grimório", new Vector2(486f + safeR, 342f + safeB), 36f, Ink(ware.tint), art ? art : HandIcon,
-                () => Say(ware.name + ": " + ware.text, 3f));
+            RingButton("Passivas", new Vector2(486f + safeR, 342f + safeB), 36f, Ink("B98A45"), Ink("FFE07D"), art ? art : HandIcon, 18f,
+                () => Say(string.Join(" · ", list), 3f));
+        }
+
+        List<string> ActivePassives(bool hub = false)
+        {
+            var list = new List<string>();
+            for (int i = 0; i < PocketTree.AttrCount; i++)
+            {
+                int value = EffAttr(i, hub);
+                if (value >= PocketTree.FirstPassive) list.Add(PocketTree.AttrPassives[i, 0]);
+                if (value >= PocketTree.SecondPassive) list.Add(PocketTree.AttrPassives[i, 1]);
+            }
+            return list;
         }
     }
 }

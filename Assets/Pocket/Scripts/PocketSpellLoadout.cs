@@ -29,7 +29,7 @@ namespace PocketDungeon
             if (n < 0 || n >= PocketTree.All.Length) return null;
             var p = PocketTree.All[n];
             return new SpellEntry { id = id, name = p.name, shortName = p.name, tag = p.tag, desc = p.desc,
-                tint = PocketTree.Classes[p.Class].color, iconKey = p.icon, baseCd = p.cooldown };
+                tint = p.Color, iconKey = p.icon, baseCd = p.cooldown };
         }
 
         void SyncRunSpellSlots()
@@ -97,13 +97,14 @@ namespace PocketDungeon
             var state = TreeState;
             var body = Panel(1120, 560);
             Label("Sua build", body, 36, 18, 640, 50, 36, parchment, true);
-            Label(string.IsNullOrEmpty(subtitle) ? "Os 4 botões de combate vêm da tela de build." : subtitle,
+            Label(string.IsNullOrEmpty(subtitle) ? "Os 4 botões de combate vêm dos grimórios equipados." : subtitle,
                 body, 38, 68, 1040, 28, 17, golden);
 
             for (int i = 0; i < SpellSlotCount; i++)
             {
                 var entry = FindSpellEntry(runSpellSlots[i]);
-                var card = Fill(body, 38 + i * 264, 112, 252, 190, DeepInk, 0, 1, Card);
+                var card = Fill(body, 38 + i * 264, 112, 252, 190, Ink("221D2E"), 0, 1, Card);
+                Decorate(card, 18f);
                 if (entry == null)
                 {
                     Label("Botão livre", card.transform, 8, 70, 236, 40, 18, golden, false, true);
@@ -112,22 +113,20 @@ namespace PocketDungeon
                 var orb = Fill(card.transform, 88, 12, 76, 76, Ink(entry.tint), 0, 1, Disc);
                 Fill(orb.transform, 5, 5, 66, 66, DeepInk, 0, 1, Disc);
                 Fill(orb.transform, 11, 11, 54, 54, Color.white, 0, 1, SpellIconSprite(entry)).preserveAspect = true;
-                Label(entry.name, card.transform, 6, 94, 240, 30, 19, parchment, true, true);
+                Titled(Label(entry.name, card.transform, 6, 94, 240, 30, 18, parchment, true, true));
                 Label(entry.desc, card.transform, 12, 126, 228, 56, 13, new Color(.84f, .80f, .92f), false, true);
             }
 
             var arm = FindWare(journal.arm);
-            var grimoire = HubGrimoireWare;
             Label($"Arma (ataque básico): {(arm != null ? arm.name : "Espada comum")}", body, 38, 322, 1040, 30, 19, parchment, true);
-            Label(grimoire != null && OwnsWare(grimoire)
-                    ? $"Grimório: {grimoire.name} · {grimoire.text} Será gasto ao entrar."
-                    : "Sem grimório. Compre um no Arsenal: cada um vale para uma dungeon.",
+            var passives = ActivePassives(hub: true);
+            Label(passives.Count > 0 ? "Passivas: " + string.Join(" · ", passives) : "Sem passivas: a primeira chega com 10 pontos num atributo.",
                 body, 38, 356, 1040, 56, 17, golden);
-            int free = PocketTree.Open(PocketTree.SlotLevel, journal.level) - state.bar.Count;
-            if (free > 0) Label($"Você tem {free} {(free == 1 ? "botão" : "botões")} sem poder.", body, 38, 416, 1040, 28, 17, Ink("FFE082"), true);
+            int free = PocketTree.MaxButtons - state.bar.Count;
+            if (free > 0) Label($"Você tem {free} {(free == 1 ? "botão" : "botões")} sem grimório.", body, 38, 416, 1040, 28, 17, Ink("FFE082"), true);
 
             UI("Voltar", body, 38, 480, 190, 52, onBack ?? DrawHub, size: 18);
-            UI("Editar build", body, 244, 480, 220, 52, DrawBuild, size: 18);
+            UI("Grimórios", body, 244, 480, 220, 52, DrawBuild, size: 18);
             UI(string.IsNullOrEmpty(confirmLabel) ? "Confirmar" : confirmLabel,
                 body, 770, 480, 312, 52, onConfirm ?? DrawHub, new Color(1.0f, .86f, .46f, 1f), 20);
         }

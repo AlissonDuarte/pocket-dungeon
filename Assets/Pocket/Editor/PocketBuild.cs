@@ -17,7 +17,7 @@ namespace PocketDungeon.Editor
             var model=(ModelImporter)assetImporter;
             model.animationType=ModelImporterAnimationType.Legacy;
             // A espada embutida no guardião é recortada em tempo de execução (PocketWeapons).
-            if (assetPath.EndsWith("/models/guardian.fbx")) model.isReadable=true;
+            if (assetPath.EndsWith("/models/guardian.fbx") || assetPath.EndsWith("/models/guardiana.fbx")) model.isReadable=true;
             model.importCameras=false;
             model.importLights=false;
             model.materialImportMode=ModelImporterMaterialImportMode.ImportStandard;

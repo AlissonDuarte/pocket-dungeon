@@ -24,7 +24,7 @@ namespace PocketDungeon
         readonly Color golden=new(.94f,.75f,.42f);
         readonly Color plate=new(1f,1f,1f,.90f);
         readonly Color buttonInk=new(1f,1f,1f,.95f);
-        static readonly string[] Attributes={"Força","Destreza","Velocidade","Vigor","Inteligência"};
+        static string[] Attributes => PocketTree.AttrNames;
         static readonly string[] Schools={"Elemental","Arcana","Natural","Luz","Sombra"};
         static readonly string[,] Talents={
             {"Gume Elemental","Orbe Bifásico","Rastro Volátil","Cataclismo"},
@@ -87,6 +87,7 @@ namespace PocketDungeon
             var text=R(title,parent,x,y,w,h).gameObject.AddComponent<Text>();
             text.font=font;text.fontSize=size;text.text=title;text.color=color;
             text.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
+            if(bold&&size>=30)Titled(text); // só títulos grandes
             text.alignment=centered?TextAnchor.MiddleCenter:TextAnchor.MiddleLeft;
             var shadow = text.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
@@ -114,7 +115,9 @@ namespace PocketDungeon
         {
             var shade=Fill(ui,0,0,0,0,new Color(.04f,.03f,.07f,.18f)).rectTransform;
             shade.anchorMin=Vector2.zero;shade.anchorMax=Vector2.one;shade.offsetMin=shade.offsetMax=Vector2.zero;
-            return SlicedPanel(ui,-w/2,-h/2,w,h,new Color(1f,1f,1f,.88f),.5f,.5f).rectTransform;
+            var panel=SlicedPanel(ui,-w/2,-h/2,w,h,new Color(1f,1f,1f,.88f),.5f,.5f);
+            Ornaments(panel.transform,34f);
+            return panel.rectTransform;
         }
 
         void DrawHub()
@@ -124,6 +127,7 @@ namespace PocketDungeon
             Label("A Biblioteca de Bolso",body,38,22,780,58,41,parchment,true);
             Label($"Ouro  {journal.gold}     Tinta  {journal.ink}     Nível  {journal.level}",body,40,84,720,34,21,golden);
             DrawContinue(body);
+            UI("Herói: "+(journal.heroine?"Guardiã":"Guardião"),body,540,30,210,44,()=>{journal.heroine=!journal.heroine;if(SavingAllowed)journal.Write();OpenHub();},size:17);
             UI("Zerar progresso",body,560,82,200,40,ConfirmReset,size:16);
             Label("Estante",body,40,132,680,34,26,parchment,true);
             var btnSp = UiSprite("ui_button_9slice", 26f);
@@ -160,7 +164,7 @@ namespace PocketDungeon
         // Mantém só a preferência de salvar partida; compras de edições especiais ficam em outro arquivo.
         void ResetProgress()
         {
-            journal=new Journal{saveRunOff=journal.saveRunOff};
+            journal=new Journal{saveRunOff=journal.saveRunOff,heroine=journal.heroine};
             journal.UpgradeTree();journal.ApplyTestLevel();
             journal.Write();
             difficulty=0; selectedSchool=0;
@@ -199,31 +203,14 @@ namespace PocketDungeon
             if(id<=5)return Talents[id-1,row];
             return row==1?(id==6?"Quebra-Escudo":"Leque de Adagas"):(id==6?"Explosão Arcana":"Rajada Letal");
         }
-        void CycleGrimoire()
-        {
-            var grims = Wares.Where(w => w.kind == GrimoireTab && (FreeArsenalTest || OwnsWare(w))).ToList();
-            if (grims.Count == 0) return;
-            string current = MigrateGrimoireId(journal.grimoire);
-            int idx = grims.FindIndex(g => g.id == current);
-            int next = idx + 1;
-            if (next >= grims.Count) journal.grimoire = "";
-            else
-            {
-                var chosen = grims[next];
-                if (!OwnsWare(chosen) && FreeArsenalTest) BuyWare(chosen);
-                else journal.grimoire = chosen.id;
-            }
-            journal.Write();
-            DrawBuild();
-        }
         void CycleSlot(int row)
         {
             var values=new List<int>{0};
             for(int i=0;i<5;i++)if(journal.nodes[i*4+row]>0)values.Add(i+1);
             if(row!=0)
             {
-                if(journal.attributes[0]>=(row==1?4:7))values.Add(6);
-                if(journal.attributes[1]>=(row==1?4:7))values.Add(7);
+                if(journal.attributes[0]>=(row==1?8:14))values.Add(6);
+                if(journal.attributes[2]>=(row==1?8:14))values.Add(7);
             }
             int existing=row==0?journal.weapon:row==1?journal.skill:journal.special;
             int next=values[(values.IndexOf(existing)+1)%values.Count];
@@ -232,7 +219,7 @@ namespace PocketDungeon
         }
 
         Text lifeText, coinText, gemText, bossName;
-        RectTransform bossPanel;
+        RectTransform bossPanel, placePlate;
         static readonly Color NightInk=new(.169f,.133f,.20f,.86f), DeepInk=new(.09f,.065f,.12f,.88f);
 
         void BuildPlayUI()
@@ -257,9 +244,21 @@ namespace PocketDungeon
             lootStatus=null;
 
             var place=Fill(ui,-190,18,380,42,NightInk,.5f,1,Pill).rectTransform;
+            placePlate=place;
             waveText=Label("",place,14,0,352,41,20,parchment,true,true);
-            bossPanel=Fill(ui,-270,68,540,30,DeepInk,.5f,1,Pill).rectTransform;
-            bossBar=Fill(bossPanel,4,4,BossWidth,22,Ink("9B59D0"),0,1,Pill).rectTransform;
+            // Chefe: moldura dourada com caveira à esquerda e o nome junto da barra.
+            var frame=Fill(ui,-260,14,540,74,Ink("C9A24A"),.5f,1,Card);
+            frame.gameObject.AddComponent<PocketGradient>().bottom=.55f;
+            bossPanel=frame.rectTransform;
+            var inner=Fill(bossPanel,3,3,534,68,new Color(.09f,.065f,.12f,.97f),0,1,Card);
+            Decorate(inner);
+            bossName=Titled(Label("",bossPanel,50,6,480,32,22,parchment,true,true));
+            bossName.resizeTextForBestFit=true;bossName.resizeTextMinSize=14;bossName.resizeTextMaxSize=22;
+            var rail=Fill(bossPanel,52,42,474,22,Ink("8A6A30"),0,1,Pill).rectTransform;
+            Fill(rail,2,2,470,18,new Color(.05f,.03f,.07f,1f),0,1,Pill);
+            bossBar=Fill(rail,4,4,BossWidth,14,Ink("9B59D0"),0,1,Pill).rectTransform;
+            bossBar.gameObject.AddComponent<PocketGradient>().top=1.4f;
+            Medal(bossPanel,-30,5,64,Ink("D8A446"),StoreIcon("boss_skull")??GemIcon);
             bossPanel.gameObject.SetActive(false);
 
             hint=Label("",ui,-360,106,720,42,21,golden,true,true);hint.rectTransform.anchorMin=hint.rectTransform.anchorMax=new Vector2(.5f,1);
@@ -275,7 +274,7 @@ namespace PocketDungeon
             BuildQuestMarks(); // on top, so a mark is never hidden by the HUD
             DrawPlayStatus();
         }
-        const float LifeWidth=420, ChargeWidth=294, BossWidth=532;
+        const float LifeWidth=420, ChargeWidth=294, BossWidth=466;
         static void BindPointer(GameObject target,Action<PointerEventData> down,Action<PointerEventData> up,Action<PointerEventData> drag=null)
         {
             var trigger=target.AddComponent<EventTrigger>();
@@ -304,6 +303,8 @@ namespace PocketDungeon
                 var bImg=bossBar.GetComponent<Image>();
                 if(bImg)bImg.color=boss.boss?Ink("9B59D0"):Ink("D96B27");
             }
+            if(boss!=null)bossName.text=string.IsNullOrWhiteSpace(boss.data.title)?boss.data.id:boss.data.title;
+            placePlate.gameObject.SetActive(boss==null);
             waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
             hint.text=statusClock>0?notice:missionPrompt!=""?"Interagir: "+missionPrompt:"";
             DrawMissionHelper();

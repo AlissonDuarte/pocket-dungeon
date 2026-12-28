@@ -152,23 +152,23 @@ namespace PocketDungeon
 
             // Gastar 12 PA: 5 STR, 4 VIT, 3 SPD
             journal.attributes[0] = 5;
-            journal.attributes[3] = 4;
-            journal.attributes[2] = 3;
+            journal.attributes[PocketTree.Vid] = 4;
+            journal.attributes[PocketTree.Vel] = 3;
             journal.attributesFree -= 12;
             journal.Write();
 
             Check(journal.attributesFree == 0, $"PA restantes após investir 5 STR + 4 VIT + 3 SPD: {journal.attributesFree}");
-            Check(Near(journal.MaxHealth, 166f), $"MaxHealth com VIT=4, STR=5: {journal.MaxHealth:0.0} (esperado 166.0)");
-            Check(Near(journal.Damage, 16.8f), $"Damage com STR=5: {journal.Damage:0.00} (esperado 16.80)");
-            Check(Near(journal.Move, 5.746f) && Near(journal.Rate, 1.15f) && Near(journal.Armor, 0.14f),
-                $"Move={journal.Move:0.000} (5.746), Rate={journal.Rate:0.00} (1.15), Armor={journal.Armor:P0} (14%)");
+            Check(Near(EffMaxHealth(true), 112f), $"Vida com VID=4: {EffMaxHealth(true):0.0} (esperado 112.0)");
+            Check(Near(Scale(PocketTree.For, true), 1.1f), $"Dano físico com FOR=5: {Scale(PocketTree.For, true):0.00}x (1.10)");
+            Check(Near(journal.Move, 5.356f), $"Move={journal.Move:0.000} (5.356)");
 
             // Gastar 3 PT na Escola da Luz (índice 3: D1, D2, D3) -> destrava Sinergia 1 (Veredito Solar: STR>=5 + LUZ>=3)
             Check(!journal.BuyNode(3, 3), "Trava de Ápice (D4) bloqueia compra antes de ter 3 PT na escola");
             Check(journal.BuyNode(3, 0) && journal.BuyNode(3, 1) && journal.BuyNode(3, 2),
                 $"Compra de 3 nós em Luz (D1, D2, D3): School(Luz)={journal.School(3)}, PT livres={journal.talentsFree}");
 
-            Check(SealUnlocked(1) && !SealUnlocked(2), "Sinergia 'Veredito Solar' (STR 5 + LUZ 3) desbloqueada e 'Raízes Sagradas' bloqueada");
+            journal.attributes[PocketTree.For] = 10;
+            Check(SealUnlocked(1) && !SealUnlocked(2), "Sinergia 'Veredito Solar' (FOR 10 + LUZ 3) desbloqueada e 'Raízes Sagradas' bloqueada");
             OpenHub();
             DrawBuild();
             CycleSeal();
@@ -179,7 +179,7 @@ namespace PocketDungeon
             Check(journal.weapon == 4 && journal.skill == 4, $"Slots equipados na UI Build: arma={SlotName(0, journal.weapon)}, skill={SlotName(1, journal.skill)}");
 
             OpenBook(0);
-            Check(Near(maxHealth, 166f) && Near(health, 166f), $"Stats aplicados ao entrar no Livro 1: health={health:0}/{maxHealth:0}");
+            Check(Near(maxHealth, 112f) && Near(health, 112f), $"Stats aplicados ao entrar no Livro 1: health={health:0}/{maxHealth:0}");
         }
 
         void TestRespec(Action<bool, string> Check)
@@ -303,10 +303,11 @@ namespace PocketDungeon
                 unlocked = 6, gold = 412, ink = 88, xp = 135, level = 7,
                 attributesFree = 2, talentsFree = 1, purchased = 5,
                 weapon = 2, skill = 4, special = 1, synergy = 5, skin = 1,
-                treeVersion = 3, build = new[] { "mortal", "bola", "raio" }
+                treeVersion = 4, build = new[] { "mortal", "bola", "raio" },
+                books = new[] { "mortal", "mortal+", "bola" }
             };
             src.best = new[] { 95, 142, 188, 210, 265, 0, 0, 0 };
-            src.attributes = new[] { 6, 4, 5, 7, 3 };
+            src.attributes = new[] { 6, 4, 5, 7, 3, 2, 1, 9 };
             src.nodes[0] = 2; src.nodes[1] = 1; src.nodes[3] = 1; src.nodes[12] = 1;
             src.forge = new[] { 3, 2, 4 };
             src.AwardGear(0, 2, 1);
@@ -320,18 +321,26 @@ namespace PocketDungeon
             Check(dst.gold == 425 && dst.ink == 88 && dst.xp == 135 && dst.level == 7 && dst.unlocked == 6,
                 $"Campos escalares preservados: gold={dst.gold}, ink={dst.ink}, xp={dst.xp}, lv={dst.level}, unlocked={dst.unlocked}");
             Check(dst.attributes.SequenceEqual(src.attributes) && dst.best.SequenceEqual(src.best) && dst.forge.SequenceEqual(src.forge),
-                "Vetores attributes[5], best[8] e forge[3] idênticos após save/load");
+                "Vetores attributes[8], best[8] e forge[3] idênticos após save/load");
+            Check(dst.books.SequenceEqual(src.books), "Grimórios comprados preservados após save/load");
             Check(dst.nodes.SequenceEqual(src.nodes) && dst.build.SequenceEqual(src.build), "Build da árvore idêntica após save/load");
             Check(dst.weapon == 2 && dst.skill == 4 && dst.special == 1 && dst.synergy == 5 && dst.SetBook == 2,
                 $"Loadout e conjunto de 2 peças preservados (weapon={dst.weapon}, skill={dst.skill}, special={dst.special}, synergy={dst.synergy}, SetBook={dst.SetBook})");
             Check(File.Exists(Journal.OverrideFilePath + ".bak"), "Arquivo de backup atômico (.bak) gerado na atualização do save");
+
+            var old = new Journal { level = 6, treeVersion = 3, attributesFree = 1, attributes = new[] { 6, 4, 5, 7, 3 }, build = new[] { "mortal" } };
+            old.Write();
+            var migrated = Journal.Read();
+            Check(migrated.treeVersion == 4 && migrated.attributes.Length == 8 && migrated.attributes.All(a => a == 0)
+                && migrated.attributesFree == PocketTree.StartPoints + PocketTree.PointsPerLevel * 5 && migrated.build.Length == 0,
+                $"Save antigo devolve os pontos ({migrated.attributesFree}) e zera a build");
         }
 
         void TestDeathReturn(Action<bool, string> Check)
         {
             journal = new Journal { unlocked = 3, gold = 140, ink = 65, level = 4, attributesFree = 1 };
             journal.attributes[0] = 4;
-            journal.attributes[3] = 2;
+            journal.attributes[PocketTree.Vid] = 2;
             journal.forge[0] = 2;
             journal.best[0] = 110;
             journal.best[1] = 145;

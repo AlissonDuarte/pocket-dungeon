@@ -9,28 +9,33 @@ namespace PocketDungeon
         IEnumerator ArsenalFilm(string folder)
         {
             const float dt = 1f / 30f;
-            journal.gold = 5000; journal.arm = journal.shield = journal.grimoire = "";
+            journal.gold = 5000; journal.arm = journal.shield = "";
             journal.armory = System.Array.Empty<string>();
             // Loja: uma foto por aba, com uma peça comprada para mostrar os três estados.
             OpenHub();
             for (int i = 0; i < 4; i++) yield return null;
             Still(folder, "arsenal_0_biblioteca");
-            journal.arm = "1:Machado de Brasa"; journal.shield = "10:Escudo de Torre"; journal.grimoire = "11:Grimório da Aurora";
-            journal.armory = new[] { journal.arm, journal.shield, journal.grimoire };
-            foreach (int tab in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 })
+            journal.arm = "1:Machado de Brasa"; journal.shield = "10:Escudo de Torre";
+            journal.armory = new[] { journal.arm, journal.shield };
+            foreach (int tab in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 })
             {
                 arsenalTab = tab; DrawArsenal();
                 for (int i = 0; i < 3; i++) yield return null;
                 Still(folder, $"arsenal_loja_{tab:00}");
             }
             journal.level = PocketTree.MaxLevel; journal.build = new[] { "mortal", "mortal:1", "bola", "bola:2", "raio", "sede" };
-            for (int c = 0; c < PocketTree.ClassCount; c++)
+            journal.attributes = new[] { 14, 10, 0, 0, 8, 10, 0, 0 }; journal.attributesFree = 5;
+            journal.books = new[] { "mortal", "mortal+", "bola", "bola+", "raio", "sede" };
+            for (int c = 0; c < PocketTree.SchoolNames.Length; c++)
             {
-                treeClass = c; treeSelected = c == 0 ? "t:0" : c == 1 ? "t:12" : "t:28";
+                treeSchool = c; treeSelected = c == 0 ? "t:" + PocketTree.Index("mortal") : c == (int)PocketTree.School.Shadow ? "t:" + PocketTree.Index("servo") : "";
                 DrawBuild();
                 for (int i = 0; i < 3; i++) yield return null;
                 Still(folder, c == 0 ? "arsenal_build" : $"arsenal_build_{c}");
             }
+            DrawStatusPoints();
+            for (int i = 0; i < 3; i++) yield return null;
+            Still(folder, "arsenal_atributos");
 
             // Captura dedicada v27: Tela de escolha das 4 magias antes de entrar na dungeon
             journal.level = PocketTree.MaxLevel;
@@ -51,15 +56,24 @@ namespace PocketDungeon
             BuildPlayUI();
             for (int i = 0; i < 3; i++) { SpellFrame(dt); yield return null; }
             Still(folder, "loadout_hud_16_9");
+
+            // Chefe, recarga em relógio e faixa de passo.
+            if (foes.Count > 0) foes[0].boss = true;
+            journal.attributes = new[] { 12, 4, 0, 20, 0, 0, 0, 0 };
+            DrawStatusPoints();
+            for (int i = 0; i < 3; i++) yield return null;
+            Still(folder, "arsenal_atributos_barras");
+            BuildPlayUI();
+            for (int i = 0; i < 3; i++) { SpellFrame(dt); DrawPlayStatus(); yield return null; }
+            Still(folder, "hud_chefe");
             missionPrompt = "";
-            journal.attributes[0] = 0;
+            journal.attributes = new int[PocketTree.AttrCount];
 
             for (int kind = 0; kind < 10; kind++)
             {
                 var ware = Wares.Find(w => w.kind == kind && w.tier == 1);
                 journal.arm = ware.id;
                 journal.shield = "10:" + (kind % 2 == 0 ? "Broquel" : "Égide Espelhada");
-                journal.grimoire = "11:Grimório da Aurora";
                 SpellScene(0);
                 spellClock = 0;
                 if (Arm.ranged) { hero.rotation = Quaternion.LookRotation(forward = Vector3.right); }
@@ -115,7 +129,7 @@ namespace PocketDungeon
             }
 
             // Captura dedicada: Arco com Espada de Brasa (flecha 3D em chamas, horizontal, sem orbe, cravando e queimando)
-            journal.arm = "6:Arco Dourado"; journal.shield = ""; journal.grimoire = "11:Grimório da Aurora";
+            journal.arm = "6:Arco Dourado"; journal.shield = "";
             SpellScene(SpellBlade);
             forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
             foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
@@ -132,8 +146,10 @@ namespace PocketDungeon
             for (int i = 0; i < 6; i++) { SpellFrame(dt); yield return null; }
             Still(folder, "arsenal_arco_brasa_impacto");
 
-            // Captura dedicada: Botão do Grimório no HUD + conjuração (Lança do Alvorecer e Jardim das Flores)
-            journal.arm = "7:Cajado Astral"; journal.shield = ""; journal.grimoire = "11:Grimório da Aurora";
+            // Grimórios de Sombra: os quatro poderes e o Servo Sombrio
+            journal.arm = "7:Cajado Astral"; journal.shield = "";
+            journal.attributes = new[] { 0, 6, 16, 10, 0, 0, 0, 25 };
+            journal.build = new[] { "toque", "maldicao", "passo", "servo" };
             SpellScene(0);
             forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
             foreach (var f in foes) if (f.body) Destroy(f.body.gameObject);
@@ -145,18 +161,17 @@ namespace PocketDungeon
                 f.stun = 9; f.rest = 99; f.emerge = 0; f.hp = f.max = 9999;
                 f.body.rotation = Quaternion.LookRotation(Vector3.left);
             }
-            for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
-            Still(folder, "arsenal_grimorio_hud");
-            CastSpellSlot(0, Vector3.zero);
-            for (int i = 0; i < 3; i++) { SpellFrame(dt); yield return null; }
-            Still(folder, "arsenal_grimorio_lanca");
-
-            journal.grimoire = "11:Grimório do Pacto";
-            SpellScene(0);
-            for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
-            CastSpellSlot(1, Vector3.zero);
-            for (int i = 0; i < 5; i++) { SpellFrame(dt); yield return null; }
-            Still(folder, "arsenal_grimorio_flores");
+            SyncRunSpellSlots(); ResetSpellSlotCooldowns(); ResetPassive();
+            for (int i = 0; i < 8; i++) { SpellFrame(dt); UpdatePassive(dt); yield return null; }
+            Still(folder, "arsenal_sombra_hud");
+            for (int slot = 0; slot < 4; slot++)
+            {
+                ResetSpellSlotCooldowns();
+                CastSpellSlot(slot, Vector3.zero);
+                for (int i = 0; i < 5; i++) { SpellFrame(dt); UpdatePassive(dt); yield return null; }
+                Still(folder, $"arsenal_sombra_{slot}");
+            }
+            journal.attributes = new int[PocketTree.AttrCount]; journal.build = System.Array.Empty<string>(); ResetPassive();
             // O herói da Biblioteca de perto, com cada tipo na mão.
             for (int kind = 0; kind < 10; kind++)
             {
@@ -170,6 +185,30 @@ namespace PocketDungeon
                 view.transform.LookAt(at);
                 Still(folder, $"arsenal_mao_{kind}");
             }
+            // Guardiã: Biblioteca e dungeon com arma na mão
+            journal.heroine = true;
+            foreach (int kind in new[] { 0, 6, 7 })
+            {
+                journal.arm = Wares.Find(w => w.kind == kind && w.tier == 1).id;
+                journal.shield = "10:Escudo de Torre";
+                OpenHub(); ClearUI();
+                for (int i = 0; i < 3; i++) yield return null;
+                var at = hubHero.position + Vector3.up * .95f;
+                view.fieldOfView = 30;
+                view.transform.position = at + hubHero.rotation * new Vector3(-.7f, 1.2f, -3.6f);
+                view.transform.LookAt(at);
+                Still(folder, $"arsenal_guardia_{kind}");
+                SpellScene(0);
+                forward = Vector3.right; hero.rotation = Quaternion.LookRotation(forward);
+                for (int i = 0; i < 4; i++) { SpellFrame(dt); yield return null; }
+                PlayWeaponAttackAnimation((ArmKind)kind, 0, 1f, .52f, .20f);
+                for (int i = 0; i < 5; i++) { SpellFrame(dt); yield return null; }
+                Still(folder, $"arsenal_guardia_golpe_{kind}");
+            }
+            OpenHub();
+            for (int i = 0; i < 4; i++) yield return null;
+            Still(folder, "arsenal_guardia_tela");
+            journal.heroine = false;
             view.targetTexture = null;
             Debug.Log("POCKET ARSENAL OK");
             Application.Quit();

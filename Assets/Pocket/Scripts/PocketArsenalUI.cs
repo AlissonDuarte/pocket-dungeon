@@ -14,7 +14,7 @@ namespace PocketDungeon
         readonly Dictionary<string, Texture2D> wareShots = new();
 
         static readonly string[] ArsenalTabs =
-            { "Espada", "Machado", "Martelo", "Adagas", "Lança", "Alabarda", "Arco", "Cajado", "Varinha", "Punhos", "Escudos", "Grimórios" };
+            { "Espada", "Machado", "Martelo", "Adagas", "Lança", "Alabarda", "Arco", "Cajado", "Varinha", "Punhos", "Escudos" };
 
         static readonly string[,] TalentTexts =
         {
@@ -42,16 +42,13 @@ namespace PocketDungeon
                 var type = ArmTypes[arsenalTab];
                 Label($"{type.text}  {(type.oneHand ? "Uma mão: aceita escudo." : "Duas mãos: sem escudo.")}", body, 38, 178, 1090, 30, 18, parchment);
             }
-            else if (arsenalTab == ShieldTab)
-                Label("Só com arma de uma mão (espada, machado ou varinha). Concede Vigor e defesa.", body, 38, 178, 1090, 30, 18, parchment);
             else
-                Label("Passivas, uma por vez. O grimório é gasto ao entrar na dungeon e precisa ser comprado de novo.", body, 38, 178, 1090, 30, 18, parchment);
+                Label("Só com arma de uma mão (espada, machado ou varinha). Concede Vida e defesa.", body, 38, 178, 1090, 30, 18, parchment);
 
             var list = Wares.Where(w => w.kind == arsenalTab).ToList();
             if (arsenalTab == 0) list.Insert(0, null); // a arma do equipamento, de graça
-            bool books = arsenalTab == GrimoireTab;
             int columns = 4;
-            float width = 262, height = books ? 210 : 376;
+            float width = 262, height = 376;
             for (int i = 0; i < list.Count; i++)
             {
                 var ware = list[i];
@@ -60,22 +57,15 @@ namespace PocketDungeon
                 bool owned = ware == null || OwnsWare(ware);
                 bool equipped = ware == null ? string.IsNullOrEmpty(journal.arm) : EquippedWare(ware) == ware.id;
                 if (equipped) Fill(card.transform, 0, 0, width, 6, golden);
-                float textY = 14;
-                if (!books)
+                var picture = ware == null ? null : WareShot(ware);
+                if (picture)
                 {
-                    var picture = ware == null ? null : WareShot(ware);
-                    if (picture)
-                    {
-                        var raw = R("Foto", card.transform, 11, 14, 240, 190).gameObject.AddComponent<RawImage>();
-                        raw.texture = picture; raw.raycastTarget = false;
-                    }
-                    else Label("Arma do\nequipamento", card.transform, 11, 14, 240, 190, 24, golden, true, true);
-                    textY = 212;
+                    var raw = R("Foto", card.transform, 11, 14, 240, 190).gameObject.AddComponent<RawImage>();
+                    raw.texture = picture; raw.raycastTarget = false;
                 }
-                else Fill(card.transform, 14, 18, 6, 56, Ink(ware.tint));
-                Label(ware?.name ?? "Espada do herói", card.transform, books ? 30 : 12, textY, width - 24, 30, 20, parchment, true, !books);
-                string info = books ? ware.text : WareStatsSummary(ware);
-                Label(info, card.transform, books ? 30 : 12, textY + 34, width - (books ? 44 : 24), books ? 96 : 68, 15, new Color(.84f, .80f, .92f), false, !books);
+                else Label("Arma do\nequipamento", card.transform, 11, 14, 240, 190, 24, golden, true, true);
+                Label(ware?.name ?? "Espada do herói", card.transform, 12, 212, width - 24, 30, 20, parchment, true, true);
+                Label(WareStatsSummary(ware), card.transform, 12, 246, width - 24, 68, 15, new Color(.84f, .80f, .92f), false, true);
 
                 string action = equipped ? (ware != null && ware.kind >= ShieldTab ? "Equipado · tirar" : "Equipado")
                     : owned ? "Equipar" : WarePrice(ware) == 0 ? "Pegar · grátis" : $"Comprar · {ware.price} ouro";

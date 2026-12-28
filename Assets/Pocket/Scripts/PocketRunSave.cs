@@ -363,8 +363,6 @@ namespace PocketDungeon
                 if (field != null) Unpack(this, field, x.value);
             }
             // Sincroniza o equipamento atual do Arsenal da Biblioteca ao retomar a partida salva,
-            // (o grimório não: ele foi gasto ao entrar e vem do próprio save da dungeon).
-            MigrateJournalGrimoires(journal);
             runArm = journal.arm ?? "";
             runShield = journal.shield ?? "";
             SyncRunSpellSlots();

@@ -35,175 +35,126 @@ namespace PocketDungeon
 
         sealed class Ware
         {
-            public string id, name, model, tint, text, grimoireKey, grimoireTag;
-            public int price, tier, kind; // kind: 0-9 arma, ShieldTab escudo, GrimoireTab grimório
-            public int str, dex, spd, vit, focus;
-            public float cdr, grimoireCd;
+            public string id, name, model, tint, text;
+            public int price, tier, kind; // kind: 0-9 arma, ShieldTab escudo
+            public int[] attr;            // na ordem de PocketTree.AttrNames
         }
 
-        const int ShieldTab = 10, GrimoireTab = 11;
+        const int ShieldTab = 10;
         static List<Ware> wares;
         static List<Ware> Wares => wares ??= BuildWares();
-
-        static readonly Dictionary<string, string> LegacyGrimoireMap = new(StringComparer.OrdinalIgnoreCase);
-
-        internal static string MigrateGrimoireId(string id)
-        {
-            if (string.IsNullOrEmpty(id)) return "";
-            return LegacyGrimoireMap.TryGetValue(id, out var mapped) ? mapped : id;
-        }
-
-        static void MigrateJournalGrimoires(Journal j)
-        {
-            if (j == null) return;
-            j.grimoire = MigrateGrimoireId(j.grimoire);
-            if (j.armory != null && j.armory.Length > 0)
-            {
-                var next = new List<string>(j.armory.Length);
-                foreach (var entry in j.armory)
-                {
-                    string m = MigrateGrimoireId(entry);
-                    if (!string.IsNullOrEmpty(m) && !next.Contains(m)) next.Add(m);
-                }
-                j.armory = next.ToArray();
-            }
-        }
 
         static List<Ware> BuildWares()
         {
             var list = new List<Ware>();
-            void Add(int kind, string name, string model, string tint, int price, string text = null,
-                int str = 0, int dex = 0, int spd = 0, int vit = 0, int focus = 0, float cdr = 0f,
-                string gKey = null, string gTag = null, float gCd = 0f) =>
+            void Add(int kind, string name, string model, string tint, int price, string text, params (int i, int v)[] bonus)
+            {
+                var attr = new int[PocketTree.AttrCount];
+                foreach (var (i, v) in bonus) attr[i] = v;
                 list.Add(new Ware
                 {
                     id = kind + ":" + name, name = name, model = model, tint = tint, price = price, kind = kind,
-                    tier = list.Count(w => w.kind == kind), text = text,
-                    str = str, dex = dex, spd = spd, vit = vit, focus = focus, cdr = cdr,
-                    grimoireKey = gKey, grimoireTag = gTag, grimoireCd = gCd
+                    tier = list.Count(w => w.kind == kind), text = text, attr = attr
                 });
-            // 0: Espada (dano puro e equilibrado)
-            Add(0, "Espada de Aço", "sword_B", "C9D6E8", 80, "Corte equilibrado e dano puro.");
-            Add(0, "Espada Dourada", "sword_E", "FFD45E", 200, "Lâmina nobre equilibrada.", str: 1);
-            Add(0, "Lâmina Gélida", "sword_C", "8FD8FF", 350, "Fio preciso com toque arcano.", str: 1, focus: 1);
-            // 1: Machado (dano + força)
-            Add(1, "Machado de Lenha", "axe_A", "FFFFFF", 100, str: 1);
-            Add(1, "Machado de Osso", "axe_B", "D8C3A5", 220, str: 2);
-            Add(1, "Machado de Brasa", "axe_C", "FF9A5C", 350, str: 3);
-            // 2: Martelo (força + vigor)
-            Add(2, "Martelo de Ferro", "hammer_A", "FFFFFF", 100, str: 1, vit: 1);
-            Add(2, "Martelo de Sino", "hammer_B", "C9D6E8", 220, str: 2, vit: 1);
-            Add(2, "Martelo Solar", "hammer_C", "FFB070", 360, str: 2, vit: 2);
-            // 3: Adagas (destreza + velocidade)
-            Add(3, "Adagas Gêmeas", "dagger_A", "FFFFFF", 90, dex: 1, spd: 1);
-            Add(3, "Adagas de Prata", "dagger_B", "DCE6F2", 200, dex: 2, spd: 1);
-            Add(3, "Presas de Víbora", "dagger_A", "8FD18A", 340, dex: 3, spd: 2);
-            // 4: Lança (força + destreza)
-            Add(4, "Lança de Vigia", "spear_A", "FFFFFF", 90, str: 1, dex: 1);
-            Add(4, "Lança Gélida", "spear_A", "A7DCFF", 200, str: 1, dex: 2);
-            Add(4, "Lança do Sol", "spear_A", "FFD45E", 340, str: 2, dex: 2);
-            // 5: Alabarda (força + vigor)
-            Add(5, "Alabarda", "halberd", "FFFFFF", 100, str: 1);
-            Add(5, "Alabarda Rubra", "halberd", "FF9A5C", 220, str: 2, vit: 1);
-            Add(5, "Alabarda Arcana", "halberd", "C79BEA", 350, str: 2, vit: 1, focus: 1);
-            // 6: Arco (destreza + velocidade)
-            Add(6, "Arco Curto", "bow_A_withString", "FFFFFF", 90, dex: 1);
-            Add(6, "Arco Longo", "bow_B_withString", "FFFFFF", 200, dex: 2, spd: 1);
-            Add(6, "Arco Dourado", "bow_A_withString", "FFD45E", 340, dex: 3, spd: 1);
-            // 7: Cajado (inteligência + recarga de magias)
-            Add(7, "Cajado de Aprendiz", "staff_A", "FFFFFF", 100, focus: 2, cdr: .06f);
-            Add(7, "Cajado do Bosque", "staff_B", "FFFFFF", 220, focus: 3, cdr: .10f);
-            Add(7, "Cajado Astral", "staff_A", "9FE8E0", 340, focus: 4, cdr: .14f);
-            // 8: Varinha (inteligência + velocidade + recarga)
-            Add(8, "Varinha Simples", "wand_A", "FFFFFF", 90, focus: 1, spd: 1, cdr: .04f);
-            Add(8, "Varinha Gélida", "wand_A", "8FD8FF", 200, focus: 2, spd: 1, cdr: .07f);
-            Add(8, "Varinha Fênix", "wand_A", "FFB070", 340, focus: 3, spd: 2, cdr: .10f);
-            // 9: Punhos (velocidade + vigor)
-            Add(9, "Soqueiras", "fistweapon_A", "FFFFFF", 80, spd: 1, vit: 1);
-            Add(9, "Garras de Ferro", "fistweapon_B", "FFFFFF", 200, spd: 2, vit: 1);
-            Add(9, "Punhos do Sol", "fistweapon_B", "FFD45E", 340, spd: 3, vit: 2);
-            // 10: Escudos (vigor / defesa, só com 1 mão)
-            Add(ShieldTab, "Broquel", "shield_A", "FFFFFF", 80, "5% menos dano. Guarda dá 8 de barreira.", vit: 1);
-            Add(ShieldTab, "Escudo de Torre", "shield_B", "FFFFFF", 200, "8% menos dano. Guarda dá 14 de barreira e atordoa mais.", vit: 2);
-            Add(ShieldTab, "Égide Espelhada", "shield_C", "FFFFFF", 340, "10% menos dano. Guarda dá 20 de barreira e devolve golpe.", vit: 3);
-            // 11: Grimórios (passivas; um por dungeon, gasto ao entrar)
-            Add(GrimoireTab, "Grimório da Aurora", null, "FFE07D", 300, "Cura 8% da vida a cada 10 s.", gKey: "aurora", gTag: "PASSIVA");
-            Add(GrimoireTab, "Grimório do Trovão", null, "8FE6FF", 600, "A cada 4 ataques, um raio salta entre 3 inimigos.", gKey: "trovao", gTag: "PASSIVA");
-            Add(GrimoireTab, "Grimório do Carvalho", null, "8FCB4A", 450, "Você recebe 15% menos dano.", gKey: "carvalho", gTag: "PASSIVA");
-            Add(GrimoireTab, "Grimório do Pacto", null, "7FD6A0", 900, "Um monstro aliado luta ao seu lado. Volta 20 s após cair.", gKey: "pacto", gTag: "PASSIVA");
-            Add(GrimoireTab, "Grimório do Vento", null, "7CF2D4", 450, "15% de chance de esquivar de um golpe.", gKey: "vento", gTag: "PASSIVA");
-            Add(GrimoireTab, "Grimório das Brasas", null, "FF8A3D", 300, "Seus ataques queimam o inimigo por 3 s.", gKey: "brasas", gTag: "PASSIVA");
-            Add(GrimoireTab, "Grimório da Geada", null, "9ADCFF", 300, "Quem acerta você fica lento por 2 s.", gKey: "geada", gTag: "PASSIVA");
-            Add(GrimoireTab, "Grimório Carmesim", null, "E0525A", 750, "5% do dano causado volta como vida.", gKey: "carmesim", gTag: "PASSIVA");
+            }
+            Add(0, "Espada de Aço", "sword_B", "C9D6E8", 80, "Corte equilibrado.", (PocketTree.For, 2), (PocketTree.Vel, 2));
+            Add(0, "Espada Dourada", "sword_E", "FFD45E", 200, "Lâmina nobre.", (PocketTree.For, 4), (PocketTree.Vel, 3));
+            Add(0, "Lâmina Gélida", "sword_C", "8FD8FF", 350, "Fio coberto de geada.", (PocketTree.For, 5), (PocketTree.Gel, 5));
+            Add(1, "Machado de Lenha", "axe_A", "FFFFFF", 100, null, (PocketTree.For, 4));
+            Add(1, "Machado de Osso", "axe_B", "D8C3A5", 220, null, (PocketTree.For, 4), (PocketTree.Som, 3));
+            Add(1, "Machado de Brasa", "axe_C", "FF9A5C", 350, null, (PocketTree.For, 5), (PocketTree.Fog, 5));
+            Add(2, "Martelo de Ferro", "hammer_A", "FFFFFF", 100, null, (PocketTree.For, 2), (PocketTree.Vid, 2));
+            Add(2, "Martelo de Sino", "hammer_B", "C9D6E8", 220, null, (PocketTree.For, 4), (PocketTree.Vid, 3));
+            Add(2, "Martelo Solar", "hammer_C", "FFB070", 360, null, (PocketTree.For, 5), (PocketTree.Fog, 5));
+            Add(3, "Adagas Gêmeas", "dagger_A", "FFFFFF", 90, null, (PocketTree.Vel, 4));
+            Add(3, "Adagas de Prata", "dagger_B", "DCE6F2", 200, null, (PocketTree.Vel, 4), (PocketTree.For, 3));
+            Add(3, "Presas de Víbora", "dagger_A", "8FD18A", 340, null, (PocketTree.Vel, 5), (PocketTree.Som, 5));
+            Add(4, "Lança de Vigia", "spear_A", "FFFFFF", 90, null, (PocketTree.For, 2), (PocketTree.Vel, 2));
+            Add(4, "Lança Gélida", "spear_A", "A7DCFF", 200, null, (PocketTree.For, 3), (PocketTree.Gel, 4));
+            Add(4, "Lança do Sol", "spear_A", "FFD45E", 340, null, (PocketTree.For, 5), (PocketTree.Nat, 5));
+            Add(5, "Alabarda", "halberd", "FFFFFF", 100, null, (PocketTree.For, 2), (PocketTree.Vid, 2));
+            Add(5, "Alabarda Rubra", "halberd", "FF9A5C", 220, null, (PocketTree.For, 4), (PocketTree.Fog, 3));
+            Add(5, "Alabarda Arcana", "halberd", "C79BEA", 350, null, (PocketTree.For, 5), (PocketTree.Int, 5));
+            Add(6, "Arco Curto", "bow_A_withString", "FFFFFF", 90, null, (PocketTree.Vel, 4));
+            Add(6, "Arco Longo", "bow_B_withString", "FFFFFF", 200, null, (PocketTree.Vel, 4), (PocketTree.Nat, 3));
+            Add(6, "Arco Dourado", "bow_A_withString", "FFD45E", 340, null, (PocketTree.Vel, 6), (PocketTree.Nat, 4));
+            Add(7, "Cajado de Aprendiz", "staff_A", "FFFFFF", 100, null, (PocketTree.Int, 4));
+            Add(7, "Cajado do Bosque", "staff_B", "FFFFFF", 220, null, (PocketTree.Int, 3), (PocketTree.Nat, 4));
+            Add(7, "Cajado Astral", "staff_A", "9FE8E0", 340, null, (PocketTree.Int, 6), (PocketTree.Gel, 4));
+            Add(8, "Varinha Simples", "wand_A", "FFFFFF", 90, null, (PocketTree.Int, 2), (PocketTree.Vel, 2));
+            Add(8, "Varinha Gélida", "wand_A", "8FD8FF", 200, null, (PocketTree.Int, 3), (PocketTree.Gel, 4));
+            Add(8, "Varinha Fênix", "wand_A", "FFB070", 340, null, (PocketTree.Int, 5), (PocketTree.Fog, 5));
+            Add(9, "Soqueiras", "fistweapon_A", "FFFFFF", 80, null, (PocketTree.Vel, 2), (PocketTree.Vid, 2));
+            Add(9, "Garras de Ferro", "fistweapon_B", "FFFFFF", 200, null, (PocketTree.Vel, 3), (PocketTree.Vid, 4));
+            Add(9, "Punhos do Sol", "fistweapon_B", "FFD45E", 340, null, (PocketTree.Vel, 5), (PocketTree.Nat, 5));
+            Add(ShieldTab, "Broquel", "shield_A", "FFFFFF", 80, "5% menos dano. Guarda dá 8 de barreira.", (PocketTree.Vid, 4));
+            Add(ShieldTab, "Escudo de Torre", "shield_B", "FFFFFF", 200, "8% menos dano. Guarda dá 14 de barreira e atordoa mais.", (PocketTree.Vid, 7));
+            Add(ShieldTab, "Égide Espelhada", "shield_C", "FFFFFF", 340, "10% menos dano. Guarda dá 20 de barreira e devolve golpe.", (PocketTree.Vid, 7), (PocketTree.Int, 3));
             return list;
         }
 
         static Ware FindWare(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
-            id = MigrateGrimoireId(id);
             return Wares.Find(w => w.id == id);
         }
 
         // Escolhas da partida (salvas em BonusFields).
-        string runArm, runShield, runGrimoire;
+        string runArm, runShield, runGrimoire; // runGrimoire: só para saves de run antigos
 
         ArmKind Kind => FindWare(runArm) is { } w ? (ArmKind)w.kind : ArmKind.Sword;
         ArmType Arm => ArmTypes[(int)Kind];
         float ArmBonus => FindWare(runArm) is { } w ? 1 + w.tier * .05f : 1;
         Ware RunShield => AllowsShield(runArm) ? FindWare(runShield) : null;
-        Ware RunGrimoireWare => FindWare(runGrimoire);
-        Ware HubGrimoireWare => FindWare(journal?.grimoire);
-        bool OwnsWare(Ware w) => journal.armory != null && journal.armory.Any(x => MigrateGrimoireId(x) == w.id);
+        bool OwnsWare(Ware w) => journal.armory != null && journal.armory.Contains(w.id);
 
         // ---------- Atributos efetivos (base + arma + escudo se 1 mão) ----------
         int EquipAttr(int index, bool hub = false)
         {
             var arm = FindWare(hub ? journal?.arm : runArm);
             var sh = AllowsShield(hub ? journal?.arm : runArm) ? FindWare(hub ? journal?.shield : runShield) : null;
-            static int Pick(Ware w, int idx) => w == null ? 0 : idx switch { 0 => w.str, 1 => w.dex, 2 => w.spd, 3 => w.vit, 4 => w.focus, _ => 0 };
-            return Pick(arm, index) + Pick(sh, index);
+            return (arm?.attr[index] ?? 0) + (sh?.attr[index] ?? 0);
         }
         int EffAttr(int index, bool hub = false) => (journal != null ? journal.attributes[index] : 0) + EquipAttr(index, hub);
-        float EquipCdr(bool hub = false) => FindWare(hub ? journal?.arm : runArm)?.cdr ?? 0f;
-        float EffCooldownMult(bool hub = false) => Mathf.Clamp((1f - EffAttr(4, hub) * .03f) * (1f - EquipCdr(hub)), .45f, 1f);
-        float EffMaxHealth(bool hub = false) => ((journal?.MaxHealth ?? 100f) + EquipAttr(3, hub) * 14f + EquipAttr(0, hub) * 2f) * (1f + TreeStats.health);
+        int[] EffAttrs(bool hub = false)
+        {
+            var a = new int[PocketTree.AttrCount];
+            for (int i = 0; i < a.Length; i++) a[i] = EffAttr(i, hub);
+            return a;
+        }
+        // Multiplicador de um atributo: 2% por ponto nos de dano.
+        float Scale(int attr, bool hub = false, float per = .02f) => 1f + EffAttr(attr, hub) * per;
+        float EffCooldownMult(bool hub = false) => 1f; // a recarga vem das passivas e das melhorias
+        float EffMaxHealth(bool hub = false) => (journal?.MaxHealth ?? 100f) * (Scale(PocketTree.Vid, hub, .03f) + TreeStats.health);
         float EffDamage(bool hub = false)
         {
             if (journal == null) return 12f;
-            float baseDmg = 12f + journal.forge[0] * 1.44f + (journal.equippedBook[0] >= 0 ? 1.3f + journal.equippedTier[0] * .45f : 0f);
-            return baseDmg * (1f + EffAttr(0, hub) * .08f) * (1f + TreeStats.damage) * (hub ? 1f : TreeDamageMult);
+            return journal.Damage * (1f + TreeStats.damage) * (hub ? 1f : TreeDamageMult);
         }
-        float EffMagic(bool hub = false) => (1f + EffAttr(4, hub) * .09f) * (1f + TreeStats.magic);
-        float EffMove => Mathf.Clamp(5.2f * (1f + EffAttr(2) * .035f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f) * TreeMoveMult * (1f + TreeStats.move);
-        float EffRate => Mathf.Min(1.75f, 1f + EffAttr(2) * .05f) * (1f + TreeStats.rate);
-        float EffArmor => Mathf.Min(.55f, EffAttr(3) * .035f);
-        float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + EquipAttr(1, hub) * .035f + TreeStats.crit);
+        float EffMagic(bool hub = false) => Scale(PocketTree.Int, hub) * (1f + TreeStats.magic);
+        float EffMove => Mathf.Clamp(5.2f * Scale(PocketTree.Vel, false, .01f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f) * TreeMoveMult * (1f + TreeStats.move);
+        float EffRate => Mathf.Min(1.75f, Scale(PocketTree.Vel, false, .01f)) * (1f + TreeStats.rate);
+        float EffArmor => 0f;
+        float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + TreeStats.crit);
 
         static string WareStatsSummary(Ware w)
         {
             if (w == null) return "Segue o visual da peça equipada.";
-            if (w.kind == GrimoireTab) return $"[PASSIVA · vale 1 dungeon] {w.text}";
             var parts = new List<string>();
             if (w.kind < ShieldTab && w.tier > 0) parts.Add($"+{w.tier * 5}% Dano");
-            if (w.str > 0) parts.Add($"+{w.str} Força");
-            if (w.dex > 0) parts.Add($"+{w.dex} Destreza");
-            if (w.spd > 0) parts.Add($"+{w.spd} Vel.");
-            if (w.vit > 0) parts.Add($"+{w.vit} Vigor");
-            if (w.focus > 0) parts.Add($"+{w.focus} Intel.");
-            if (w.cdr > 0) parts.Add($"-{Mathf.RoundToInt(w.cdr * 100)}% Recarga");
+            for (int i = 0; i < w.attr.Length; i++)
+                if (w.attr[i] > 0) parts.Add($"+{w.attr[i]} {PocketTree.AttrNames[i]}");
             string stats = parts.Count > 0 ? string.Join(" · ", parts) : "Dano base do tipo";
             return string.IsNullOrEmpty(w.text) ? stats : $"{stats}\n{w.text}";
         }
 
-        string EquippedWare(Ware w) => w.kind == ShieldTab ? journal.shield : w.kind == GrimoireTab ? journal.grimoire : journal.arm;
+        string EquippedWare(Ware w) => w.kind == ShieldTab ? journal.shield : journal.arm;
 
         void EquipWare(Ware w)
         {
             string value = w == null ? "" : w.id;
             if (w == null) return;
             if (w.kind == ShieldTab) journal.shield = EquippedWare(w) == value ? "" : value;
-            else if (w.kind == GrimoireTab) journal.grimoire = EquippedWare(w) == value ? "" : value;
             else journal.arm = value;
             journal.Write();
             RefreshHeroWeapons();
@@ -226,12 +177,11 @@ namespace PocketDungeon
         void HeroHit()
         {
             HitMissionProp();
-            PassiveAttack();
             var type = Arm;
             var kind = Kind;
             int weapon = journal.weapon;
             bool third = combo == 2;
-            float baseStat = kind is ArmKind.Staff or ArmKind.Wand ? EffDamage() * Mathf.Lerp(1f, EffMagic(), .5f) : EffDamage();
+            float baseStat = EffDamage() * (kind is ArmKind.Staff or ArmKind.Wand ? EffMagic() : Scale(PocketTree.For));
             float strength = baseStat * (1f + TreeStats.attack) * (third ? 1.8f : 1) * (blessings.Contains("furia") ? FuryPool : 1) * type.damage * ArmBonus;
             strength *= 1 + steelStacks * .10f;
 
@@ -322,10 +272,10 @@ namespace PocketDungeon
             int weapon = journal.weapon;
             bool crit = UnityEngine.Random.value < Mathf.Min(.65f, EffCrit() + MissionCrit(foe)) + (weapon == 5 && Vector3.Dot(foe.body.forward, direction) > .6f ? .25f : 0);
             crit |= shadowCrit > 0;
-            float damage = strength * (crit ? 1.5f + EffAttr(1) * .06f + TreeStats.critDamage : 1);
+            float damage = strength * (crit ? 1.5f + TreeStats.critDamage : 1);
             Vector3 hitAt = foe.body ? foe.body.position : hero.position + direction * 1.5f;
             Damage(foe, damage, false, crit);
-            PassiveStrike(foe);
+            PassiveStrike(foe, damage);
             if (spell == SpellBlade && kind != ArmKind.Bow) VfxFireBladeHit(hitAt, third || crit);
             float weight = kind == ArmKind.Hammer || kind == ArmKind.Axe ? 1.4f : kind == ArmKind.Daggers || kind == ArmKind.Fists ? .6f : 1f;
             hitStop = Mathf.Max(hitStop, (crit ? .11f : third ? .08f : .045f) * weight);

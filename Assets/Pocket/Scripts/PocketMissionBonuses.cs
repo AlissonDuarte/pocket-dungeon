@@ -323,6 +323,9 @@ namespace PocketDungeon
             {
                 $"<color=#FFD468><b>★ {tracked.title}</b></color>  <size=14><color=#B8B0C4>[{modeTag}]</color></size>{distStr}"
             };
+            var lore = LoreFor(tracked);
+            int total = lore?.etapas != null && lore.etapas.Length > 0 ? lore.etapas.Length : 1;
+            lines.Add($"<size=15>Passo {Mathf.Min(CurrentStepIndex(tracked, lore), total - 1) + 1}/{total}: {CurrentStepText(tracked)}</size>");
             foreach (var other in shown)
             {
                 if (other == tracked) continue;
