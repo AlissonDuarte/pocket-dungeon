@@ -47,7 +47,7 @@ namespace PocketDungeon
         }
         internal static string OverrideFilePath;
         internal static Action<Journal> BeforeWrite;
-        public string run; public bool saveRunOff, heroine;
+        public string run; public bool saveRunOff, heroine, bossTopCam;
         static string FilePath => !string.IsNullOrEmpty(OverrideFilePath) ? OverrideFilePath : Path.Combine(Application.persistentDataPath,"journal.json");
         public static Journal Read()
         {

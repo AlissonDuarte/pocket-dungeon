@@ -798,6 +798,20 @@ namespace PocketDungeon
                     runeHdr = 1.45f; haloAlpha = 0.36f; shaftAlpha = 0.24f; shaftHeight = 1.45f; lightInt = 1.25f;
                 }
 
+                if (selectedBook == 5)
+                {
+                    rig.runeDisc.localPosition = Vector3.up * .082f;
+                    rig.runeDisc.localScale = new Vector3(.95f, 1f, .95f);
+                    rig.haloDisc.gameObject.SetActive(false);
+                    rig.shaftA.gameObject.SetActive(false);
+                    rig.shaftB.gameObject.SetActive(false);
+                    rig.root.Find("SombraContraste").gameObject.SetActive(false);
+                    rig.runeMat.SetColor("_BaseColor", baseCol * (flashing || solved ? 1.15f : .28f));
+                    rig.pointLight.color = baseCol;
+                    rig.pointLight.intensity = flashing ? 1.1f : solved ? .75f : .20f;
+                    rig.pointLight.range = 2.2f;
+                    continue;
+                }
                 rig.runeDisc.localRotation = Quaternion.Euler(0f, t * (flashing ? 64f : 22f) + i * 45f, 0f);
                 float scaleBump = flashing ? 2.38f : 2.10f;
                 rig.runeDisc.localScale = new Vector3(scaleBump, 1f, scaleBump);

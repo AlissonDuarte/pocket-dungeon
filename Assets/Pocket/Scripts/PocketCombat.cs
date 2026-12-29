@@ -322,12 +322,18 @@ namespace PocketDungeon
                 if(hi3d=="mutuca")Sfx("monster_horsefly",.76f,.96f,1.04f);
             }
         }
-        void Damage(Opponent foe,float amount,bool tick=false,bool crit=false)
+        void Damage(Opponent foe,float amount,bool tick=false,bool crit=false,bool bypassArmor=false)
         {
             if(foe.hp<=0)return;
             foe.hurtAt=time;
-            amount*=MissionDamage(foe)*TreeVersus(foe);
+            if(!tick && HasMineHeightAdvantage(foe))
+            {
+                amount*=1.22f;
+                crit=true;
+            }
+            amount*=MissionDamage(foe)*TreeVersus(foe)*EnemyPassiveDefenseMult(foe, hero ? hero.position : foe.body.position, bypassArmor);
             if(foe.broken>0)amount*=1.25f;
+            if(!tick && !bypassArmor && foe.body) DetonateMineBarrelsNear(foe.body.position, 2.4f);
             PassiveDamage(Mathf.Min(foe.hp,amount));
             foe.hp-=amount*(foe.mark>0?1.15f:1)*(foe.curse>0?1.25f:1);special=Mathf.Min(100,special+amount*.27f*(1+EffAttr(PocketTree.Int)*.01f)*(blessings.Contains("tinta")?doubledBlessing=="tinta"?1.8f:1.4f:1));
             if(!tick)
@@ -403,7 +409,7 @@ namespace PocketDungeon
                 if(e.windup>0)
                 {
                     e.windup-=dt;
-                    if(e.windup<=0){Attack(e);e.rest=e.boss?1.05f-(e.phase-1)*.14f:Mathf.Max(.6f,e.data.rest);}
+                    if(e.windup<=0){Attack(e);float cadence=EnemyPassiveSpeedMult(e);e.rest=(e.boss?1.05f-(e.phase-1)*.14f:Mathf.Max(.6f,e.data.rest))/Mathf.Max(1f,cadence);}
                     continue;
                 }
                 e.rest-=dt;
@@ -432,14 +438,15 @@ namespace PocketDungeon
                         }
                         if (Distance(p, e.detour) > .15f) direction = Flat(e.detour - p).normalized;
                     }
-                    Vector3 next=Move(p,direction*e.data.speed*dt*(e.slow>0 ? .6f:1));
+                    float spd=e.data.speed*EnemyPassiveSpeedMult(e)*(e.slow>0 ? .6f:1);
+                    Vector3 next=Move(p,direction*spd*dt);
                     if(next==p)
                     {
                         foreach(var d in Board.Directions)
                         {
                             var n=Board.Key(p)+d;
                             if(!board.Connected(Board.Key(p),n,GateOpen))continue;
-                            var alt=Move(p,new Vector3(d.x,0,d.y)*e.data.speed*dt);
+                            var alt=Move(p,new Vector3(d.x,0,d.y)*spd*dt);
                             if(alt!=p&&Distance(alt,hero.position)<range+.04f){next=alt;break;}
                         }
                     }
@@ -458,7 +465,7 @@ namespace PocketDungeon
             var p=e.body.position;
             var axis=Flat(e.aim-p).normalized;
             if(axis.sqrMagnitude<.01f)axis=Vector3.forward;
-            float dmg=e.data.dmg*book.dmg*DamageScale;
+            float dmg=e.data.dmg*book.dmg*DamageScale*EnemyPassiveDamageMult(e);
             if(!e.boss)
             {
                 // Quem tem voz própria (Voices/<id>_attack) não divide o aviso genérico nem os sons de outras espécies.
@@ -608,6 +615,7 @@ namespace PocketDungeon
                 strikes.RemoveAt(i);if(s.mark)Destroy(s.mark);
                 if(!string.IsNullOrEmpty(s.impactSfx))PlayLote1Impact(s.impactSfx);
                 DetonateStyledStrike(s);
+                DetonateMineBarrelsNear(s.center, Mathf.Max(2.2f, s.width));
                 if(!s.player)BlastMissionProps(s);
                 if(!s.player&&Hits(s,hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position)))
                 {

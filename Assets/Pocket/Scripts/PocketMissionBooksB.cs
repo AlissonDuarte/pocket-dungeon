@@ -235,11 +235,9 @@ namespace PocketDungeon
             Vector3 hut = Spot(1), mid = Spot(6), last = Spot(9);
             var trail = PathBetween(hut, mid); int one = Mathf.Max(2, trail.Count / 2), two = trail.Count - 1;
             trail.AddRange(PathBetween(mid, last).Skip(1)); int three = trail.Count - 1;
-            var keeper = Put(round, "coveiro", "models/guardian", hut, 1.55f, Talkative);
-            Primitive(PrimitiveType.Cylinder, "Aba", hut + Vector3.up * 1.52f, new Vector3(.9f, .04f, .9f), Ink("2E3245"), keeper.model.transform);
-            Primitive(PrimitiveType.Cylinder, "Copa", hut + Vector3.up * 1.7f, new Vector3(.5f, .2f, .5f), Ink("2E3245"), keeper.model.transform);
-            Tint(Primitive(PrimitiveType.Sphere, "Lanterna fria", hut + new Vector3(.55f, .8f, .2f), Vector3.one * .28f, Ink("8FD8FF"), keeper.model.transform), Ink("8FD8FF"), true);
-            Lamp(hut + new Vector3(.5f, 1.7f, 0), Ink("8FD8FF"), 9, 3, keeper.model.transform);
+            // Modelo próprio do Coveiro (Hi3D): chapéu, pá e lampião já vêm no modelo.
+            var keeper = Put(round, "coveiro", "hi3d/coveiro", hut, 1.75f, Talkative, footprint: 1.6f);
+            Lamp(hut + new Vector3(.5f, 1.3f, 0), Ink("FFC06A"), 9, 3, keeper.model.transform);
             var lanterns = new Dictionary<int, Vector3>();
             foreach (int stop in new[] { one, two, three }) { lanterns[stop] = trail[stop] + new Vector3(1.3f, 0, .7f); Model("bits/post_lantern", lanterns[stop], world, 2.3f, 0, maxFootprint: 1.3f); }
             var patrol = Lead(keeper, trail, 3.6f, 7.5f, null, true);

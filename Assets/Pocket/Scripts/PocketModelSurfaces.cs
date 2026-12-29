@@ -32,15 +32,16 @@ namespace PocketDungeon
 
         void ApplyModelSurfaces(string key,Renderer[] renderers)
         {
-            if (key.StartsWith("hi3d/", StringComparison.OrdinalIgnoreCase))
+            bool forest = key.StartsWith("forest/", StringComparison.Ordinal);
+            if (forest || key.StartsWith("hi3d/", StringComparison.OrdinalIgnoreCase))
             {
-                string id = key.Substring(5);
+                string id = key.Substring(forest ? 7 : 5);
                 bool spectral = id == "npc_aprendiz";
                 bool gelatinous = id is "lodo" or "lodao";
                 if (!modelMaterials.TryGetValue(key, out var mat))
                 {
                     mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Hi3D_" + id };
-                    var tex = Resources.Load<Texture2D>("Pocket/Palettes/hi3d_" + id);
+                    var tex = Resources.Load<Texture2D>(forest ? "Pocket/Models/" + key : "Pocket/Palettes/hi3d_" + id);
                     if (tex) mat.SetTexture("_BaseMap", tex);
                     if (spectral)
                     {

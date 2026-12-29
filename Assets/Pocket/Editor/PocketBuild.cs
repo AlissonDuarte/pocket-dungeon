@@ -15,6 +15,15 @@ namespace PocketDungeon.Editor
         {
             if (!assetPath.StartsWith("Assets/Resources/Pocket/Models/")) return;
             var model=(ModelImporter)assetImporter;
+            if (assetPath.StartsWith("Assets/Resources/Pocket/Models/forest/"))
+            {
+                model.animationType = ModelImporterAnimationType.None;
+                model.importAnimation = false;
+                model.importCameras = false;
+                model.importLights = false;
+                model.materialImportMode = ModelImporterMaterialImportMode.None;
+                return;
+            }
             model.animationType=ModelImporterAnimationType.Legacy;
             // A espada embutida no guardião é recortada em tempo de execução (PocketWeapons).
             if (assetPath.EndsWith("/models/guardian.fbx") || assetPath.EndsWith("/models/guardiana.fbx")) model.isReadable=true;
@@ -30,6 +39,14 @@ namespace PocketDungeon.Editor
             bool isDecal = assetPath.StartsWith("Assets/Resources/Pocket/Decals/");
             bool isVfx = assetPath.StartsWith("Assets/Resources/Pocket/VfxPack/");
             var tex = (TextureImporter)assetImporter;
+            if (assetPath.StartsWith("Assets/Resources/Pocket/Models/forest/"))
+            {
+                tex.maxTextureSize = 1024;
+                tex.textureCompression = TextureImporterCompression.CompressedHQ;
+                tex.filterMode = FilterMode.Trilinear;
+                tex.mipmapEnabled = true;
+                return;
+            }
             // Flat KayKit swatches: block compression leaves visible squares on the characters.
             if (assetPath.StartsWith("Assets/Resources/Pocket/Palettes/") && !assetPath.Contains("/PT_"))
             {

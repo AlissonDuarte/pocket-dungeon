@@ -274,6 +274,15 @@ namespace PocketDungeon
             Fill(pause.transform,14,13,5,18,parchment,0,1,Card);Fill(pause.transform,25,13,5,18,parchment,0,1,Card);
             var stop=pause.gameObject.AddComponent<Button>();stop.targetGraphic=pause;
             stop.onClick.AddListener(()=>{if(mode==1){mode=5;DrawPause();}});
+
+            var camBtn=Fill(ui,-272,74,54,40,NightInk,1,1,Pill);
+            camBtn.raycastTarget=true;
+            bossCamBtnRect=camBtn.rectTransform;
+            bossCamBtnLabel=Label("CÂM\n3D",camBtn.transform,0,0,54,40,12,golden,true,true);
+            var camClick=camBtn.gameObject.AddComponent<Button>();camClick.targetGraphic=camBtn;
+            camClick.onClick.AddListener(()=>{if(mode==1)ToggleBossCam();});
+            bossCamBtnRect.gameObject.SetActive(false);
+
             BuildMissionHelper();
             BuildTouchControls();
             BuildBossIntroBanner();
@@ -282,6 +291,14 @@ namespace PocketDungeon
         }
         const float LifeWidth=420, ChargeWidth=294, BossWidth=466, ManaWidth=266;
         Image manaBar; Text manaText; RectTransform manaRoomRect;
+        RectTransform bossCamBtnRect; Text bossCamBtnLabel;
+        void RefreshBossCamButton()
+        {
+            if(!bossCamBtnRect)return;
+            bool inBossFight=mode==1&&fighting>=0&&book!=null&&fighting<book.areas.Length&&book.areas[fighting].type=="chefe"&&foes.Exists(e=>e.boss&&e.hp>0);
+            if(bossCamBtnRect.gameObject.activeSelf!=inBossFight)bossCamBtnRect.gameObject.SetActive(inBossFight);
+            if(inBossFight&&bossCamBtnLabel)bossCamBtnLabel.text=BossTopCamera?"CÂM\nCIMA":"CÂM\nATRÁS";
+        }
         static void BindPointer(GameObject target,Action<PointerEventData> down,Action<PointerEventData> up,Action<PointerEventData> drag=null)
         {
             var trigger=target.AddComponent<EventTrigger>();
@@ -311,6 +328,7 @@ namespace PocketDungeon
             coinText.text=journal.gold.ToString();gemText.text=journal.earnedCrystals.ToString();
             var boss=foes.Find(e=>e.boss&&e.hp>0) ?? foes.Find(e=>IsMiniBoss(e)&&e.hp>0);
             if(bossPanel.gameObject.activeSelf!=(boss!=null))bossPanel.gameObject.SetActive(boss!=null);
+            RefreshBossCamButton();
             if(boss!=null)
             {
                 Stretch(bossBar,BossWidth*Mathf.Clamp01(boss.hp/boss.max));
@@ -429,12 +447,13 @@ namespace PocketDungeon
         }
         void DrawPause()
         {
-            var body=Panel(460,356);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
+            var body=Panel(460,418);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
             UI("Voltar ao livro",body,90,91,280,56,()=>{mode=1;BuildPlayUI();});
             UI("Biblioteca",body,90,160,280,56,()=>{SaveRun();OpenHub();});
             UI(RunSaveLabel,body,90,229,280,50,()=>{ToggleRunSave();DrawPause();},size:18);
+            UI(BossCamLabel,body,90,289,280,50,()=>{ToggleBossCam();DrawPause();},size:18);
             if(!Application.isMobilePlatform)
-                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir",body,20,292,420,52,15,parchment,false,true);
+                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir",body,20,352,420,52,15,parchment,false,true);
         }
     }
 }

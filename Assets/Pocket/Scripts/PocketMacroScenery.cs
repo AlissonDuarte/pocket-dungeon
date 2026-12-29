@@ -27,7 +27,8 @@ namespace PocketDungeon
                     {
                         // Dois tiles vizinhos sem passagem (ex.: divisórias de área na Floresta/Areias/Torre):
                         // nunca deixar bloqueio invisível — coloca barricada/divisória do bioma uma única vez por aresta.
-                        if (!board.Connected(t.Key, nextKey, null))
+                        // Arestas já fechadas por cordas de ponte (board.IsEdgeBlocked) não recebem barricada extra.
+                        if (!board.Connected(t.Key, nextKey, null) && !board.IsEdgeBlocked(t.Key, nextKey))
                         {
                             var a = t.Key.x < nextKey.x || (t.Key.x == nextKey.x && t.Key.y < nextKey.y) ? t.Key : nextKey;
                             var b = a == t.Key ? nextKey : t.Key;
@@ -56,8 +57,11 @@ namespace PocketDungeon
                     BorderPiece(t, center, d, outward, border, rng);
                 }
             }
-            foreach (var r in border.GetComponentsInChildren<Renderer>())
-                r.shadowCastingMode = ShadowCastingMode.Off; // keeps the frame rate of v12
+            if (selectedBook != 5)
+            {
+                foreach (var r in border.GetComponentsInChildren<Renderer>())
+                    r.shadowCastingMode = ShadowCastingMode.Off; // keeps the frame rate of v12
+            }
         }
 
         // Godot stairs, as in the Crypt, for the books that climb (Mine galleries, Tower spiral).
@@ -101,8 +105,8 @@ namespace PocketDungeon
                     if (roll2 < .14) Model(roll2 < .07 ? "dungeon/crates_stacked" : "dungeon/barrel_large", edge - outward * .9f, parent, 1.3f, rng.Next(360), maxFootprint: 1.6f);
                     break;
 
-                case 3: // Sands: temple walls and columns inside, desert columns and obelisks outside
-                    bool temple = t.z >= 1;
+                case 3: // Sands: temple walls and columns inside the entry precinct (z <= -12 after Z-flip), open desert dunes outside
+                    bool temple = t.z <= -12;
                     if (cameraSide) { Model("worlds/sand_urn", edge - outward * .2f, parent, .9f, rng.Next(360), maxFootprint: 1.2f); break; }
                     if (temple)
                     {
@@ -112,36 +116,88 @@ namespace PocketDungeon
                     }
                     else
                     {
-                        Model(roll < .55 ? "worlds/ruin_column" : roll < .8 ? "worlds/sand_obelisk" : "worlds/sand_palm",
-                            edge + outward * .9f, parent, 4.4f + (float)roll2 * 1.6f, rng.Next(4) * 90, maxFootprint: 2.6f);
-                        var cliff = NativeModel("worlds/cliff", edge + outward * 1.6f, parent, 1.15f, yaw);
-                        if (cliff) TintRenderers(cliff, Ink("B98A58"));
+                        Vector3 duneEdge = edge + outward * .9f;
+                        duneEdge.y = board.HeightContinuous(duneEdge.x, duneEdge.z);
+                        Model(roll < .45 ? "worlds/sand_palm" : roll < .78 ? "worlds/sand_obelisk" : "worlds/ruin_column",
+                            duneEdge, parent, 4.4f + (float)roll2 * 1.8f, rng.Next(4) * 90, maxFootprint: 2.6f);
                         if (far && roll2 < .2) PostLight("worlds/tiki", edge - outward * .3f, parent, 1.9f);
                     }
                     break;
 
-                case 4: // Ice: tall ice cliffs and spires; torches by the paths bring the warmth
+                case 4: // Ice: alpine snow ridges framed by ice cliffs, snowy pines, and warm trail torches
                     if (cameraSide) { Model("polytope/PT_Generic_Rock_01", edge + outward * .3f, parent, .7f, rng.Next(360), maxFootprint: 1.6f); break; }
-                    var ice = NativeModel("worlds/cliff", edge + outward * 1.2f, parent, 1.45f, yaw);
-                    if (ice) TintRenderers(ice, Ink("9DB6CE"));
-                    if (roll < .3) Model("worlds/ice_spire", edge + outward * 1.6f + Side(outward) * 1.4f, parent, 4.6f + (float)roll2 * 2f, rng.Next(360), maxFootprint: 2.8f);
-                    if (roll2 < .24) PostLight("dungeon/torch_lit", edge - outward * .35f, parent, 2.2f);
+                    Vector3 iceEdge = edge + outward * 1.25f;
+                    iceEdge.y = board.HeightContinuous(iceEdge.x, iceEdge.z);
+                    if (roll < .55)
+                    {
+                        var ice = NativeModel("worlds/cliff", iceEdge, parent, 1.35f, yaw);
+                        if (ice) TintRenderers(ice, Ink("9DB6CE"));
+                    }
+                    if (roll < .42)
+                    {
+                        Vector3 spirePos = edge + outward * 1.55f + Side(outward) * 1.2f;
+                        spirePos.y = board.HeightContinuous(spirePos.x, spirePos.z);
+                        Model(roll < .22 ? "worlds/ice_spire" : "worlds/ice_pine", spirePos, parent, 4.8f + (float)roll2 * 2.2f, rng.Next(360), maxFootprint: 2.8f);
+                    }
+                    if (roll2 < .22) PostLight("dungeon/torch_lit", edge - outward * .35f, parent, 2.2f);
                     break;
 
-                case 5: // Forest: a dense wall of trees
-                    if (cameraSide) { Model("polytope/PT_Generic_Shrub_01_green", edge + outward * .5f, parent, 1.1f, rng.Next(360), maxFootprint: 2.2f); break; }
-                    Model(roll < .55 ? "polytope/PT_Pine_Tree_03_green" : roll < .8 ? "bits/tree_dead_large" : "polytope/PT_Pine_Tree_03_dead",
-                        edge + outward * 1.2f + Side(outward) * ((float)roll2 - .5f), parent, 6.4f + (float)roll2 * 2.4f, rng.Next(360), maxFootprint: 4.4f);
-                    if (roll2 < .5) Model("polytope/PT_Generic_Shrub_01_green", edge + outward * .4f + Side(outward) * 1.1f, parent, 1.2f, rng.Next(360), maxFootprint: 2f);
-                    if (far && roll < .1) PostLight("worlds/tiki", edge - outward * .3f, parent, 1.8f);
+                case 5: // Graves have ironwork; wild rooms are framed by woods and exposed stone.
+                    bool funerary = t.area >= 0 && book.areas[t.area].key is "enigma" or "sala2";
+                    if (!funerary)
+                    {
+                        Model("polytope/PT_Generic_Rock_01", edge + outward * .25f, parent,
+                            .65f + (float)roll2 * .65f, rng.Next(360), maxFootprint: 3.6f);
+                        if (!cameraSide && roll < .70)
+                            Model("bits/tree_dead_large", edge + outward * 1.55f, parent,
+                                4.4f + (float)roll2 * 2.3f, rng.Next(360), maxFootprint: 4.2f);
+                        break;
+                    }
+                    if (cameraSide)
+                    {
+                        if (roll < 0.55) BuildForestMasonryFence(edge + outward * .22f, 4f, yaw, parent, low: true);
+                        else Model(roll < 0.8 ? "polytope/PT_Generic_Shrub_01_dead" : "polytope/PT_Generic_Rock_01", edge + outward * .42f, parent, 0.78f, rng.Next(360), maxFootprint: 1.5f);
+                        break;
+                    }
+                    // Cerca gótica contínua com pilares de pedra delimitando o cemitério da floresta.
+                    BuildForestMasonryFence(edge + outward * .12f, 4f, yaw, parent);
+                    if (((t.x + t.z) & 1) == 0)
+                        Model("bits/fence_pillar", edge + outward * .10f + Side(outward) * 1.92f, parent, 1.85f, yaw, maxFootprint: 0.92f);
+                    // Árvores mortas grossas e retorcidas atrás da cerca formando moldura densa de floresta.
+                    if (roll < 0.88)
+                        Model(roll < .70 ? "bits/tree_dead_large" : "polytope/PT_Fruit_Tree_01_dead",
+                            edge + outward * 1.35f + Side(outward) * ((float)roll2 - .5f) * 1.1f, parent, 5.4f + (float)roll2 * 2.2f, rng.Next(360), maxFootprint: 4.2f);
+                    if (roll2 < .38)
+                        Model(roll < .5 ? "polytope/PT_Generic_Shrub_01_dead" : "bits/Stone_Chunks_Small", edge + outward * .42f + Side(outward) * 1.0f, parent, 0.85f, rng.Next(360), maxFootprint: 1.4f);
+                    if (far && roll < .20) PostLight(roll2 < .55 ? "dungeon/torch_lit" : "bits/post_lantern", edge - outward * .32f, parent, 1.95f);
                     break;
 
-                case 6: // Volcano: basalt cliffs, lava spires and braziers
-                    if (cameraSide) { Model("bits/Stone_Chunks_Large", edge + outward * .3f, parent, .8f, rng.Next(360), maxFootprint: 3.4f); break; }
-                    var basalt = NativeModel("worlds/cliff", edge + outward * 1.2f, parent, 1.45f, yaw);
-                    if (basalt) TintRenderers(basalt, Ink("4A3030"));
-                    if (roll < .28) Model("worlds/lava_spire", edge + outward * 1.8f + Side(outward) * 1.3f, parent, 4.4f + (float)roll2 * 2f, rng.Next(360), maxFootprint: 2.8f);
-                    if (roll2 < .16) PostLight("worlds/brazier", edge - outward * .35f, parent, 2.2f);
+                case 6: // Volcano: organic rocky basalt outcrops, lava spires and braziers (no boxy flat cliffs over the lava!)
+                    if (cameraSide)
+                    {
+                        if (roll < 0.65)
+                            Model(roll < 0.35 ? "hex/rock_single_D" : "bits/Stone_Chunks_Large",
+                                edge + outward * (0.35f + (float)roll2 * 0.35f) + Vector3.down * 0.14f,
+                                parent, 0.55f + (float)roll2 * 0.45f, rng.Next(360), maxFootprint: 2.2f);
+                        break;
+                    }
+                    // Organic clustered basalt boulders along the curved shoreline instead of straight rectangular cliff blocks
+                    {
+                        float jitterSide = ((float)roll2 - 0.5f) * 1.6f;
+                        float outPush = 0.55f + (float)roll * 0.75f;
+                        Vector3 rockPos = edge + outward * outPush + Side(outward) * jitterSide + Vector3.down * 0.24f;
+                        string rockKey = roll < 0.38 ? "hex/rock_single_D" : roll < 0.72 ? "hex/rock_single_E" : "polytope/PT_Generic_Rock_01";
+                        var rock = Model(rockKey, rockPos, parent, 0.95f + (float)roll2 * 1.15f, rng.Next(360), maxFootprint: 2.6f);
+                        if (rock) TintRenderers(rock, Ink("3A2625"));
+                        if (roll < 0.42)
+                        {
+                            Vector3 buddyPos = edge + outward * (outPush + 0.45f) - Side(outward) * (jitterSide * 0.75f + 0.8f) + Vector3.down * 0.36f;
+                            var buddy = Model("bits/Stone_Chunks_Large", buddyPos, parent, 0.65f + (float)roll * 0.55f, rng.Next(360), maxFootprint: 1.9f);
+                            if (buddy) TintRenderers(buddy, Ink("2E1E1D"));
+                        }
+                    }
+                    if (roll < .26) Model("worlds/lava_spire", edge + outward * (1.35f + (float)roll2 * 0.7f) + Side(outward) * 1.1f + Vector3.down * 0.25f, parent, 3.8f + (float)roll2 * 2.0f, rng.Next(360), maxFootprint: 2.4f);
+                    if (roll2 < .15) PostLight("worlds/brazier", edge - outward * .35f, parent, 2.2f);
                     break;
 
                 case 7: // Tower: library walls with shelves, banners and torches

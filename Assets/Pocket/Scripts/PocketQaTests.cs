@@ -77,7 +77,7 @@ namespace PocketDungeon
                             case "crystals_split_save": TestCrystalsSplitSave(Check); break;
                             case "missions": TestMissions(Check); break;
                             case "mana": TestMana(Check); break;
-                            case "voices": TestCreatureVoices(Check); TestLeafSize(Check); TestInteractPrompts(Check); TestQuestHelpNoSpoilers(Check); TestBossCamera(Check); break;
+                            case "voices": TestCreatureVoices(Check); TestLeafSize(Check); TestInteractPrompts(Check); TestQuestHelpNoSpoilers(Check); TestBossCamera(Check); TestForestScenery(Check); TestMineScenery(Check); break;
                             case "sustain": TestSustain(Check); break;
                             case "swamp_water": TestSwampWater(Check); break;
                             case "v18": TestV18(Check); break;

@@ -18,6 +18,16 @@ namespace PocketDungeon
         int bossOccluderArea = -1;
         readonly List<BossOccluder> bossOccluders = new();
 
+        bool BossTopCamera => journal != null && journal.bossTopCam;
+        string BossCamLabel => BossTopCamera ? "Câmera do chefe: De cima" : "Câmera do chefe: Atrás";
+        void ToggleBossCam()
+        {
+            if (journal == null) return;
+            journal.bossTopCam = !journal.bossTopCam;
+            journal.Write();
+            RefreshBossCamButton();
+        }
+
         sealed class BossOccluder
         {
             public Renderer renderer;

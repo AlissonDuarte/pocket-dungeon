@@ -182,12 +182,115 @@ namespace PocketDungeon
             bool hidden = !pr.enabled || pr.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             check(hidden, "Obstáculo entre a câmera do chefe e o herói fica oculto/transparente");
 
+            // Opção "De cima": mantém a câmera aérea durante o chefe e restaura obstáculos.
+            journal.bossTopCam = true;
+            CameraFollow(true);
+            check(camChase <= 0.001f && view.transform.position.y > hero.position.y + 12f,
+                $"Modo de cima mantém câmera aérea no chefe (y={view.transform.position.y - hero.position.y:0.0}m)");
+            bool restoredTop = pr.enabled && pr.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            check(restoredTop, "Obstáculo volta ao normal ao trocar para câmera de cima");
+            journal.bossTopCam = false;
+
             // Ao encerrar o duelo, o obstáculo volta ao normal.
             foes.Clear(); fighting = -1;
             CameraFollow(true);
             bool restored = pr.enabled && pr.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             check(restored, "Obstáculo volta ao normal quando sai da câmera do chefe");
             Destroy(pillar);
+        }
+
+        void TestForestScenery(Action<bool, string> check)
+        {
+            journal = new Journal(); OpenBook(5);
+            var root = world.Find("Geometria modular/CenarioFlorestaAmaldicoada");
+            check(root != null, "Cenário da Floresta Amaldiçoada foi gerado");
+            if (!root) return;
+            const string kit = "arco_pedra arvore_morta boca_toca carroca corvo fungos_prateleira gaiola grade_funeraria jazigo_aberto laje_runica mausoleu moita_seca mureta portao_selos raiz_alvenaria raiz_anciao raiz_rasteira samambaia tapete_musgo tronco_oco";
+            var names = world.GetComponentsInChildren<Transform>(true).Select(t => t.name).ToHashSet();
+            var missing = kit.Split(' ').Where(id => !names.Contains(id)).ToArray();
+            check(missing.Length == 0, "Kit da Floresta aplicado: " + (missing.Length == 0 ? "20/20" : string.Join(", ", missing)));
+            var trails = root.Find("TrilhasDePedra");
+            var ground = root.Find("DetalhesChaoFloresta");
+            var circles = root.Find("CirculosRunicos");
+            var clusters = root.Find("ClustersFloresta");
+            var story = root.Find("NarrativaFloresta");
+            var vfx = world.Find("VFXFlorestaAmaldicoada");
+            var sun = world.Find("Luz principal")?.GetComponent<Light>();
+
+            check(trails != null && trails.childCount >= 10, $"Trilhas de pedra criadas ({(trails ? trails.childCount : 0)})");
+            check(ground != null && ground.childCount >= 10, $"Decals e poças de chão criados ({(ground ? ground.childCount : 0)})");
+            check(circles != null && circles.childCount > 0, $"Círculos rúnicos reforçados ({(circles ? circles.childCount : 0)})");
+            check(clusters != null && clusters.childCount >= 15, $"Clusters de vegetação e props criados ({(clusters ? clusters.childCount : 0)})");
+            check(story != null && story.childCount > 0, $"Cenas de narrativa ambiental criadas ({(story ? story.childCount : 0)})");
+            check(vfx != null && vfx.childCount > 0, $"Névoa rasteira e espíritos criados ({(vfx ? vfx.childCount : 0)})");
+            check(sun != null && sun.cookie != null, "Sombra de copa (Light Cookie) aplicada no sol da Floresta");
+            check(root.GetComponentsInChildren<Collider>(true).Length == 0, "Detalhes visuais da Floresta não adicionam colisores bloqueando a movimentação");
+            check(forestLightZones.Count > 0, $"Zonas de luz da Floresta registradas ({forestLightZones.Count})");
+            var cemetery = root.Find("Cemitério do Círculo das Almas");
+            var center = ZoneCenter(ForestRitualArea);
+            var doorway = center + CemeteryArch;
+            var forward = Quaternion.Euler(0f, 22f, 0f) * Vector3.forward;
+            var fence = center + new Vector3(-11.1f, 0f, -.25f);
+            var fenceRun = cemetery ? cemetery.Find("Grade de ferro do cemitério") : null;
+            check(fenceRun && fenceRun.Find("Mureta da grade") &&
+                fenceRun.Find("Capeamento de pedra") && fenceRun.Find("Barras de ferro 3D"),
+                "Cerca do cemitério tem base de alvenaria, capeamento e barras com volume");
+            check(fenceRun &&
+                ConstructionBlocks(fence - Vector3.forward, fence + Vector3.forward) &&
+                !ConstructionBlocks(doorway - forward, doorway + forward),
+                "A grade bloqueia nas barras e deixa livre a passagem do arco");
+            var reachable = MacroWalkable(Board.Key(hero.position), null);
+            check(book.cells.Where(t => t.area == ForestRitualArea && t.c == "L")
+                .All(t => reachable.Contains(t.Key)), "As quatro placas do Círculo das Almas são alcançáveis");
+
+            // Testa Frenesi: Cheiro de Sangue no Lobisomem Alfa
+            Spawn("*lobisomem", ZoneCenter(1));
+            var wolf = foes.LastOrDefault();
+            check(wolf != null && IsMiniBoss(wolf), "Lobisomem Alfa reconhecido como mini-chefe");
+            if (wolf != null)
+            {
+                float dmgFull = EnemyPassiveDamageMult(wolf);
+                float spdFull = EnemyPassiveSpeedMult(wolf);
+                wolf.hp = wolf.max * 0.2f;
+                float dmgLow = EnemyPassiveDamageMult(wolf);
+                float spdLow = EnemyPassiveSpeedMult(wolf);
+                check(dmgLow > dmgFull + 0.35f, $"Frenesi do Lobisomem escala dano com vida baixa ({dmgFull:F2} -> {dmgLow:F2})");
+                check(spdLow > spdFull + 0.20f, $"Frenesi do Lobisomem escala velocidade com vida baixa ({spdFull:F2} -> {spdLow:F2})");
+            }
+        }
+
+        void TestMineScenery(Action<bool, string> check)
+        {
+            journal = new Journal(); OpenBook(2);
+            var root = world.Find("Geometria modular/CenarioMinasGoblins");
+            check(root != null, "Cenário das Minas dos Goblins foi gerado");
+            if (!root) return;
+            var ground = root.Find("ChaoEPassarelasMina");
+            var rails = root.Find("TrilhosESustentacaoMina");
+            var lights = root.Find("CristaisEBraseirosMina");
+            var goblins = root.Find("GaleriaDosGoblins");
+            var vfx = world.Find("VFXMinasGoblins");
+
+            check(ground != null && ground.childCount >= 15, $"Chão variado e passarelas de madeira criados ({(ground ? ground.childCount : 0)})");
+            check(rails != null && rails.childCount >= 10, $"Carrinhos tombados, minérios e vigas criados ({(rails ? rails.childCount : 0)})");
+            check(lights != null && lights.childCount >= 10, $"Cristais azuis e braseiros quentes criados ({(lights ? lights.childCount : 0)})");
+            check(goblins != null && goblins.childCount >= 10, $"Clusters da Galeria dos Goblins criados ({(goblins ? goblins.childCount : 0)})");
+            check(vfx != null && vfx.childCount > 0, $"Partículas atmosféricas das Minas criadas ({(vfx ? vfx.childCount : 0)})");
+            check(root.GetComponentsInChildren<Collider>(true).Length == 0, "Detalhes visuais das Minas não adicionam colisores bloqueando a movimentação");
+            var vert = root.Find("VerticalidadeAndaimesMina");
+            check(vert != null && vert.childCount >= 10, $"Andaimes, pórticos e Altar do Posto do Golem criados ({(vert ? vert.childCount : 0)})");
+            check(mineBarrels.Count >= 4, $"Barris explosivos interativos gerados nas Minas ({mineBarrels.Count})");
+
+            // Testa Couraça frontal do Guardião do Posto (*golem)
+            Spawn("*golem", ZoneCenter(5));
+            var golem = foes.LastOrDefault();
+            if (golem != null && golem.body)
+            {
+                golem.body.rotation = Quaternion.identity;
+                float frontMult = EnemyPassiveDefenseMult(golem, golem.body.position + Vector3.forward * 2f, false);
+                float backMult = EnemyPassiveDefenseMult(golem, golem.body.position - Vector3.forward * 2f, false);
+                check(frontMult < 0.75f && backMult > 0.95f, $"Couraça frontal do Golem reduz dano na frente ({frontMult:F2}) e não nas costas ({backMult:F2})");
+            }
         }
     }
 }

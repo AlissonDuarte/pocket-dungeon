@@ -61,6 +61,12 @@ namespace PocketDungeon
             if(weapons>=0&&weapons+1<arguments.Length){StartCoroutine(CaptureWeapons(arguments[weapons+1]));return;}
             int swampCapture=Array.IndexOf(arguments,"--capture-swamp");
             if(swampCapture>=0&&swampCapture+1<arguments.Length){StartCoroutine(CaptureSwamp(arguments[swampCapture+1]));return;}
+            int forestCapture=Array.IndexOf(arguments,"--capture-forest");
+            if(forestCapture>=0&&forestCapture+1<arguments.Length){StartCoroutine(CaptureForestKit(arguments[forestCapture+1]));return;}
+            int bookAudit=Array.IndexOf(arguments,"--capture-book");
+            if(bookAudit>=0&&bookAudit+2<arguments.Length&&int.TryParse(arguments[bookAudit+1],out int auditIndex)){StartCoroutine(CaptureBookAudit(auditIndex,arguments[bookAudit+2]));return;}
+            int showcase=Array.IndexOf(arguments,"--capture-showcase");
+            if(showcase>=0&&showcase+1<arguments.Length){StartCoroutine(CaptureShowcase(arguments[showcase+1]));return;}
             int fidelity=Array.IndexOf(arguments,"--capture-fidelity");
             if(fidelity>=0&&fidelity+1<arguments.Length){StartCoroutine(CaptureFidelity(arguments[fidelity+1]));return;}
             int capture=Array.IndexOf(arguments,"--capture");
@@ -107,7 +113,9 @@ namespace PocketDungeon
             ResetV16Vfx();
             ResetV23World();
             ResetV24Juice();
+            ResetDungeonMechanicsAndBossEvents();
             constructionColliders.Clear();
+            forestWalls.Clear();
             loot.Clear(); ResetSustain(true); ResetPresentation();
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
@@ -289,7 +297,7 @@ namespace PocketDungeon
             TickAutoBot(dt);
             ReadInput(dt);
             UpdateProgress(dt);
-            UpdateFoes(dt);AnimateFoes(dt);TurnResidents(dt);
+            UpdateFoes(dt);UpdateBossAndMiniBossEvents(dt);AnimateFoes(dt);TurnResidents(dt);
             UpdateHazards(dt);
             UpdateV18Traps(dt);
             UpdateLoot(dt);
@@ -369,7 +377,7 @@ namespace PocketDungeon
             Quaternion aboveRot = Quaternion.Euler(camPitch, 0f, 0f);
 
             var opponent = foes.Find(e => e.boss && e.hp > 0);
-            bool duel = fighting >= 0 && book.areas[fighting].type == "chefe" && opponent != null;
+            bool duel = fighting >= 0 && book.areas[fighting].type == "chefe" && opponent != null && !BossTopCamera;
             camChase = snap ? (duel ? 1f : 0f) : Mathf.MoveTowards(camChase, duel ? 1f : 0f, dt / 1.2f);
             if (duel)
             {

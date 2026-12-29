@@ -13,10 +13,10 @@ SITES = {
                 (-7, -7), (1, -12), (-15, -7), (9, -4), (17, 0), (18, -7)],
     "minas": [(-23, 0), (-14, 0), (-17, 11), (-4, 0), (4, 0), (15, 10),
               (22, 5), (-4, -13), (6, -12), (15, -12), (23, -11)],
-    "areias": [(0, 23), (0, 14), (-10, 15), (0, 5), (10, 14), (9, 3),
-               (0, -6), (-13, -8), (10, -11), (2, -18), (12, -20)],
-    "gelo": [(-22, 4), (-16, 0), (-15, 10), (-5, 0), (5, 0), (11, 10),
-             (17, 9), (-6, -10), (4, -12), (14, -9), (21, -4)],
+    "areias": [(0, 32), (0, 21), (-16, 22), (0, 9), (16, 21), (15, 5),
+               (0, -8), (-21, -13), (17, -17), (2, -28), (19, -30)],
+    "gelo": [(-34, 6), (-24, 0), (-22, 16), (-8, 1), (7, 1), (17, 16),
+             (28, 14), (-9, -16), (7, -19), (22, -14), (33, -5)],
     "floresta": [(-19, -8), (-11, -4), (-11, 8), (-16, 14), (-1, -9), (6, -13),
                  (0, 1), (7, 10), (-4, 13), (10, -2), (16, 5), (18, 10)],
     "vulcao": [(-16, 16), (-10, 13), (-1, 18), (6, 11), (15, 14), (6, 1),
@@ -83,21 +83,26 @@ def terrain(theme, x, z):
         level, rise = (0, "") if z < -8 else (0, "s") if z == -8 else (1, "s") if z == -7 else (2, "") if z < 6 else (2, "s") if z == 6 else (3, "")
         return ("r" if z == 0 else ".", level, rise, False)
     if theme == "areias":
-        if z >= 0:
-            if z > 26:
+        # Vast open desert of rolling sand dunes with a sunken sandstone temple precinct in the north (entry side)
+        # opening seamlessly into a huge Sahara/Uldum dune sea with quicksand basins in the inter-dune troughs.
+        if z >= 12:
+            if z > 36:
                 return
-            width = 13 if 0 <= z <= 18 else 5 if 19 <= z <= 20 else 8
-            if abs(x) > width:
+            width = 23 if 12 <= z <= 27 else 9 if 28 <= z <= 29 else 13
+            if abs(x) > width + round(1.8 * sin(z * .28)):
                 return
-            pillars = abs(x) in (4, 9) and z in (4, 8, 12, 16) or abs(x) == 5 and z in (22, 25)
+            pillars = (abs(x) in (6, 14) and z in (16, 21, 26)) or (abs(x) == 7 and z in (31, 34))
             return ("o" if pillars else ".", 0, "", False)
-        if hypot((x-1) / 21, (z+9) / 15) > 1 + n * .045:
+        if hypot((x - 1) / 36, (z + 12) / 26) > 1 + n * .055:
             return
-        return ("q" if (sin(x*.37 + z*.4) + cos(z*.73 - x*.28) > .56) else ".", 0, "", False)
+        # Quicksand pools naturally in lower desert basins, keeping main routes navigable
+        quicksand = (sin(x * .24 + z * .27) + cos(z * .44 - x * .19) > .78) and z < 6
+        return ("q" if quicksand else ".", 0, "", False)
     if theme == "gelo":
-        if hypot((x+1) / 27, z / 15.8) > 1 + n * .042:
+        # Vast arctic snowfield & undulating glacier dunes surrounding a sunken frozen lake basin.
+        if hypot((x + 1) / 40, z / 26) > 1 + n * .055:
             return
-        lake = hypot(x / 21, (z + 1) / 9) < 1 + n * .055
+        lake = hypot((x - 4) / 16.5, (z - 1) / 10.5) < 1 + n * .07
         return ("i" if lake else ".", 0, "", False)
     if theme == "floresta":
         if hypot((x+1) / 25, (z-1) / 18) > 1 + n * .067:
@@ -212,8 +217,9 @@ def regenerate(book):
         return
     sites = SITES[theme]
     cells = {}
-    for x in range(-29, 30):
-        for z in range(-29, 30):
+    span = 45 if theme in ("areias", "gelo") else 29
+    for x in range(-span, span + 1):
+        for z in range(-span, span + 1):
             tile = terrain(theme,x,z)
             if tile:
                 c, low, up, bridge = tile

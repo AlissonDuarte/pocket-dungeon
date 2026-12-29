@@ -102,6 +102,7 @@ namespace PocketDungeon
             bool heavyMove=move is "nova" or "quake" or "slam" or "sweep" or "hop" or "dive" or "pull" or "rush";
             for(int si=beforeStrikes;si<strikes.Count;si++)
                 OnEnemyStrikeScheduled(strikes[si], enemy, move, heavyMove);
+            OnBossHeavyMoveMiningRocks(enemy, move);
             TryPlayEnemyAudioHook(enemy, EnemyAudioEvent.Power, move);
         }
     }

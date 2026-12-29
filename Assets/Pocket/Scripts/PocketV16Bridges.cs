@@ -20,11 +20,211 @@ namespace PocketDungeon
         readonly List<BridgeSpanData> bridgeSpans = new();
         readonly HashSet<Vector2Int> bridgeJunctionTiles = new();
         readonly Dictionary<string, Texture2D> bridgeTextures = new();
+        readonly List<Bounds> bridgeRailColliders = new();
+        readonly HashSet<(Vector2Int, Vector2Int)> spanOpenSideEdges = new();
+        readonly HashSet<Vector2Int> cachedBridgeDeckSet = new();
+        readonly HashSet<Vector2Int> cachedSpanClaimed = new();
+        readonly List<(bool alongX, List<Tile> tiles)> cachedBridgeSpans = new();
 
         void ClearBridgeSpans()
         {
             bridgeSpans.Clear();
             bridgeJunctionTiles.Clear();
+            bridgeRailColliders.Clear();
+            spanOpenSideEdges.Clear();
+            cachedBridgeDeckSet.Clear();
+            cachedSpanClaimed.Clear();
+            cachedBridgeSpans.Clear();
+        }
+
+        bool IsBridgeLandTile(Vector2Int k, bool volcano) =>
+            !cachedBridgeDeckSet.Contains(k) && board.Tiles.TryGetValue(k, out var n) &&
+            (volcano ? (n.c != "a" && n.c != "b" && n.c != "o") : n.c != "m");
+
+        /// <summary>
+        /// Pre-computes suspension bridge spans, minimal pillar-framed side openings to dry land,
+        /// and registers every roped side edge as blocked in board.Connected so hero, enemies,
+        /// pathfinding, ground-ratio trails and validators all respect the rope railings.
+        /// </summary>
+        void ComputeBridgeRopeEdges()
+        {
+            cachedBridgeDeckSet.Clear();
+            cachedSpanClaimed.Clear();
+            cachedBridgeSpans.Clear();
+            spanOpenSideEdges.Clear();
+            if (selectedBook != 1 && selectedBook != 6) return;
+            bool volcano = selectedBook == 6;
+
+            var deckTiles = new List<Tile>();
+            foreach (var t in book.cells)
+            {
+                bool isDeck = volcano ? t.bridge : (t.bridge || swampDeckFill.Contains(t.Key));
+                if (!isDeck) continue;
+                if (cachedBridgeDeckSet.Add(t.Key)) deckTiles.Add(t);
+            }
+            if (deckTiles.Count == 0) return;
+
+            bool IsDeck(Vector2Int k) => cachedBridgeDeckSet.Contains(k);
+            bool IsPureAxis(Tile t, bool alongX)
+            {
+                Vector2Int p1 = alongX ? Vector2Int.up : Vector2Int.right;
+                Vector2Int p2 = -p1;
+                if (IsDeck(t.Key + p1) || IsDeck(t.Key + p2)) return false;
+                Vector2Int a1 = alongX ? Vector2Int.right : Vector2Int.up;
+                Vector2Int a2 = -a1;
+                return IsDeck(t.Key + a1) || IsDeck(t.Key + a2);
+            }
+
+            foreach (var row in deckTiles.GroupBy(t => t.z))
+            {
+                var ordered = row.OrderBy(t => t.x).ToList();
+                int i = 0;
+                while (i < ordered.Count)
+                {
+                    if (!IsPureAxis(ordered[i], true)) { i++; continue; }
+                    int j = i;
+                    while (j + 1 < ordered.Count && ordered[j + 1].x == ordered[j].x + 1 && IsPureAxis(ordered[j + 1], true)) j++;
+                    if (j - i + 1 >= 2)
+                    {
+                        var run = ordered.GetRange(i, j - i + 1);
+                        cachedBridgeSpans.Add((true, run));
+                        foreach (var rt in run) cachedSpanClaimed.Add(rt.Key);
+                    }
+                    i = j + 1;
+                }
+            }
+            foreach (var col in deckTiles.GroupBy(t => t.x))
+            {
+                var ordered = col.OrderBy(t => t.z).ToList();
+                int i = 0;
+                while (i < ordered.Count)
+                {
+                    if (cachedSpanClaimed.Contains(ordered[i].Key) || !IsPureAxis(ordered[i], false)) { i++; continue; }
+                    int j = i;
+                    while (j + 1 < ordered.Count && ordered[j + 1].z == ordered[j].z + 1 && !cachedSpanClaimed.Contains(ordered[j + 1].Key) && IsPureAxis(ordered[j + 1], false)) j++;
+                    if (j - i + 1 >= 2)
+                    {
+                        var run = ordered.GetRange(i, j - i + 1);
+                        cachedBridgeSpans.Add((false, run));
+                        foreach (var rt in run) cachedSpanClaimed.Add(rt.Key);
+                    }
+                    i = j + 1;
+                }
+            }
+
+            // Straight spans: rope and block all water/mud/lava/void sides; on dry-land sides leave
+            // at most ONE clean pillar-framed opening (no ropes) per contiguous land stretch unless
+            // the span already ends directly onto that land right beside a 1-tile overlap.
+            foreach (var (alongX, run) in cachedBridgeSpans)
+            {
+                Vector2Int axisDir = alongX ? Vector2Int.right : Vector2Int.up;
+                bool startLand = IsBridgeLandTile(run[0].Key - axisDir, volcano);
+                bool endLand = IsBridgeLandTile(run[^1].Key + axisDir, volcano);
+                foreach (int sideSign in new[] { -1, 1 })
+                {
+                    Vector2Int sideDir = alongX ? new Vector2Int(0, sideSign) : new Vector2Int(sideSign, 0);
+                    int k = 0;
+                    while (k < run.Count)
+                    {
+                        Vector2Int next = run[k].Key + sideDir;
+                        if (!IsBridgeLandTile(next, volcano))
+                        {
+                            board.BlockEdge(run[k].Key, next);
+                            k++;
+                            continue;
+                        }
+                        int j = k;
+                        while (j + 1 < run.Count && IsBridgeLandTile(run[j + 1].Key + sideDir, volcano)) j++;
+
+                        bool redundantEndCorner = (k == j) && ((k == 0 && startLand) || (k == run.Count - 1 && endLand));
+                        if (redundantEndCorner)
+                        {
+                            board.BlockEdge(run[k].Key, next);
+                            k = j + 1;
+                            continue;
+                        }
+
+                        // Choose the single best opening tile (closest to that land area's anchor, else center).
+                        int openIdx = (k + j) / 2;
+                        float bestScore = float.MaxValue;
+                        for (int m = k; m <= j; m++)
+                        {
+                            Vector2Int landKey = run[m].Key + sideDir;
+                            int area = board.Tiles[landKey].area;
+                            float dAnchor = area >= 0 && area < book.areas.Length
+                                ? (landKey - book.areas[area].anchor.Key).sqrMagnitude
+                                : 0f;
+                            float centerBias = Mathf.Abs(m - (k + j) * 0.5f) * 0.1f;
+                            if (dAnchor + centerBias < bestScore) { bestScore = dAnchor + centerBias; openIdx = m; }
+                        }
+
+                        for (int m = k; m <= j; m++)
+                        {
+                            Vector2Int landKey = run[m].Key + sideDir;
+                            if (m == openIdx)
+                                spanOpenSideEdges.Add(EdgeKey(run[m].Key, landKey));
+                            else
+                                board.BlockEdge(run[m].Key, landKey);
+                        }
+                        k = j + 1;
+                    }
+                }
+            }
+
+            // Junction tiles: rope & block every open water/mud/lava/void edge; dry-land edges remain open ramps.
+            foreach (var t in deckTiles)
+            {
+                if (cachedSpanClaimed.Contains(t.Key)) continue;
+                foreach (var d in Board.Directions)
+                {
+                    var next = t.Key + d;
+                    if (IsDeck(next)) continue;
+                    if (!IsBridgeLandTile(next, volcano))
+                        board.BlockEdge(t.Key, next);
+                }
+            }
+        }
+
+        void AddBridgeRailCollider(Vector3 a, Vector3 b, float baseY, float height, bool alongX, bool trimStart = false, bool trimEnd = false)
+        {
+            Vector3 diff = b - a;
+            diff.y = 0f;
+            float len = diff.magnitude;
+            if (len < 0.2f) return;
+            Vector3 dir = diff / len;
+            Vector3 p0 = a + (trimStart ? dir * 0.18f : Vector3.zero);
+            Vector3 p1 = b - (trimEnd ? dir * 0.18f : Vector3.zero);
+            float segLen = Mathf.Max(0.15f, (p1 - p0).magnitude);
+            Vector3 mid = (p0 + p1) * 0.5f;
+            mid.y = baseY + height * 0.5f;
+            Vector3 size = alongX ? new Vector3(segLen, height + 0.6f, 0.22f) : new Vector3(0.22f, height + 0.6f, segLen);
+            bridgeRailColliders.Add(new Bounds(mid, size));
+        }
+
+        bool BridgeRailBlocks(Ray ray, float distance, float radius)
+        {
+            if (bridgeRailColliders.Count == 0) return false;
+            Vector3 to = ray.origin + ray.direction * distance;
+            for (int i = 0; i < bridgeRailColliders.Count; i++)
+            {
+                var b = bridgeRailColliders[i];
+                // Ignore rails that are clearly far away on XZ
+                if (Mathf.Abs(ray.origin.x - b.center.x) > b.extents.x + distance + radius + 0.5f ||
+                    Mathf.Abs(ray.origin.z - b.center.z) > b.extents.z + distance + radius + 0.5f) continue;
+                b.Expand(new Vector3(radius * 2f, 0.4f, radius * 2f));
+                if (b.Contains(ray.origin))
+                {
+                    if (b.Contains(to))
+                    {
+                        float dFrom = (ray.origin.x - b.center.x) * (ray.origin.x - b.center.x) + (ray.origin.z - b.center.z) * (ray.origin.z - b.center.z);
+                        float dTo = (to.x - b.center.x) * (to.x - b.center.x) + (to.z - b.center.z) * (to.z - b.center.z);
+                        if (dTo <= dFrom) return true;
+                    }
+                    continue;
+                }
+                if (b.IntersectRay(ray, out float hit) && hit <= distance) return true;
+            }
+            return false;
         }
 
         /// <summary>Smooth deck height for suspension bridges and junction platforms so traversal never floats or snags.</summary>
@@ -149,18 +349,13 @@ namespace PocketDungeon
             if (selectedBook != 1 && selectedBook != 6) return;
             bool volcano = selectedBook == 6;
 
-            var deckSet = new HashSet<Vector2Int>();
-            var deckTiles = new List<Tile>();
-            foreach (var t in book.cells)
-            {
-                bool isDeck = volcano ? t.bridge : (t.bridge || swampDeckFill.Contains(t.Key));
-                if (!isDeck) continue;
-                if (deckSet.Add(t.Key)) deckTiles.Add(t);
-            }
-            if (deckTiles.Count == 0) return;
+            if (cachedBridgeDeckSet.Count == 0) ComputeBridgeRopeEdges();
+            var deckSet = cachedBridgeDeckSet;
+            if (deckSet.Count == 0) return;
+            var deckTiles = deckSet.Select(k => board.Tiles[k]).ToList();
 
             bool IsDeck(Vector2Int k) => deckSet.Contains(k);
-            bool IsLand(Vector2Int k) => !IsDeck(k) && board.Tiles.TryGetValue(k, out var n) && (volcano ? (n.c != "a" && n.c != "b" && n.c != "o") : n.c != "m");
+            bool IsLand(Vector2Int k) => IsBridgeLandTile(k, volcano);
 
             Material[] plankMats = volcano
                 ? new[] { BridgeWoodMat("v16_vplank0", Ink("5E473E")), BridgeWoodMat("v16_vplank1", Ink("523D36")), BridgeWoodMat("v16_vplank2", Ink("6A5146")) }
@@ -171,61 +366,8 @@ namespace PocketDungeon
             Material tieMat = BridgeWoodMat(volcano ? "v16_vtie" : "v16_stie", Ink(volcano ? "2A2527" : "3B2C1F"), darkGrain: true);
             Material mossMat = MaterialFor(Ink("4E7333"));
 
-            // Step 1: Identify straight suspension runs (>= 2 tiles along one axis with no perpendicular deck neighbors)
-            var spanClaimed = new HashSet<Vector2Int>();
-            var spans = new List<(bool alongX, List<Tile> tiles)>();
-
-            bool IsPureAxis(Tile t, bool alongX)
-            {
-                Vector2Int p1 = alongX ? Vector2Int.up : Vector2Int.right;
-                Vector2Int p2 = -p1;
-                if (IsDeck(t.Key + p1) || IsDeck(t.Key + p2)) return false;
-                Vector2Int a1 = alongX ? Vector2Int.right : Vector2Int.up;
-                Vector2Int a2 = -a1;
-                return IsDeck(t.Key + a1) || IsDeck(t.Key + a2);
-            }
-
-            // Collect horizontal straight spans
-            var byZ = deckTiles.GroupBy(t => t.z);
-            foreach (var row in byZ)
-            {
-                var ordered = row.OrderBy(t => t.x).ToList();
-                int i = 0;
-                while (i < ordered.Count)
-                {
-                    if (!IsPureAxis(ordered[i], true)) { i++; continue; }
-                    int j = i;
-                    while (j + 1 < ordered.Count && ordered[j + 1].x == ordered[j].x + 1 && IsPureAxis(ordered[j + 1], true)) j++;
-                    if (j - i + 1 >= 2)
-                    {
-                        var run = ordered.GetRange(i, j - i + 1);
-                        spans.Add((true, run));
-                        foreach (var rt in run) spanClaimed.Add(rt.Key);
-                    }
-                    i = j + 1;
-                }
-            }
-
-            // Collect vertical straight spans
-            var byX = deckTiles.GroupBy(t => t.x);
-            foreach (var col in byX)
-            {
-                var ordered = col.OrderBy(t => t.z).ToList();
-                int i = 0;
-                while (i < ordered.Count)
-                {
-                    if (spanClaimed.Contains(ordered[i].Key) || !IsPureAxis(ordered[i], false)) { i++; continue; }
-                    int j = i;
-                    while (j + 1 < ordered.Count && ordered[j + 1].z == ordered[j].z + 1 && !spanClaimed.Contains(ordered[j + 1].Key) && IsPureAxis(ordered[j + 1], false)) j++;
-                    if (j - i + 1 >= 2)
-                    {
-                        var run = ordered.GetRange(i, j - i + 1);
-                        spans.Add((false, run));
-                        foreach (var rt in run) spanClaimed.Add(rt.Key);
-                    }
-                    i = j + 1;
-                }
-            }
+            var spanClaimed = cachedSpanClaimed;
+            var spans = cachedBridgeSpans;
 
             // Deduplicated piling registry so adjacent spans & junctions share exact corner posts
             var posts = new Dictionary<Vector2Int, (Vector3 pos, float height, bool anchor)>();
@@ -270,8 +412,6 @@ namespace PocketDungeon
                 Vector3 firstCenter = board.Center(run[0]);
                 Vector3 lastCenter = board.Center(run[^1]);
                 float baseY = firstCenter.y;
-                Vector3 dir = alongX ? Vector3.right : Vector3.forward;
-                Vector3 across = alongX ? Vector3.forward : Vector3.right;
                 float startCoord = (alongX ? firstCenter.x : firstCenter.z) - 2.0f;
                 float endCoord = (alongX ? lastCenter.x : lastCenter.z) + 2.0f;
                 float totalLen = endCoord - startCoord;
@@ -344,48 +484,91 @@ namespace PocketDungeon
                     }
                 }
 
-                // Anchor pilings at both ends (and intermediate pilings for very long spans > 16m)
-                int subSpans = Mathf.Max(1, Mathf.CeilToInt(totalLen / 16f));
-                for (int sp = 0; sp < subSpans; sp++)
+                // Side railings: build continuous rope bays ONLY along closed tiles, stopping cleanly at
+                // anchor pillars that frame any intentional pillar-framed opening (no ropes across openings).
+                float postH = 1.42f;
+                foreach (int sideSign in new[] { -1, 1 })
                 {
-                    float u0 = sp / (float)subSpans;
-                    float u1 = (sp + 1) / (float)subSpans;
-                    float postH = 1.42f;
-                    foreach (float side in new[] { -HalfWidth, HalfWidth })
+                    float side = sideSign * HalfWidth;
+                    Vector2Int sideDir = alongX ? new Vector2Int(0, sideSign) : new Vector2Int(sideSign, 0);
+                    Vector3 sideOut = new Vector3(sideDir.x, 0f, sideDir.y);
+
+                    int k = 0;
+                    while (k < run.Count)
                     {
-                        Vector3 aBase = PointAt(u0, side, 0f); aBase.y = baseY;
-                        Vector3 bBase = PointAt(u1, side, 0f); bBase.y = baseY;
-                        AddPost(aBase, postH, anchor: true);
-                        AddPost(bBase, postH, anchor: true);
-
-                        // Graceful catenary suspension handrail ropes (top + mid) + vertical rope ties!
-                        const int ropeSegs = 8;
-                        float topH = postH - 0.10f;
-                        float midH = 0.72f;
-                        float topSag = Mathf.Clamp((u1 - u0) * totalLen * 0.042f, 0.28f, 0.56f);
-                        float midSag = topSag * 0.72f;
-
-                        Vector3 prevTop = PointAt(u0, side, topH - endLift);
-                        Vector3 prevMid = PointAt(u0, side, midH - endLift);
-                        for (int s = 1; s <= ropeSegs; s++)
+                        bool isOpen = spanOpenSideEdges.Contains(EdgeKey(run[k].Key, run[k].Key + sideDir));
+                        if (isOpen)
                         {
-                            float f = s / (float)ropeSegs;
-                            float u = Mathf.Lerp(u0, u1, f);
-                            float dip = 4f * f * (1f - f);
-                            float deckY = baseY + endLift - sag * (4f * u * (1f - u));
-                            Vector3 topPt = PointAt(u, side, 0f); topPt.y = baseY + topH - topSag * dip;
-                            Vector3 midPt = PointAt(u, side, 0f); midPt.y = baseY + midH - midSag * dip;
-                            RopeStrand(prevTop, topPt, 0.058f, ropeMat, root);
-                            RopeStrand(prevMid, midPt, 0.036f, ropeMat, root);
-                            // Vertical rope tie every segment (matches the vertical cord ticks in image-2.png)
-                            if (s < ropeSegs)
-                            {
-                                Vector3 deckPt = topPt; deckPt.y = deckY;
-                                RopeStrand(deckPt, topPt, 0.026f, ropeMat, root);
-                            }
-                            prevTop = topPt;
-                            prevMid = midPt;
+                            // Intentional pillar-framed opening onto dry land (no ropes + landing ramp).
+                            float u0 = k / (float)run.Count;
+                            float u1 = (k + 1) / (float)run.Count;
+                            Vector3 p0 = PointAt(u0, side, 0f); p0.y = baseY;
+                            Vector3 p1 = PointAt(u1, side, 0f); p1.y = baseY;
+                            AddPost(p0, 1.32f, anchor: true);
+                            AddPost(p1, 1.32f, anchor: true);
+
+                            float uMid = (u0 + u1) * 0.5f;
+                            Vector3 rampPos = PointAt(uMid, sideSign * (DeckHalf + 0.36f), 0f);
+                            rampPos.y = baseY + 0.10f;
+                            Quaternion rampRot = alongX
+                                ? Quaternion.Euler(sideSign * 14f, 0f, 0f)
+                                : Quaternion.Euler(0f, 0f, -sideSign * 14f);
+                            Vector3 rampScale = alongX ? new Vector3(3.40f, 0.09f, 0.72f) : new Vector3(0.72f, 0.09f, 3.40f);
+                            BridgePiece(PrimitiveType.Cube, "Rampa lateral", rampPos, rampScale, rampRot, beamMat, root);
+                            TryLantern(p1, sideOut, Hash(run[k].x * 5 + sideDir.x, run[k].z * 5 + sideDir.y));
+                            k++;
+                            continue;
                         }
+
+                        // Contiguous roped segment [k..j]
+                        int j = k;
+                        while (j + 1 < run.Count && !spanOpenSideEdges.Contains(EdgeKey(run[j + 1].Key, run[j + 1].Key + sideDir))) j++;
+                        bool openBefore = k > 0 && spanOpenSideEdges.Contains(EdgeKey(run[k - 1].Key, run[k - 1].Key + sideDir));
+                        bool openAfter = j + 1 < run.Count && spanOpenSideEdges.Contains(EdgeKey(run[j + 1].Key, run[j + 1].Key + sideDir));
+
+                        float segU0 = k / (float)run.Count;
+                        float segU1 = (j + 1) / (float)run.Count;
+                        float segLen = (segU1 - segU0) * totalLen;
+                        int subSpans = Mathf.Max(1, Mathf.CeilToInt(segLen / 16f));
+                        for (int sp = 0; sp < subSpans; sp++)
+                        {
+                            float u0 = Mathf.Lerp(segU0, segU1, sp / (float)subSpans);
+                            float u1 = Mathf.Lerp(segU0, segU1, (sp + 1) / (float)subSpans);
+                            Vector3 aBase = PointAt(u0, side, 0f); aBase.y = baseY;
+                            Vector3 bBase = PointAt(u1, side, 0f); bBase.y = baseY;
+                            AddPost(aBase, postH, anchor: true);
+                            AddPost(bBase, postH, anchor: true);
+                            AddBridgeRailCollider(aBase, bBase, baseY, postH, alongX,
+                                trimStart: sp == 0 && openBefore, trimEnd: sp == subSpans - 1 && openAfter);
+
+                            int ropeSegs = Mathf.Clamp(Mathf.RoundToInt((u1 - u0) * totalLen / 1.5f), 4, 8);
+                            float topH = postH - 0.10f;
+                            float midH = 0.72f;
+                            float topSag = Mathf.Clamp((u1 - u0) * totalLen * 0.042f, 0.18f, 0.54f);
+                            float midSag = topSag * 0.72f;
+
+                            Vector3 prevTop = PointAt(u0, side, 0f); prevTop.y = baseY + topH;
+                            Vector3 prevMid = PointAt(u0, side, 0f); prevMid.y = baseY + midH;
+                            for (int s = 1; s <= ropeSegs; s++)
+                            {
+                                float f = s / (float)ropeSegs;
+                                float u = Mathf.Lerp(u0, u1, f);
+                                float dip = 4f * f * (1f - f);
+                                float deckY = baseY + endLift - sag * (4f * u * (1f - u));
+                                Vector3 topPt = PointAt(u, side, 0f); topPt.y = baseY + topH - topSag * dip;
+                                Vector3 midPt = PointAt(u, side, 0f); midPt.y = baseY + midH - midSag * dip;
+                                RopeStrand(prevTop, topPt, 0.058f, ropeMat, root);
+                                RopeStrand(prevMid, midPt, 0.036f, ropeMat, root);
+                                if (s < ropeSegs)
+                                {
+                                    Vector3 deckPt = topPt; deckPt.y = deckY;
+                                    RopeStrand(deckPt, topPt, 0.026f, ropeMat, root);
+                                }
+                                prevTop = topPt;
+                                prevMid = midPt;
+                            }
+                        }
+                        k = j + 1;
                     }
                 }
 
@@ -465,6 +648,7 @@ namespace PocketDungeon
 
                     AddPost(p0, 1.32f, anchor: true);
                     AddPost(p1, 1.32f, anchor: true);
+                    AddBridgeRailCollider(p0, p1, c.y, 1.32f, d.x == 0);
 
                     // Double sagging rope rails + vertical ties
                     const int segs = 4;

@@ -52,6 +52,9 @@ namespace PocketDungeon
                 var strips = new MacroMesh();
                 foreach (var link in group)
                 {
+                    // O stamp do portao ja fecha esta aresta com uma ala de muro (contrato de stamps).
+                    if (stampCoveredEdges.Contains(EdgeKey(link.a.Key, link.b.Key))) continue;
+                    visibleLockEdges.Add(EdgeKey(link.a.Key, link.b.Key));
                     Vector3 a = board.Center(link.a), b = board.Center(link.b);
                     Vector3 midpoint = (a + b) * .5f;
                     Vector3 dir = Flat(b - a).normalized;
@@ -69,6 +72,7 @@ namespace PocketDungeon
                         strips.Quad(rune, .17f, .17f);
                     }
                 }
+                if (holder.transform.childCount == 0) { Destroy(holder); continue; }
                 var runes = PublishMacro(strips, "Marcas do selo", MaterialFor(Ink("E7AA69")), holder.transform);
                 if (runes) runes.transform.SetParent(holder.transform, true);
                 macroWards.Add((holder, group.First().locks));
@@ -154,7 +158,7 @@ namespace PocketDungeon
         }
 
         void AddMacroTile(Tile tile, Vector3 center, Transform root, List<Tile> floor,
-            System.Random random)
+            System.Random random, bool forestLandmark)
         {
             if (tile.bridge && (selectedBook == 1 || selectedBook == 6)) return; // v16: suspension bridges are built in BuildV16Bridges.
             if (tile.bridge)
@@ -180,10 +184,12 @@ namespace PocketDungeon
                 if (selectedBook is 2 or 7) MacroStairs(tile, center, root);
                 return;
             }
-            if (selectedBook != 2 && !(selectedBook == 6 && tile.c is "a" or "b"))
+            if (selectedBook != 2)
                 floor.Add(tile);
 
             if (tile.c == "o")
+                terrainObstacles[tile.Key] = new Bounds(center + Vector3.up * 1.4f, new Vector3(2.55f, 2.8f, 2.55f));
+            if (tile.c == "o" && !forestLandmark)
             {
                 string model = selectedBook == 5 ? (random.Next(4) == 0 ?
                     ForestVeg[random.Next(3)] : "polytope/PT_Pine_Tree_03_green") :
@@ -198,14 +204,13 @@ namespace PocketDungeon
                     Vector3 buddy = center + new Vector3(((float)random.NextDouble() - .5f) * 2.4f, 0, ((float)random.NextDouble() - .5f) * 2.4f);
                     Model(ForestVeg[random.Next(3)], buddy, root, 2.6f + (float)random.NextDouble() * 2.2f, random.Next(360), maxFootprint: 2.6f);
                 }
-                terrainObstacles[tile.Key] = new Bounds(center + Vector3.up * 1.4f, new Vector3(2.55f, 2.8f, 2.55f));
             }
             if (selectedBook == 1 && tile.c == "m" && (tile.x * 19 + tile.z * 23) % 29 == 0)
             {
                 Model("swamp/swamp_reeds", center + new Vector3(.55f, 0, .52f), root,
                     1.2f + (float)random.NextDouble() * .8f, random.Next(360), maxFootprint: 2.75f);
             }
-            if (tile.c == "R")
+            if (tile.c == "R" && selectedBook != 5)
                 PlaceDecal(selectedBook == 7 ? "decal_torre_astrolabio" : "decal_heroi_anel",
                     center + Vector3.up * .02f, 4.6f, 0f, new Color(1, .92f, .72f, .8f), root);
         }
@@ -240,43 +245,17 @@ namespace PocketDungeon
 
             if (selectedBook == 3)
             {
-                // Paving, column plinths and quicksand keep the temple and the
-                // open desert readable from above, even without colour.
-                var paving = new MacroMesh();
-                var aisle = new MacroMesh();
-                var quicksand = new MacroMesh();
+                // Column plinths follow the 3D sand dune surface; seamless sand, quicksand & ruins render via ContinuousFloor.
                 foreach (Tile tile in book.cells)
                 {
-                    Vector3 center = board.Center(tile);
-                    if (tile.c == "q") quicksand.Quad(center + Vector3.up * .035f, 2.01f, 2.01f);
-                    else if (tile.z >= 1)
-                        (Mathf.Abs(tile.x) <= 1 ? aisle : paving).Quad(center + Vector3.up * .03f, 2.001f, 2.001f);
                     if (tile.c == "o")
-                        Box("Base de coluna", center + Vector3.up * .2f, new Vector3(2.5f,.4f,2.5f), Ink("5E4634"), root);
+                        Box("Base de coluna", board.Center(tile) + Vector3.up * .2f, new Vector3(2.5f,.4f,2.5f), Ink("5E4634"), root);
                 }
-                PublishMacro(paving, "Lajes do templo", Shaded(primarySurface, .84f), root);
-                PublishMacro(aisle, "Eixo central do templo", Shaded(primarySurface, .62f), root);
-                PublishMacro(quicksand, "Areia movediça", Shaded(primarySurface, .7f), root);
             }
 
             if (selectedBook == 6)
             {
-                var heat = new MacroMesh();
-                foreach (Tile tile in book.cells)
-                    if (tile.c is "a" or "b") heat.Tile(board.Center(tile), Vector2Int.zero);
-                PublishMacro(heat,"Faixas de calor",secondarySurface,root);
-
-                var lava = new MacroMesh();
-                for (int x = left - marginX; x < right + marginX; x++)
-                    for (int i = 0; i < 2; i++)
-                    {
-                        float y = -1.12f;
-                        float u = x * Board.Cell, v = (x + 1) * Board.Cell;
-                        float a = LavaAxis(x,i) * Board.Cell, b = LavaAxis(x+1,i) * Board.Cell;
-                        lava.Face(new Vector3(u,y,a-8.9f),new Vector3(u,y,a+8.9f),
-                            new Vector3(v,y,b+8.9f),new Vector3(v,y,b-8.9f));
-                    }
-                PublishMacro(lava,"Dois rios de lava",secondarySurface,root);
+                BuildVolcanoLavaAndBanks(left, right, marginX, root);
             }
 
             var landscape = new MacroMesh();
@@ -285,7 +264,7 @@ namespace PocketDungeon
             for (int x = left - marginX; x < right + marginX; x++)
                 for (int z = bottom - 12; z < top + 12; z++)
                 {
-                    if (selectedBook == 2 && board.Tiles.ContainsKey(new Vector2Int(x,z))) continue;
+                    if ((selectedBook is 2 or 3 or 4) && board.Tiles.ContainsKey(new Vector2Int(x,z))) continue;
                     landscape.Face(BackPoint(x-.5f,z-.5f),BackPoint(x-.5f,z+.5f),
                         BackPoint(x+.5f,z+.5f),BackPoint(x+.5f,z-.5f));
                 }
@@ -320,7 +299,7 @@ namespace PocketDungeon
                         6 => "worlds/lava_spire",
                         _ => random.Next(2) == 0 ? "hex/cloud_big" : "hex/cloud_small"
                     };
-                    if (selectedBook == 6 && Mathf.Min(Mathf.Abs(jz - LavaAxis(jx, 0)), Mathf.Abs(jz - LavaAxis(jx, 1))) < 3.0f) continue;
+                    if (selectedBook == 6 && Mathf.Min(Mathf.Abs(jz + LavaAxis(jx, 0)), Mathf.Abs(jz + LavaAxis(jx, 1))) < 3.0f) continue;
                     float size = selectedBook == 7 ? 2f : selectedBook == 3 ? 1.9f : selectedBook == 5 ? 3.8f : 4.4f;
                     Model(model, BackPoint(jx, jz), root, size + (float)random.NextDouble() * 2.4f, random.Next(360), maxFootprint: selectedBook == 7 ? 8f : 5.4f);
                 }
@@ -341,6 +320,28 @@ namespace PocketDungeon
         {
             float gentle = Mathf.Sin(x*.65f+z*.27f)*.8f + Mathf.Cos(z*.56f-x*.31f)*.65f;
             int gx = Mathf.RoundToInt(x), gz = Mathf.RoundToInt(z);
+            if (selectedBook is 3 or 4)
+            {
+                // Seamless continuation of playable 3D dunes out into towering desert dunes / glacial snow ridges.
+                float wx = x * Board.Cell, wz = z * Board.Cell;
+                float baseDune = board.HeightContinuous(wx, wz) - 0.05f;
+                float minDist = 6f;
+                for (int a = -4; a <= 4; a++)
+                    for (int b = -4; b <= 4; b++)
+                    {
+                        if (!board.Tiles.ContainsKey(new Vector2Int(gx + a, gz + b))) continue;
+                        float dx = (gx + a) - x, dz = (gz + b) - z;
+                        float d = Mathf.Sqrt(dx * dx + dz * dz);
+                        if (d < minDist) minDist = d;
+                    }
+                float rimT = Board.Smooth01(0.8f, 4.8f, minDist);
+                float horizonWave = selectedBook == 3
+                    ? Mathf.Pow(0.5f + 0.5f * Mathf.Sin(wx * 0.032f + wz * 0.025f + Mathf.Sin(wz * 0.02f) * 1.4f), 1.3f) * 7.5f
+                    : Mathf.Pow(0.5f + 0.5f * Mathf.Sin(wx * 0.026f - wz * 0.031f + Mathf.Cos(wx * 0.019f) * 1.3f), 1.2f) * 8.5f;
+                // Keep camera-south foreground slightly lower so dunes never block the isometric camera view.
+                float southDrop = z < 0 ? Mathf.Lerp(1f, 0.45f, Board.Smooth01(-14f, -38f, z)) : 1f;
+                return new Vector3(wx, baseDune + rimT * (horizonWave * southDrop + 0.8f), wz);
+            }
             bool close = false;
             for (int a = -1; a <= 1 && !close; a++)
                 for (int b = -1; b <= 1 && !close; b++)
@@ -349,8 +350,6 @@ namespace PocketDungeon
             {
                 1 => -.72f + gentle*.14f,
                 2 => (z < -8 ? 0 : z < 6 ? 4 : 6) + 2.6f + gentle * 1.25f,
-                3 => close ? -1f : -1.7f + gentle * 2.15f,
-                4 => close ? -3.1f : -4.6f + gentle * 1.7f,
                 5 => -.78f + gentle*.34f,
                 6 => -3.4f + gentle * .43f,
                 _ => -18f + gentle * 2.4f
@@ -360,7 +359,7 @@ namespace PocketDungeon
 
         void BuildMacroBanks(Transform root)
         {
-            if (selectedBook is 1 or 5 or 6) return;
+            if (selectedBook is 1 or 3 or 4 or 5 or 6) return;
             var banks = new MacroMesh();
             foreach (var tile in book.cells)
             {
@@ -495,6 +494,294 @@ namespace PocketDungeon
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // Vulcão: rios largos de magma líquido e borbulhante + costa orgânica curva de basalto (zero quadrados!) + bolhas 3D estourando.
+        void BuildVolcanoLavaAndBanks(int left, int right, int marginX, Transform root)
+        {
+            const float lavaY = -0.62f;
+            var lavaShader = Resources.Load<Shader>("Pocket/PocketLava");
+            Texture crustTex = primarySurface ? primarySurface.GetTexture("_BaseMap") : null;
+            Texture crustNrm = primarySurface ? primarySurface.GetTexture("_BumpMap") : null;
+
+            Material MakeLavaMat(string matName, float crust, float speed, float glow, float scale, float bubbles)
+            {
+                if (!lavaShader) return secondarySurface;
+                var m = new Material(lavaShader) { name = matName };
+                if (crustTex) m.SetTexture("_BaseMap", crustTex);
+                m.SetFloat("_CrustCoverage", crust);
+                m.SetFloat("_FlowSpeed", speed);
+                m.SetFloat("_GlowStrength", glow);
+                m.SetFloat("_Scale", scale);
+                m.SetFloat("_BubbleIntensity", bubbles);
+                macroMaterials.Add(m);
+                return m;
+            }
+
+            // Rich molten magma with balanced dark basalt slag islands (~34% crust) and organic simmering bubbles
+            Material riverMat = MakeLavaMat("LavaRioMat", crust: 0.34f, speed: 0.16f, glow: 1.04f, scale: 0.28f, bubbles: 0.68f);
+
+            // 1) Two wide, organically undulating deep molten magma rivers covering every bay & cove under the curved basalt shore
+            {
+                var verts = new List<Vector3>();
+                var cols = new List<Color32>();
+                var tris = new List<int>();
+                float[] crossFracs = { -1.0f, -0.68f, -0.34f, 0f, 0.34f, 0.68f, 1.0f };
+                byte[] crossHeat = { 135, 210, 248, 255, 248, 210, 135 };
+                float RiverHalfWidth(float gx, int river) =>
+                    13.2f + 2.5f * Mathf.Sin(gx * 0.21f + river * 2.3f) + 1.35f * Mathf.Cos(gx * 0.39f - river * 1.4f);
+
+                for (int i = 0; i < 2; i++)
+                {
+                    for (int x = left - marginX; x < right + marginX; x++)
+                    {
+                        float u = x * Board.Cell, v = (x + 1) * Board.Cell;
+                        float a = -LavaAxis(x, i) * Board.Cell, b = -LavaAxis(x + 1, i) * Board.Cell;
+                        float hwA = RiverHalfWidth(x, i), hwB = RiverHalfWidth(x + 1, i);
+                        for (int s = 0; s < crossFracs.Length - 1; s++)
+                        {
+                            int idx = verts.Count;
+                            float oA0 = crossFracs[s] * hwA, oA1 = crossFracs[s + 1] * hwA;
+                            float oB0 = crossFracs[s] * hwB, oB1 = crossFracs[s + 1] * hwB;
+                            verts.Add(new Vector3(u, lavaY, a + oA0)); cols.Add(new Color32(crossHeat[s], 255, 255, 255));
+                            verts.Add(new Vector3(u, lavaY, a + oA1)); cols.Add(new Color32(crossHeat[s + 1], 255, 255, 255));
+                            verts.Add(new Vector3(v, lavaY, b + oB1)); cols.Add(new Color32(crossHeat[s + 1], 255, 255, 255));
+                            verts.Add(new Vector3(v, lavaY, b + oB0)); cols.Add(new Color32(crossHeat[s], 255, 255, 255));
+                            tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+                            tris.Add(idx); tris.Add(idx + 2); tris.Add(idx + 3);
+                        }
+                    }
+                }
+                var riverMesh = new Mesh { name = "Dois rios de lava", indexFormat = IndexFormat.UInt32 };
+                riverMesh.SetVertices(verts);
+                riverMesh.SetColors(cols);
+                riverMesh.SetTriangles(tris, 0);
+                riverMesh.RecalculateNormals();
+                macroMeshes.Add(riverMesh);
+                var riverGo = new GameObject("Dois rios de lava", typeof(MeshFilter), typeof(MeshRenderer));
+                riverGo.transform.SetParent(root, false);
+                riverGo.GetComponent<MeshFilter>().sharedMesh = riverMesh;
+                var rr = riverGo.GetComponent<MeshRenderer>();
+                rr.sharedMaterial = riverMat;
+                rr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            // 2) Continuous Organic SDF Volcanic Basalt Coastline:
+            // Replaces rigid 90-degree tile edges & concave corners with smooth rounded coves and rocky headlands!
+            var landSet = new HashSet<Vector2Int>();
+            var hotSet = new HashSet<Vector2Int>();
+            var bridgeSet = new HashSet<Vector2Int>();
+            foreach (var tile in book.cells)
+            {
+                if (tile.bridge) bridgeSet.Add(tile.Key);
+                else
+                {
+                    landSet.Add(tile.Key);
+                    if (tile.c is "a" or "b") hotSet.Add(tile.Key);
+                }
+            }
+
+            static float SmoothMin(float a, float b, float k)
+            {
+                float h = Mathf.Max(k - Mathf.Abs(a - b), 0f) / k;
+                return Mathf.Min(a, b) - h * h * k * 0.25f;
+            }
+
+            float ShoreNoise(float wx, float wz) =>
+                0.56f * Mathf.Sin(wx * 0.31f + wz * 0.27f)
+                + 0.34f * Mathf.Cos(wx * 0.67f - wz * 0.59f + 1.3f)
+                + 0.18f * Mathf.Sin(wx * 1.19f + wz * 1.07f - 0.8f);
+
+            void EvalLandSdf(float wx, float wz, out float exactDist, out float smoothDist, out float hotNear, out float bridgeDist)
+            {
+                int gx = Mathf.RoundToInt(wx / Board.Cell);
+                int gz = Mathf.RoundToInt(wz / Board.Cell);
+                exactDist = 12f;
+                smoothDist = 12f;
+                bridgeDist = 12f;
+                float hotMin = 12f;
+                for (int dz = -2; dz <= 2; dz++)
+                    for (int dx = -2; dx <= 2; dx++)
+                    {
+                        var key = new Vector2Int(gx + dx, gz + dz);
+                        float cx = key.x * Board.Cell, cz = key.y * Board.Cell;
+                        float qx = Mathf.Max(0f, Mathf.Abs(wx - cx) - 2f);
+                        float qz = Mathf.Max(0f, Mathf.Abs(wz - cz) - 2f);
+                        float d = Mathf.Sqrt(qx * qx + qz * qz);
+                        if (landSet.Contains(key))
+                        {
+                            if (d < exactDist) exactDist = d;
+                            smoothDist = SmoothMin(smoothDist, d, 1.85f);
+                            if (hotSet.Contains(key) && d < hotMin) hotMin = d;
+                        }
+                        else if (bridgeSet.Contains(key))
+                        {
+                            if (d < bridgeDist) bridgeDist = d;
+                        }
+                    }
+                hotNear = Mathf.Clamp01(1f - hotMin / 2.2f);
+            }
+
+            {
+                // Build a 1.0m continuous coastline grid ONLY around border tiles (compact, seamless, zero cracks)
+                const float step = 1.0f;
+                var activeCells = new HashSet<Vector2Int>();
+                foreach (var key in landSet)
+                {
+                    bool isBorder = false;
+                    for (int dz = -1; dz <= 1 && !isBorder; dz++)
+                        for (int dx = -1; dx <= 1 && !isBorder; dx++)
+                            if (!landSet.Contains(new Vector2Int(key.x + dx, key.y + dz))) isBorder = true;
+                    if (!isBorder) continue;
+                    int baseX = Mathf.FloorToInt((key.x * Board.Cell - 4.5f) / step);
+                    int endX = Mathf.CeilToInt((key.x * Board.Cell + 4.5f) / step);
+                    int baseZ = Mathf.FloorToInt((key.y * Board.Cell - 4.5f) / step);
+                    int endZ = Mathf.CeilToInt((key.y * Board.Cell + 4.5f) / step);
+                    for (int iz = baseZ; iz <= endZ; iz++)
+                        for (int ix = baseX; ix <= endX; ix++)
+                            activeCells.Add(new Vector2Int(ix, iz));
+                }
+
+                var vertMap = new Dictionary<Vector2Int, int>(activeCells.Count * 2);
+                var verts = new List<Vector3>(activeCells.Count * 2);
+                var cols = new List<Color32>(activeCells.Count * 2);
+                var tris = new List<int>(activeCells.Count * 6);
+
+                int GetShoreVert(int ix, int iz)
+                {
+                    var gk = new Vector2Int(ix, iz);
+                    if (vertMap.TryGetValue(gk, out int existing)) return existing;
+                    float wx = ix * step, wz = iz * step;
+                    EvalLandSdf(wx, wz, out float exactD, out float smoothD, out float hotNear, out float bridgeD);
+                    float n = ShoreNoise(wx, wz);
+
+                    // Keep bridges spanning over open glowing lava (dip rock cleanly underneath bridge planks)
+                    float bridgeCarve = Mathf.Clamp01(1f - bridgeD / 1.05f) * Mathf.Clamp01((exactD - 0.12f) / 0.70f);
+
+                    float y;
+                    if (exactD <= 0.01f)
+                    {
+                        // Flush just below walkable ContinuousFloor (-0.048) without leaving a visible step shadow
+                        y = -0.052f;
+                    }
+                    else
+                    {
+                        // Smooth curved shelf extends organically 0.35m..1.55m past the grid edge, rounding all 90-deg corners
+                        float organicD = Mathf.Max(0f, smoothD + n * 0.62f);
+                        float shelfWidth = 0.85f + n * 0.35f;
+                        float tSlope = Mathf.Clamp01((organicD - shelfWidth * 0.25f) / Mathf.Max(0.55f, shelfWidth + 1.15f));
+                        float curve = tSlope * tSlope * (3f - 2f * tSlope);
+                        y = Mathf.Lerp(-0.050f, -1.32f, curve) + n * 0.06f * (1f - curve);
+                        y = Mathf.Lerp(y, -1.38f, bridgeCarve);
+                    }
+
+                    int idx = verts.Count;
+                    verts.Add(new Vector3(wx, y, wz));
+                    cols.Add(new Color32((byte)Mathf.RoundToInt(hotNear * 255f), 255, 255, 255));
+                    vertMap[gk] = idx;
+                    return idx;
+                }
+
+                foreach (var c in activeCells)
+                {
+                    float wx = (c.x + 0.5f) * step, wz = (c.y + 0.5f) * step;
+                    EvalLandSdf(wx, wz, out float exactD, out float smoothD, out _, out _);
+                    // Skip quads far inside solid floor or far out in deep lava
+                    if (exactD <= 0.001f && smoothD <= 0.001f) continue;
+                    if (smoothD > 3.6f) continue;
+
+                    int v00 = GetShoreVert(c.x, c.y);
+                    int v01 = GetShoreVert(c.x, c.y + 1);
+                    int v11 = GetShoreVert(c.x + 1, c.y + 1);
+                    int v10 = GetShoreVert(c.x + 1, c.y);
+                    tris.Add(v00); tris.Add(v01); tris.Add(v11);
+                    tris.Add(v00); tris.Add(v11); tris.Add(v10);
+                }
+
+                if (verts.Count > 0)
+                {
+                    var shoreMesh = new Mesh { name = "Costa organica de basalto", indexFormat = IndexFormat.UInt32 };
+                    shoreMesh.SetVertices(verts);
+                    shoreMesh.SetColors(cols);
+                    shoreMesh.SetTriangles(tris, 0);
+                    shoreMesh.RecalculateNormals();
+                    macroMeshes.Add(shoreMesh);
+
+                    Material shoreMat;
+                    var shoreShader = Resources.Load<Shader>("Pocket/PocketLavaShore");
+                    if (shoreShader)
+                    {
+                        shoreMat = new Material(shoreShader) { name = "CostaBasaltoLavaMat" };
+                        if (crustTex) shoreMat.SetTexture("_BaseMap", crustTex);
+                        if (crustNrm) shoreMat.SetTexture("_BumpMap", crustNrm);
+                        shoreMat.SetFloat("_LavaLevel", lavaY);
+                        shoreMat.SetFloat("_ShoreGlow", 1.15f);
+                        macroMaterials.Add(shoreMat);
+                    }
+                    else
+                    {
+                        shoreMat = primarySurface ? Shaded(primarySurface, 0.60f) : MaterialFor(Ink("271B19"));
+                    }
+
+                    var shoreGo = new GameObject("Costa organica de basalto", typeof(MeshFilter), typeof(MeshRenderer));
+                    shoreGo.transform.SetParent(root, false);
+                    shoreGo.GetComponent<MeshFilter>().sharedMesh = shoreMesh;
+                    var sr = shoreGo.GetComponent<MeshRenderer>();
+                    sr.sharedMaterial = shoreMat;
+                    sr.shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+
+            // 3) 3D Swelling & Popping Molten Lava Bubbles + Expanding Rings + Molten Droplets across the visible lava rivers!
+            {
+                var bRng = new System.Random(6607);
+                var bubbleSpots = new List<Vector3>();
+                for (int rIdx = 0; rIdx < 2; rIdx++)
+                {
+                    for (float wx = (left - 3) * Board.Cell; wx <= (right + 3) * Board.Cell; wx += 2.65f)
+                    {
+                        float axisZ = -LavaAxis(wx / Board.Cell, rIdx) * Board.Cell;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            float px = wx + ((float)bRng.NextDouble() - 0.5f) * 2.4f;
+                            float pz = axisZ + ((float)bRng.NextDouble() - 0.5f) * 18.0f;
+                            EvalLandSdf(px, pz, out float exactD, out float smoothD, out _, out float bridgeD);
+                            float n = ShoreNoise(px, pz);
+                            float organicD = smoothD + n * 0.62f;
+                            // Spawn strictly in open molten lava (clear of rocky shore & bridge decks)
+                            if (exactD < 1.35f || organicD < 1.45f || bridgeD < 1.35f) continue;
+                            // Keep bubbles closer to the playable shore & bridges where the player actually sees them
+                            if (exactD > 13.5f && bRng.NextDouble() > 0.25) continue;
+                            // Avoid overlapping bubbles
+                            bool tooClose = false;
+                            for (int j = Mathf.Max(0, bubbleSpots.Count - 28); j < bubbleSpots.Count; j++)
+                            {
+                                float ddx = bubbleSpots[j].x - px, ddz = bubbleSpots[j].z - pz;
+                                if (ddx * ddx + ddz * ddz < 2.25f) { tooClose = true; break; }
+                            }
+                            if (!tooClose) bubbleSpots.Add(new Vector3(px, lavaY + 0.01f, pz));
+                        }
+                    }
+                }
+                if (bubbleSpots.Count > 0)
+                {
+                    var bubGo = new GameObject("Bolhas de lava 3D");
+                    bubGo.transform.SetParent(root, false);
+                    var comp = bubGo.AddComponent<PocketVolcanoBubbles>();
+                    comp.Initialize(bubbleSpots, bRng);
+                }
+            }
+
+            // 4) Warm fiery magma underglow lights near the bridges so lava illuminates basalt ledges & bridges.
+            int glowCount = 0;
+            foreach (var bridgeGroup in book.cells.Where(t => t.bridge).GroupBy(t => t.x))
+            {
+                if (glowCount >= 6) break;
+                var mid = bridgeGroup.OrderBy(t => t.z).ElementAt(bridgeGroup.Count() / 2);
+                Vector3 lp = board.Center(mid) + Vector3.up * 0.35f;
+                Glow(lp, Ink("FF5514"), 14.5f, 2.5f, castShadows: false);
+                glowCount++;
+            }
         }
 
         // Marcos geográficos e cenários próprios por ecossistema (quebra áreas vazias sem bloquear rotas).

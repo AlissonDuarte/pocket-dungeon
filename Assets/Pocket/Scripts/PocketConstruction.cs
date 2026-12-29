@@ -65,6 +65,7 @@ namespace PocketDungeon
             var doors = StructureDoorLinks().SelectMany(link => new[] { (inside: link.a.Key, outside: link.b.Key), (inside: link.b.Key, outside: link.a.Key) });
             for (int area = 0; area < book.areas.Length; area++)
             {
+                if (selectedBook == 5 && book.areas[area].key != "sala2") continue;
                 int index = area;
                 var center = ZoneCenter(index);
                 var tiles = book.cells.Where(tile => tile.area == index && tile.c != "o").ToArray();
@@ -78,7 +79,7 @@ namespace PocketDungeon
                     .OrderBy(option => Mathf.Abs(Distance(option.point, center) - 7.1f) + (option.point.z < center.z ? .65f : 0))
                     .ToArray();
 
-                int target = selectedBook == 0 ? 1 : tiles.Length >= 23 ? 3 : 2;
+                int target = selectedBook is 0 or 5 ? 1 : tiles.Length >= 23 ? 3 : 2;
                 var placed = new List<Vector3>();
                 var used = new HashSet<Vector2Int>();
                 foreach (float clearance in new[] { Board.Cell * 1.5f, Board.Cell * .55f })
@@ -167,7 +168,11 @@ namespace PocketDungeon
             root.transform.position = point;
             removableStructures.Add((key, point, root));
             foreach (var piece in kit.pieces)
-                Model(piece.model, point + piece.offset, root.transform, piece.height, piece.angle, maxFootprint: piece.width);
+            {
+                Vector3 piecePos = point + piece.offset;
+                if (board.HasDunes) piecePos.y = board.HeightContinuous(piecePos.x, piecePos.z) + piece.offset.y;
+                Model(piece.model, piecePos, root.transform, piece.height, piece.angle, maxFootprint: piece.width);
+            }
             if (kit.name == "Andaime e trilho")
             {
                 foreach (float x in new[] { -.42f, .42f })
@@ -190,6 +195,8 @@ namespace PocketDungeon
             var start = Board.Key(from);
             var end = Board.Key(to);
             var ray = new Ray(from + Vector3.up * .28f, delta / distance);
+            if (selectedBook == 5 && ForestWallBlocks(ray, distance, radius)) return true;
+            if (BridgeRailBlocks(ray, distance, radius)) return true;
             for (int x = Mathf.Min(start.x, end.x) - 1; x <= Mathf.Max(start.x, end.x) + 1; x++)
                 for (int z = Mathf.Min(start.y, end.y) - 1; z <= Mathf.Max(start.y, end.y) + 1; z++)
                 {

@@ -59,9 +59,21 @@ namespace PocketDungeon
                     _ => "bits/shrine_candles"
                 };
             }
+            if (selectedBook == 5)
+            {
+                model = kind switch
+                {
+                    "jaula" => "forest/gaiola",
+                    _ => model
+                };
+            }
             float size = kind == "portal" ? 3.0f : kind == "jaula" ? 1.8f : kind == "placa" ? 0.14f : 1.15f;
             bool fitFoot = kind == "placa";
-            var go = kind == "guia" ? NativeModel(model, p, world, .9f, 0) : Model(model, p, world, size, 0, fitFootprint: fitFoot, maxFootprint: fitFoot ? 1.45f : 1.6f);
+            var go = selectedBook == 5 && kind == "placa"
+                ? ForestModule("laje_runica", p - Vector3.up * .028f, world, new Vector3(1.47f, .10f, 1.47f), 0f)
+                : selectedBook == 5 && kind == "portal"
+                ? ForestModule("arco_pedra", p, world, new Vector3(2.8f, 3.2f, .95f), 0f)
+                : kind == "guia" ? NativeModel(model, p, world, .9f, 0) : Model(model, p, world, size, 0, fitFootprint: fitFoot, maxFootprint: fitFoot ? 1.45f : 1.6f);
             if (kind == "guia" && go && SetupCharacterAnim(go)) PlayChar(go.transform, "Idle_A", .95f);
             if (kind == "pedestal" && selectedBook == 1)
                 Model("polytope/PT_Fruit_Tree_01_stump", p, world, 0.55f, id * 55f, maxFootprint: 1.35f);

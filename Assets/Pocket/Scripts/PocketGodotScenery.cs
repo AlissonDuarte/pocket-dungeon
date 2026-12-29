@@ -170,10 +170,11 @@ namespace PocketDungeon
         // Open-air books: a lit post at two corners of every area, in the biome's own flame colour.
         void MacroTorchPosts(Transform parent)
         {
-            string post = book.theme == "torre" || book.theme == "gelo" ? "dungeon/torch_lit" : "worlds/tiki";
+            string post = book.theme == "torre" || book.theme == "gelo" ? "dungeon/torch_lit" : selectedBook == 5 ? "bits/post_lantern" : "worlds/tiki";
             var corners = new[] { new Vector3(3.4f, 0, 3.4f), new Vector3(-3.4f, 0, -3.4f) };
             for (int i = 0; i < book.areas.Length; i++)
             {
+                if (selectedBook == 5 && book.areas[i].key is not ("inicio" or "bau" or "jaulas" or "preparo" or "tesouro")) continue;
                 var anchor = book.areas[i].anchor;
                 if (anchor == null) continue;
                 foreach (var c in corners)
@@ -186,6 +187,7 @@ namespace PocketDungeon
                     if (!model) continue;
                     torchFlameSpots.Add(spot + Vector3.up * 2.25f);
                     Torchlight(spot + Vector3.up * 2.55f, 1.7f, 6.5f);
+                    if (selectedBook == 5) break;
                 }
             }
         }

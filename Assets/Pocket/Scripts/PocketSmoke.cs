@@ -31,6 +31,33 @@ namespace PocketDungeon
         {
             OpenBook(index);
             if(hero==null||board==null||!board.Tiles.ContainsKey(Board.Key(hero.position)))return book.theme+": spawn inválido";
+            if (index is 1 or 6)
+            {
+                if (bridgeRailColliders.Count == 0) return book.theme + ": cordas da ponte sem colisor";
+                bool checkedBlock = false;
+                foreach (var t in book.cells.Where(c => c.bridge || swampDeckFill.Contains(c.Key)))
+                    foreach (var d in Board.Directions)
+                    {
+                        var nb = t.Key + d;
+                        if (!board.Tiles.ContainsKey(nb) || !board.IsEdgeBlocked(t.Key, nb)) continue;
+                        Vector3 from = board.Center(t);
+                        Vector3 dir = new Vector3(d.x, 0f, d.y);
+                        Vector3 stepped = Move(from, dir * 2.4f);
+                        if (Board.Key(stepped) == nb)
+                            return book.theme + $": atravessou corda lateral ({t.x},{t.z})->({nb.x},{nb.y})";
+                        checkedBlock = true;
+                        break;
+                    }
+                if (!checkedBlock) return book.theme + ": nenhuma aresta com corda verificada";
+                if (index == 1 && spanOpenSideEdges.Count == 0) return book.theme + ": nenhuma abertura lateral com pilares encontrada";
+            }
+            if (index is 3 or 4)
+            {
+                if (book.cells.Length < 3000) return book.theme + $": mapa pequeno demais ({book.cells.Length} células)";
+                float minY = book.cells.Min(c => board.Center(c).y);
+                float maxY = book.cells.Max(c => board.Center(c).y);
+                if (maxY - minY < 3.0f) return book.theme + $": relevo de dunas fraco ({maxY - minY:0.0}m)";
+            }
             Vector2Int spawn = Board.Key(hero.position);
             for(int q=0;q<book.quests.Length;q++)
             {

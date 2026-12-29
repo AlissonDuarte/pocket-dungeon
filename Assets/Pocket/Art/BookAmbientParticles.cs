@@ -58,9 +58,9 @@ namespace PocketDungeon.Art
                 case 5: // Gelo: nevasca diagonal contínua
                     SpawnEmitter("Snowflakes", areaRadius, 145, 0.10f, 0.22f, 2.2f, new Color(0.92f, 0.97f, 1f, 0.88f), new Vector3(1.6f, -2.6f, 0.8f), 4.5f, 8.5f, false);
                     break;
-                case 6: // Floresta Assombrada: esporos bioluminescentes + neblina rasteira forte
-                    SpawnEmitter("ForestSpores", areaRadius, 80, 0.12f, 0.26f, 0.40f, new Color(0.35f, 0.95f, 0.85f, 0.95f), new Vector3(0.3f, 0.30f, 0.3f), 0.3f, 3.8f, true);
-                    SpawnGroundMist("ForestMist", areaRadius, 46, 4.6f, new Color(0.24f, 0.40f, 0.58f, 0.26f));
+                case 6: // Floresta Assombrada: poucos esporos sutis e neblina bem leve (espíritos concentram nos círculos rúnicos)
+                    SpawnEmitter("ForestSpores", areaRadius, 7, 0.05f, 0.11f, 0.25f, new Color(0.42f, 0.88f, 1f, 0.45f), new Vector3(0.15f, 0.22f, 0.15f), 0.3f, 2.8f, true);
+                    SpawnGroundMist("ForestMist", areaRadius, 12, 4.2f, new Color(0.24f, 0.36f, 0.50f, 0.09f));
                     break;
                 case 7: // Forja Vulcânica: brasas incandescentes subindo + cinzas + fumaça quente
                     SpawnEmitter("Embers", areaRadius, 115, 0.10f, 0.24f, 1.45f, new Color(1f, 0.50f, 0.12f, 0.98f), new Vector3(0.45f, 1.85f, 0.45f), 0.2f, 2.2f, true);

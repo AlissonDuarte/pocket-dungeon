@@ -435,7 +435,7 @@ namespace PocketDungeon
             foreach (var prop in missionProps)
             {
                 if (prop.model && prop.prompt == Talkative && prop.model.transform.childCount > 0 &&
-                    prop.model.transform.GetChild(0).name is "guardian" or "ghost" or "goblin" or "automaton" or "bookling" or "Rogue" or "Mage" or "npc_escudeiro" or "npc_herborista" or "npc_aprendiz")
+                    prop.model.transform.GetChild(0).name is "guardian" or "ghost" or "goblin" or "automaton" or "bookling" or "Rogue" or "Mage" or "npc_escudeiro" or "npc_herborista" or "npc_aprendiz" or "coveiro")
                     Greet(prop.model.transform);
                 if (!prop.model || prop.tag is "gigante" or "estátua") continue;
                 var skin = prop.model.GetComponentInChildren<SkinnedMeshRenderer>();

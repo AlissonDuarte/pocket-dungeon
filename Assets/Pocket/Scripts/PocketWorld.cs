@@ -82,7 +82,7 @@ namespace PocketDungeon
                 2=>("FFA862",.38f,"4C3629",.85f,"FFDAB2",.05f,"0A0705"),
                 3=>("FF9A52",.28f,"4A3022",.46f,"FFC890",-.72f,"1A0E0A"),
                 4=>("A9B8E2",.3f,"34405A",.62f,"FFEEDC",-.3f,"0A1422"),
-                5=>("E0A070",.3f,"3C3428",.82f,"FFE2C2",.05f,"0A0806"),
+                5=>("B8C2E6",.46f,"3E4156",.62f,"FFEEDB",.04f,"100E1B"),
                 6=>("FF9C54",.45f,"50302C",.82f,"FFD2B2",.05f,"120606"),
                 _=>("FFC48C",.42f,"4A3C4C",.82f,"FFE0C0",.05f,"0E0810"),
             };
@@ -100,6 +100,30 @@ namespace PocketDungeon
             grade.colorFilter.Override(Ink(filterHex));
             grade.postExposure.Override(exposure+.35f); // ACES is darker than Godot's Filmic at the same light
             if(profile.TryGet<Vignette>(out var vig))vig.intensity.Override(Mathf.Max(vig.intensity.value,.3f));
+            if(selectedBook==5)ForestGothicGrade(sun,profile);
+        }
+
+        // Floresta: base fria (lua azul-acinzentada + ambiente em gradiente) para que só as lanternas
+        // âmbar e as runas ciano HDR acendam o Bloom.
+        void ForestGothicGrade(Light sun,VolumeProfile profile)
+        {
+            sun.color=Ink("7B8FA8");sun.intensity=.65f;sun.shadows=LightShadows.Soft;
+            view.allowHDR=true;
+            view.GetUniversalAdditionalCameraData().renderPostProcessing=true;
+            if(!profile.TryGet<ScreenSpaceAmbientOcclusionVolumeOverride>(out var ao))
+                ao=profile.Add<ScreenSpaceAmbientOcclusionVolumeOverride>(true);
+            ao.active=true;ao.SetAllOverridesTo(true);
+            ao.intensity=.7f;ao.radius=.35f;
+            RenderSettings.ambientMode=AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor=Ink("242B3D")*1.55f;
+            RenderSettings.ambientEquatorColor=Ink("1D1E2B")*1.55f;
+            RenderSettings.ambientGroundColor=Ink("111218")*1.4f;
+            if(RenderSettings.fog)RenderSettings.fogColor=Ink("1A1E2E");
+            if(profile.TryGet<Bloom>(out var bloom))
+            {bloom.threshold.Override(1.0f);bloom.intensity.Override(.55f);bloom.scatter.Override(.65f);}
+            if(profile.TryGet<Tonemapping>(out var tone))tone.mode.Override(TonemappingMode.ACES);
+            if(!profile.TryGet<Vignette>(out var vig))vig=profile.Add<Vignette>(true);
+            vig.intensity.Override(.25f);vig.smoothness.Override(.4f);
         }
 
         GameObject PlaceDecal(string decalName, Vector3 pos, float size, float yaw, Color tint, Transform parent)
@@ -195,14 +219,17 @@ namespace PocketDungeon
             var swampMudTiles = new List<Vector3>();
             var continuousTiles = new List<Tile>();
             ComputeSwampDecks();
+            ComputeBridgeRopeEdges();
             torchFlameSpots.Clear();
+            var forestSites = ForestLandmarkSites();
             foreach(var t in book.cells)
             {
                 var center=board.Center(t);
                 bool incline=!string.IsNullOrEmpty(t.up);
                 if (HasMacroTerrain)
                 {
-                    AddMacroTile(t, center, staticRoot, continuousTiles, rng);
+                    AddMacroTile(t, center, staticRoot, continuousTiles, rng,
+                        forestSites.TryGetValue(t.area, out var landmark) && landmark == t);
                     BuildFeature(t, center);
                     continue;
                 }
@@ -313,7 +340,7 @@ namespace PocketDungeon
                         PlaceDecal(runeDecal, center + Vector3.up * 0.022f, selectedBook == 7 ? 5.2f : 2.6f, 0f,
                             new Color(1f, 0.94f, 0.78f, 0.80f), staticRoot);
                     }
-                    else if (t.c == "." && rng.NextDouble() < (selectedBook == 1 ? 0.49 : 0.28))
+                    else if (t.c == "." && selectedBook != 5 && rng.NextDouble() < (selectedBook == 1 ? 0.49 : 0.28))
                     {
                         // The dice are always rolled so the rest of the scenery keeps its places.
                         var cracks = PlaceDecal(floorDecal, center + new Vector3((float)(rng.NextDouble() - 0.5) * 1.2f, 0.018f, (float)(rng.NextDouble() - 0.5) * 1.2f),
@@ -441,12 +468,29 @@ namespace PocketDungeon
                 }
             }
 
+            ClearMapContracts();
+            ClassifyGround();
             foreach(var link in book.joins.Where(l=>l.gate>=0))
             {
                 var a=board.Center(link.a);var b=board.Center(link.b);
                 var p=(a+b)*.5f;var side=Flat(b-a).normalized;
-                Model(theme.arch??"bits/arch",p,staticRoot,3.2f,Vector3.SignedAngle(Vector3.forward,side,Vector3.up),maxFootprint:4.4f);
-                var gate=Box("Portão",p+Vector3.up*1.35f,new Vector3(side.x!=0 ? .22f:3.7f,2.7f,side.z!=0 ? .22f:3.7f),Ink("483332"),world);
+                float yaw = Vector3.SignedAngle(Vector3.forward, side, Vector3.up);
+                if (UsesMapContracts)
+                {
+                    // Contrato de stamps: portao nunca sai sozinho (alas + entulho + vegetacao, so em socket valido).
+                    var stampGate = BuildForestGateStamp(link, p, side, yaw, staticRoot);
+                    stampGate ??= Box("Portão",p+Vector3.up*1.35f,new Vector3(side.x!=0 ? .22f:3.7f,2.7f,side.z!=0 ? .22f:3.7f),Ink("483332"),world);
+                    gates[link.gate]=stampGate;stampGate.SetActive(!GateOpen(link.gate));
+                    continue;
+                }
+                if (selectedBook == 5 && link.gate == 9)
+                    ForestModule("portao_selos", p, staticRoot, new Vector3(5.8f, 4.3f, 1.8f), yaw);
+                else
+                    Model(theme.arch??"bits/arch",p,staticRoot,3.2f,yaw,maxFootprint:4.4f);
+                GameObject gate = selectedBook == 5 && link.gate == 9
+                    ? ForestModule("grade_funeraria", p, world, new Vector3(3.8f, 2.5f, .28f), yaw)
+                    : null;
+                gate ??= Box("Portão",p+Vector3.up*1.35f,new Vector3(side.x!=0 ? .22f:3.7f,2.7f,side.z!=0 ? .22f:3.7f),Ink("483332"),world);
                 gates[link.gate]=gate;gate.SetActive(!GateOpen(link.gate));
                 // Luzes pontuais ladeando portas (Minas / Cripta / Vulcão / Torre)
                 if (selectedBook is 0 or 2 or 6 or 7)
@@ -473,7 +517,16 @@ namespace PocketDungeon
             BuildRoomStructures(staticRoot);
             PopulateDenseRoomProps(rng, staticRoot);
             BuildSwampScenery(staticRoot);
+            BuildMineScenery(staticRoot);
+            BuildForestScenery(staticRoot, forestSites);
+            if (UsesMapContracts && !Contract.legacyForest)
+            {
+                var density = new GameObject("Densidade do bioma").transform;
+                density.SetParent(staticRoot, false);
+                BuildBiomeDensityLayers(density);
+            }
             if (selectedBook == 6) BuildV16Bridges(staticRoot);
+            if (UsesMapContracts) { BuildMacroWards(); ValidateMapLayout(staticRoot); }
             BuildCryptScenery(staticRoot);
             BuildOrganicAcidPools(staticRoot);
             mapStaticRoot = staticRoot;
@@ -684,6 +737,7 @@ namespace PocketDungeon
             for (int areaIdx = 0; areaIdx < book.areas.Length; areaIdx++)
             {
                 var zone = book.areas[areaIdx];
+                if (selectedBook == 5 && zone.key == "enigma") continue;
                 var roomCells = book.cells.Where(t => t.area == areaIdx && t.c == "." && string.IsNullOrEmpty(t.up) && !t.bridge).ToArray();
                 if (roomCells.Length < 4) continue;
                 Vector3 center = ZoneCenter(areaIdx);
@@ -731,10 +785,10 @@ namespace PocketDungeon
                     }
                 }
 
-                // 4 grupos de 3-5 fungos emissivos na Floresta Assombrada (Livro 6)
-                if (selectedBook == 5)
+                // Fungos luminosos acompanham o trecho úmido, onde ajudam a compor o bosque.
+                if (selectedBook == 5 && zone.key == "fosso")
                 {
-                    int groups = Mathf.Min(4, edgeCells.Length);
+                    int groups = Mathf.Min(2, edgeCells.Length);
                     for (int g = 0; g < groups; g++)
                     {
                         Vector3 gPos = board.Center(edgeCells[(g * Mathf.Max(1, edgeCells.Length / groups)) % edgeCells.Length]);
@@ -958,7 +1012,7 @@ namespace PocketDungeon
             }
             return mat;
         }
-        void Glow(Vector3 p,Color color,float range,float intensity,bool castShadows=false)
+        Light Glow(Vector3 p,Color color,float range,float intensity,bool castShadows=false)
         {
             var light=new GameObject("Lume",typeof(Light)).GetComponent<Light>();
             light.transform.SetParent(world);light.transform.position=p;
@@ -969,6 +1023,7 @@ namespace PocketDungeon
                 light.shadowStrength = 0.72f;
                 shadowLightsPlaced++;
             }
+            return light;
         }
     }
 }

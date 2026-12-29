@@ -346,13 +346,7 @@ namespace PocketDungeon
             foe.auraRoot = aura;
 
             float dia = isBoss ? 3.8f : 2.6f;
-            var darkRing = MakeGroundQuad("AuraContraste", aura, foe.body.position + Vector3.up * 0.03f, dia * 1.08f, dia * 1.08f,
-                DiscTexture(), new Color(pal.dark.r, pal.dark.g, pal.dark.b, 0.42f), false);
-            darkRing.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-
-            var runeRing = MakeGroundQuad("AuraRuna", aura, foe.body.position + Vector3.up * 0.055f, dia, dia,
-                ThornTex(), new Color(pal.primary.r * 1.25f, pal.primary.g * 1.25f, pal.primary.b * 1.25f, isBoss ? 0.92f : 0.8f), true);
-            runeRing.transform.localPosition = new Vector3(0f, 0.055f, 0f);
+            // Pedido do dono: sem anel/espiral girando no chão sob chefes e chefes menores; só as brasas.
 
             var ps = PocketFx.Make("AuraBrasas", aura, foe.body.position + Vector3.up * 0.25f, true, VfxPackTex("spark_04"));
             ps.transform.localPosition = new Vector3(0f, 0.25f, 0f);
@@ -822,10 +816,7 @@ namespace PocketDungeon
                 bool rigged = RigOf(body) != null;
                 float topY = MarkHeight(body.gameObject);
 
-                // Anel caloroso no chão (identifica aliado amigável à distância)
-                var ring = MakeGroundQuad("NpcAnelPresenca", body, body.position + Vector3.up * 0.04f, 1.95f, 1.95f,
-                    VfxPackTex("circle_02"), new Color(1.0f, 0.84f, 0.42f, 0.52f), true);
-                ring.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+                // Sem anel no chão sob NPCs (pedido do dono).
 
                 // Balãozinho de fala flutuante (billboard) acima da cabeça do NPC
                 var bubble = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -850,7 +841,7 @@ namespace PocketDungeon
                     gestureClock = UnityEngine.Random.Range(1.8f, 4.2f),
                     phase = UnityEngine.Random.Range(0f, 6.28f),
                     bubbleRoot = bubble.transform,
-                    groundRing = ring.transform,
+                    groundRing = null,
                     label = label ?? "NPC"
                 });
             }
@@ -864,7 +855,7 @@ namespace PocketDungeon
                 bool isNpcModel = prop.prompt == Talkative
                     || (prop.model.transform.childCount > 0 && prop.model.transform.GetChild(0).name is
                         "guardian" or "ghost" or "goblin" or "automaton" or "bookling" or "Rogue" or "Mage"
-                        or "npc_escudeiro" or "npc_herborista" or "npc_aprendiz");
+                        or "npc_escudeiro" or "npc_herborista" or "npc_aprendiz" or "coveiro");
                 if (isNpcModel) RegisterNpc(prop.model.transform, prop.tag);
             }
         }
@@ -1262,8 +1253,8 @@ namespace PocketDungeon
             {
                 var npc = livingNpcs[0];
                 PlayNpcGesture(npc);
-                Check(npc.gestureLeft > 0f && npc.bubbleRoot != null && npc.groundRing != null,
-                    "NPC vivo possui gesto, anel de presença e ícone flutuante");
+                Check(npc.gestureLeft > 0f && npc.bubbleRoot != null && npc.groundRing == null,
+                    "NPC vivo possui gesto e ícone flutuante, sem anel no chão");
             }
 
             recordEnemyAudioHooks = false;
