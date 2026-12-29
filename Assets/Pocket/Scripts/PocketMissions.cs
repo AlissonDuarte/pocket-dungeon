@@ -260,12 +260,16 @@ namespace PocketDungeon
 
         Vector3 MainSeal()
         {
-            // The entry side of the boss region: closest seal to the preparation room.
+            // The entry side of the boss region: closest seal to the preparation room,
+            // strictly on the side reachable while the boss gate is still locked.
             int safe = Array.FindIndex(book.areas, a => a.type == "preparo");
             Vector3 origin = safe >= 0 ? ZoneCenter(safe) : hero.position;
             Vector3 seal = bossSeal.OrderBy(s => Distance(s, origin)).First();
             int boss = Array.FindIndex(book.areas, a => a.type == "chefe");
-            return missionReach.Where(k => board.Tiles[k].area != boss).Select(k => board.Center(board.Tiles[k]))
+            var beforeBoss = MacroWalkable(Board.Key(hero.position), index => index != boss);
+            var candidates = beforeBoss.Where(k => board.Tiles[k].area != boss);
+            if (!candidates.Any()) candidates = missionReach.Where(k => board.Tiles[k].area != boss);
+            return candidates.Select(k => board.Center(board.Tiles[k]))
                 .OrderBy(p => Distance(p, seal) + Mathf.Abs(p.y - seal.y) * 3).First();
         }
 
@@ -302,7 +306,29 @@ namespace PocketDungeon
                 Say("Chefe selado. " + mandatory.text, 4f);
             }
             var near = NearestProp();
-            missionPrompt = near == null || string.IsNullOrEmpty(near.prompt) ? "" : near.prompt;
+            missionPrompt = near == null || string.IsNullOrEmpty(near.prompt) ? ItemPrompt() : near.prompt;
+        }
+
+        // The Interagir button only listens to missionPrompt, so relics, pedestals, chests and levers need a label too.
+        string ItemPrompt()
+        {
+            if (!hero || mode != 1 || items == null) return "";
+            var item = NextInteractable();
+            if (item == null) return "";
+            string need = item.id >= 0 && item.id < book.quests.Length ? book.quests[item.id].item : "";
+            switch (item.kind)
+            {
+                case "relíquia": return "Pegar " + need;
+                case "pedestal": return "Encaixar " + need;
+                case "baú": return "Abrir baú";
+                case "alavanca": return "Puxar alavanca";
+                case "fogueira": case "fonte": return "Recuperar vida";
+                case "guia": return "Falar";
+                case "salto": return "Atravessar";
+                case "carrinho": return "Usar carrinho";
+                case "portal": return book.areas.Any(z => z.type == "chefe" && cleared.Contains(Array.IndexOf(book.areas, z))) ? "Entrar no portal" : "";
+                default: return "";
+            }
         }
 
         Trigger NearestProp()

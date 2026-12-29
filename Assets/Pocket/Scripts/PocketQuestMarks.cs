@@ -121,14 +121,38 @@ namespace PocketDungeon
         {
             if (!questMarkLayer || !hero) return;
             var main = MarkedMission();
-            Vector3? mainAt = main != null ? SequentialQuestTarget(main) : null;
+            bool inRoomFight = fighting >= 0 && !cleared.Contains(fighting) && foes.Any(f => f.hp > 0 && f.body && !f.summoned);
+            bool inAmbush = main != null && main.foes.Any(f => f.hp > 0 && f.body);
+            Vector3? mainAt = main != null && !inRoomFight && !inAmbush ? SequentialQuestTarget(main) : null;
             CollectSideTargets(main, mainAt);
             DrawStepBanner(main);
 
             int used = 0;
+            UpdateAreaHalo(main != null && main.Active && mainAt.HasValue && NextHint(main).wide ? mainAt : null);
             if (mainAt is Vector3 goal) PlaceMark(MarkAt(used++), goal, HeightAt(goal), true);
             foreach (var side in sideTargets) PlaceMark(MarkAt(used++), side.at, side.height, false);
             for (int i = used; i < questMarks.Count; i++) questMarks[i].root.gameObject.SetActive(false);
+        }
+
+        // Secret quests: a wide soft circle on the floor marks the area, the "?" does not sit on the object.
+        GameObject areaHalo;
+        void UpdateAreaHalo(Vector3? center)
+        {
+            if (!center.HasValue) { if (areaHalo) areaHalo.SetActive(false); return; }
+            if (!areaHalo)
+            {
+                areaHalo = new GameObject("CirculoDeBusca", typeof(MeshFilter), typeof(MeshRenderer));
+                if (world) areaHalo.transform.SetParent(world, false);
+                areaHalo.GetComponent<MeshFilter>().sharedMesh = FlatQuad();
+                var mat = new Material(PocketFx.Mat(true, PocketFx.SoftDot(), "quest_area_halo"));
+                mat.SetColor("_BaseColor", new Color(1.5f, 1.15f, .35f, .5f));
+                var r = areaHalo.GetComponent<MeshRenderer>();
+                r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            }
+            var at = center.Value;
+            areaHalo.transform.position = new Vector3(at.x, board.Height(at.x, at.z) + .06f, at.z);
+            areaHalo.transform.localScale = new Vector3(SecretRadius * 2f, 1f, SecretRadius * 2f);
+            areaHalo.SetActive(true);
         }
 
         void DrawStepBanner(Mission main)

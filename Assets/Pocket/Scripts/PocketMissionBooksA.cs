@@ -117,8 +117,8 @@ namespace PocketDungeon
             }
             var sideCrypt = SecretWall(bells, "cripta lateral", Spot(3, true), () => CompleteMission(bells), false);
             song = MakeSequence(bells, bellKeys, bellLamps, tones, Shuffled(3), () => secretOpeners[sideCrypt]());
-            bells.target = () => !song.heard ? stone.position : song.keys[song.order[Mathf.Min(song.at,2)]].position;
-            bells.nextLine = () => !song.heard ? "Ouça a lápide musical." : song.playing >= 0 ? "Escute a sequência até o fim." : "Toque o próximo sino da melodia.";
+            bells.target = () => stone.position; // puzzle: leads to the tombstone, never to the right bell
+            bells.nextLine = () => !song.heard ? "Ouça a lápide musical." : song.playing >= 0 ? "Escute a sequência até o fim." : $"Repita a melodia: sino {Mathf.Min(song.at + 1, 3)} de 3.";
             bells.tick = dt => UpdateSequence(song, dt);
 
             var sleeper = Quest("1.5", "Dorminhoco de Ossos", "Ande devagar até o baú. Não acorde o gigante.", MissionRank.Optional);

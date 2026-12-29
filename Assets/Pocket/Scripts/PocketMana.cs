@@ -2,18 +2,31 @@ using UnityEngine;
 
 namespace PocketDungeon
 {
-    // Mana: cada magia gasta mana; o ataque básico, a esquiva e o especial continuam grátis.
-    // Custo proporcional à recarga base (magia forte = mana cara) e Int aumenta o tanque e a regeneração.
+    // Mana é o combustível do conjurador: toda magia gasta, mas os golpes marciais (escola Física),
+    // o ataque básico, a esquiva e o especial são grátis. O guerreiro puro não usa mana nem vê a barra.
+    // O tanque e a regeneração nascem da Inteligência: sem ela só cabe uma magia curta, com ela o conjurador sustenta a luta.
     public sealed partial class PocketGame
     {
         float mana = ManaBase, manaFlash;
-        const float ManaBase = 100f, ManaKillGain = 3f;
+        const float ManaBase = 40f, ManaPerInt = 5f, ManaKillGain = 3f;
 
-        float MaxMana => ManaBase + (journal == null ? 0f : EffAttr(PocketTree.Int) * 2f);
-        float ManaRegen => (3.4f + (journal == null ? 0f : EffAttr(PocketTree.Int) * .08f)) * (1f + TreeStats.cooldown);
+        float IntPoints => journal == null ? 0f : EffAttr(PocketTree.Int);
+        float MaxMana => ManaBase + IntPoints * ManaPerInt;
+        float ManaRegen => (2f + IntPoints * .25f) * (1f + TreeStats.cooldown);
 
-        // raio (recarga 4) ≈ 18, nova (10) ≈ 34, meteoro (20) ≈ 60, avatar (26) ≈ 76.
-        static int SpellManaCost(SpellEntry entry) => entry == null ? 0 : Mathf.RoundToInt(8f + entry.baseCd * 2.6f);
+        // raio (recarga 4) ≈ 18, nova (10) ≈ 34, meteoro (20) ≈ 60. Golpe marcial = 0.
+        static int SpellManaCost(SpellEntry entry) => entry == null || entry.martial ? 0 : Mathf.RoundToInt(8f + entry.baseCd * 2.6f);
+
+        // A build equipou alguma magia que gasta mana? Senão a barra nem aparece.
+        bool UsesMana
+        {
+            get
+            {
+                for (int i = 0; i < SpellSlotCount; i++)
+                    if (SpellManaCost(FindSpellEntry(runSpellSlots[i])) > 0) return true;
+                return false;
+            }
+        }
 
         bool HasManaFor(SpellEntry entry) => mana + .01f >= SpellManaCost(entry);
 

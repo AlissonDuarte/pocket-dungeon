@@ -244,7 +244,7 @@ namespace PocketDungeon
             lootStatus=null;
             // Mana: barra azul ao lado da bolsa, alinhada com a ponta da barra de vida.
             var manaRoom=Fill(ui,248,100,272,26,DeepInk,0,1,Pill).rectTransform;
-            manaBar=Fill(manaRoom,3,3,ManaWidth,20,Ink("3E8EF0"),0,1,Pill);
+            manaRoomRect=manaRoom;manaBar=Fill(manaRoom,3,3,ManaWidth,20,Ink("3E8EF0"),0,1,Pill);
             var manaShine=Fill(manaBar.rectTransform,8,3,ManaWidth-16,5,new Color(1,1,1,.22f),0,1,Pill).rectTransform;
             manaText=Label("",manaRoom,0,0,272,26,15,Color.white,true,true);
             manaBar.raycastTarget=manaShine.GetComponent<Image>().raycastTarget=false;
@@ -281,7 +281,7 @@ namespace PocketDungeon
             DrawPlayStatus();
         }
         const float LifeWidth=420, ChargeWidth=294, BossWidth=466, ManaWidth=266;
-        Image manaBar; Text manaText;
+        Image manaBar; Text manaText; RectTransform manaRoomRect;
         static void BindPointer(GameObject target,Action<PointerEventData> down,Action<PointerEventData> up,Action<PointerEventData> drag=null)
         {
             var trigger=target.AddComponent<EventTrigger>();
@@ -301,7 +301,8 @@ namespace PocketDungeon
             Stretch(life,LifeWidth*left);
             DrawSustainUI();
             Stretch(chargeBar,ChargeWidth*Mathf.Clamp01(special/100));
-            if(manaBar)
+            if(manaRoomRect&&manaRoomRect.gameObject.activeSelf!=UsesMana)manaRoomRect.gameObject.SetActive(UsesMana);
+            if(manaBar&&UsesMana)
             {
                 Stretch(manaBar.rectTransform,ManaWidth*Mathf.Clamp01(mana/MaxMana));
                 manaBar.color=Color.Lerp(Ink("3E8EF0"),Ink("E5484D"),manaFlash);

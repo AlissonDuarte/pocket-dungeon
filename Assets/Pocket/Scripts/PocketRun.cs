@@ -14,8 +14,27 @@ namespace PocketDungeon
             public GameObject model;
             public bool used;
         }
+        const int MaxRunBlessings = 2;
+        int runBoonOffers, combatRoomsCleared;
+
         static readonly string[] Blessings={"brasa","gelo","sede","furia","pedra","espinhos","eco","vento","tinta"};
         static readonly string[] Boons={"Lâmina em Brasa","Passo Gélido","Sede de Batalha","Fúria","Pele de Pedra","Escudo de Espinhos","Eco","Pés de Vento","Tinta Viva"};
+
+        // Pool de passivas com sinergia para cada tipo de arma (duração: apenas a run atual).
+        static string[] WeaponBoonPool(ArmKind kind) => kind switch
+        {
+            ArmKind.Sword => new[] { "furia", "brasa", "eco", "espinhos" },
+            ArmKind.Axe => new[] { "furia", "sede", "eco", "pedra" },
+            ArmKind.Hammer => new[] { "eco", "pedra", "espinhos", "furia" },
+            ArmKind.Daggers => new[] { "vento", "brasa", "sede", "tinta" },
+            ArmKind.Spear => new[] { "eco", "vento", "furia", "gelo" },
+            ArmKind.Halberd => new[] { "eco", "sede", "espinhos", "furia" },
+            ArmKind.Bow => new[] { "vento", "gelo", "brasa", "tinta" },
+            ArmKind.Staff => new[] { "tinta", "gelo", "brasa", "eco" },
+            ArmKind.Wand => new[] { "tinta", "vento", "brasa", "gelo" },
+            ArmKind.Fists => new[] { "sede", "vento", "eco", "pedra" },
+            _ => Blessings
+        };
         void AddItem(string kind,Vector3 p,int area,int id,string model,Color tint)
         {
             if (string.IsNullOrEmpty(model))
@@ -90,7 +109,14 @@ namespace PocketDungeon
                         bool boss=active.type=="chefe";
                         int index=fighting;fighting=-1;
                         Complete(index);
-                        if(!boss && blessings.Count<9 && index!=0)OfferBlessings(index);
+                        if(!boss && index!=0)
+                        {
+                            combatRoomsCleared++;
+                            bool firstOffer = runBoonOffers == 0 && combatRoomsCleared >= 2;
+                            bool secondOffer = runBoonOffers == 1 && (combatRoomsCleared >= 4 || (active.type == "mini" && combatRoomsCleared >= 3));
+                            if((firstOffer || secondOffer) && runBoonOffers < MaxRunBlessings && blessings.Count < MaxRunBlessings)
+                                OfferBlessings(index);
+                        }
                         if(boss)Say("Chefe vencido. Entre no portal.",5);
                     }
                     else if(wave>0&&areaClock%5<dt)Spawn(active.waves[0].kinds[0],SpawnSpot(fighting));
@@ -203,10 +229,21 @@ namespace PocketDungeon
         }
         void OfferBlessings(int area)
         {
-            var choices=Enumerable.Range(0,Blessings.Length).Where(x=>!blessings.Contains(Blessings[x]))
-                .OrderBy(_=>UnityEngine.Random.value).Take(3).ToArray();
-            if(choices.Length==0)return;
-            pendingChoices=choices;QueueReward(area);
+            if (runBoonOffers >= MaxRunBlessings || blessings.Count >= MaxRunBlessings) return;
+            var available = Enumerable.Range(0, Blessings.Length).Where(x => !blessings.Contains(Blessings[x])).ToList();
+            if (available.Count == 0) return;
+
+            // Seleciona aleatoriamente do pool: até 2 passivas ligadas à arma equipada + 1 do restante.
+            var synergyKeys = new System.Collections.Generic.HashSet<string>(WeaponBoonPool(Kind));
+            var synergy = available.Where(x => synergyKeys.Contains(Blessings[x])).OrderBy(_ => UnityEngine.Random.value).Take(2).ToList();
+            var picked = new System.Collections.Generic.List<int>(synergy);
+            var rest = available.Where(x => !picked.Contains(x)).OrderBy(_ => UnityEngine.Random.value).Take(3 - picked.Count);
+            picked.AddRange(rest);
+            var choices = picked.OrderBy(_ => UnityEngine.Random.value).ToArray();
+
+            runBoonOffers++;
+            pendingChoices = choices;
+            QueueReward(area);
         }
         void Bless(int index)
         {

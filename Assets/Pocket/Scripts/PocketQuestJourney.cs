@@ -38,7 +38,7 @@ namespace PocketDungeon
             leafModel = new GameObject("Folha perdida");
             leafModel.transform.SetParent(world);
             leafModel.transform.position = spot;
-            var page = Model("worlds/tower_page", spot + Vector3.up * .55f, leafModel.transform, 1.1f, 25);
+            var page = Model("worlds/tower_page", spot + Vector3.up * .55f, leafModel.transform, 1.1f, 25, true, 1.3f);
             if (page) TintRenderers(page, Ink("FFDF86"));
             else Primitive(PrimitiveType.Cube, "Carta", spot + Vector3.up * .65f, new Vector3(.7f,1,.05f), golden, leafModel.transform);
             AddQuestFloorBeacon(leafModel.transform, spot, "folha");
@@ -71,8 +71,9 @@ namespace PocketDungeon
         {
             public readonly Vector3 at;
             public readonly string line, prerequisite;
-            public QuestHint(Vector3 point, string action, string first = null)
-            { at = point; line = action; prerequisite = first; }
+            public readonly bool wide; // "?" over a wide area, not over the exact object.
+            public QuestHint(Vector3 point, string action, string first = null, bool area = false)
+            { at = point; line = action; prerequisite = first; wide = area; }
         }
 
         HashSet<Vector2Int> routeReach;
@@ -84,6 +85,7 @@ namespace PocketDungeon
                 if (delivered.Contains(i)) state |= 2 << i;
             int boss = Array.FindIndex(book.areas, a => a.type == "chefe");
             if (cleared.Contains(boss)) state |= 1 << 16;
+            if (fighting >= 0 && !cleared.Contains(fighting)) state |= (fighting + 1) << 18;
             if (routeReach == null || routeState != state)
             {
                 routeReach = MacroWalkable(Board.Key(arrival),GateOpen);
@@ -119,8 +121,9 @@ namespace PocketDungeon
                     return new QuestHint(chest.position, $"Abra o baú em {area.name} para revelar {need}.", need);
                 if (area.type == "enigma")
                 {
+                    // Puzzle: lead to the room, never to the right plate.
                     if (puzzleArea == q.source && plateOrder != null && plateIndex < plateOrder.Length)
-                        return new QuestHint(plateOrder[plateIndex].position, $"Fique sobre a placa indicada ({plateIndex+1}/{plateOrder.Length}).", need);
+                        return new QuestHint(center, $"Pise as placas na ordem das luzes ({plateIndex+1}/{plateOrder.Length}).", need);
                     return new QuestHint(center, $"Vá até {area.name} e observe a ordem das luzes.", need);
                 }
                 return new QuestHint(center, $"Vença os guardiões em {area.name} para recuperar {need}.", need);
@@ -135,21 +138,31 @@ namespace PocketDungeon
             var m = RequiredMission(requested);
             if (fighting >= 0 && !cleared.Contains(fighting))
             {
-                var enemy = foes.Where(f => f.hp > 0 && f.body && !f.summoned)
-                    .OrderBy(f => Distance(f.body.position,hero.position)).FirstOrDefault();
-                if (enemy != null)
-                    return new QuestHint(enemy.body.position, "Derrote os inimigos para liberar a passagem.", book.areas[fighting].name);
+                if (foes.Any(f => f.hp > 0 && f.body && !f.summoned))
+                    return new QuestHint(ZoneCenter(fighting), "Derrote os inimigos para liberar a passagem.", book.areas[fighting].name);
             }
             var hint = DirectHint(m);
             var gate = GateHint(hint.at);
             if (gate.HasValue) return gate.Value;
+            hint = VeilSecret(m, hint);
             return m != requested ? new QuestHint(hint.at, hint.line, m.title) : hint;
         }
 
+        // Secrets: a "?" over the area, never over the exact object. Combat and escort keep the exact arrow.
+        QuestHint VeilSecret(Mission m, QuestHint exact)
+        {
+            if (m.rank != MissionRank.Secret) return exact;
+            if (m.foes.Any(f => f.hp > 0 && f.body) || guides.Exists(g => g.prop.owner == m && !g.ended && g.active)) return exact;
+            float turn = m.id.Sum(c => c * 31) % 360 * Mathf.Deg2Rad;
+            var shift = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * SecretOffset;
+            return new QuestHint(exact.at + shift, "Algo está escondido por aqui. Explore a área marcada.", exact.prerequisite, true);
+        }
+        const float SecretOffset = 2.2f, SecretRadius = 3.6f;
+
         QuestHint DirectHint(Mission m)
         {
-            var enemy = m.foes.FirstOrDefault(f => f.hp > 0 && f.body);
-            if (enemy != null) return new QuestHint(enemy.body.position, "Derrote os inimigos da emboscada.");
+            if (m.foes.Any(f => f.hp > 0 && f.body))
+                return new QuestHint(m.origin, "Derrote os inimigos da emboscada.");
             var guide = guides.Find(g => g.prop.owner == m && !g.ended);
             if (guide != null && guide.active)
                 return new QuestHint(guide.prop.position, m.id switch {
@@ -193,7 +206,10 @@ namespace PocketDungeon
                 case "3.4": return At(Find("barril aceso"),"Empurre o barril aceso contra o cristal.");
                 case "3.5": return Find("canário")?.use != null ? At(Find("canário"),"Leve a gaiola do canário.")
                     : At(Find("parede falsa"),"Golpeie a parede onde o canário canta mais forte.");
-                case "4.1": return At(Closest("espelho"), $"Gire o espelho até o feixe ficar dourado ({m.step}/3).");
+                case "4.1": // Puzzle: lead to the mirrors as a group, not to a particular one.
+                    var mirrors = m.props.Where(p => p.live && p.tag.StartsWith("espelho")).ToList();
+                    return new QuestHint(mirrors.Count > 0 ? mirrors.Aggregate(Vector3.zero, (sum, p) => sum + p.position) / mirrors.Count : m.origin,
+                        $"Gire os espelhos até o feixe ficar dourado ({m.step}/3).");
                 case "4.7": return m.step < 3 ? At(Closest("fragmento "), $"Recolha os pedaços do mapa ({m.step}/3).")
                     : At(Find("gato dourado"),"Toque o gato dourado na sala do enigma.");
                 case "5.2": return flame > 0 ? At(Find("braseiro"),"Acenda o braseiro antes que a chama se apague.")

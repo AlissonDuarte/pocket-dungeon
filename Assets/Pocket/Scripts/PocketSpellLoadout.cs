@@ -14,6 +14,7 @@ namespace PocketDungeon
             public string id, name, shortName, tag, desc, tint, iconKey;
             public float baseCd;
             public int category;
+            public bool martial; // escola Física: golpe de guerreiro, não gasta mana
         }
 
         const int SpellSlotCount = 4;
@@ -29,7 +30,7 @@ namespace PocketDungeon
             if (n < 0 || n >= PocketTree.All.Length) return null;
             var p = PocketTree.All[n];
             return new SpellEntry { id = id, name = p.name, shortName = p.name, tag = p.tag, desc = p.desc,
-                tint = p.Color, iconKey = p.icon, baseCd = p.cooldown };
+                tint = p.Color, iconKey = p.icon, baseCd = p.cooldown, martial = p.school == PocketTree.School.Physical };
         }
 
         void SyncRunSpellSlots()
@@ -118,7 +119,7 @@ namespace PocketDungeon
                 Fill(orb.transform, 5, 5, 66, 66, DeepInk, 0, 1, Disc);
                 Fill(orb.transform, 11, 11, 54, 54, Color.white, 0, 1, SpellIconSprite(entry)).preserveAspect = true;
                 Titled(Label(entry.name, card.transform, 6, 94, 240, 30, 18, parchment, true, true));
-                Label($"Custo: {SpellManaCost(entry)} de mana", card.transform, 12, 122, 228, 22, 14, Ink("7FB6FF"), true, true);
+                Label(entry.martial ? "Golpe marcial: sem custo" : $"Custo: {SpellManaCost(entry)} de mana", card.transform, 12, 122, 228, 22, 14, entry.martial ? Ink("D9A066") : Ink("7FB6FF"), true, true);
                 Label(entry.desc, card.transform, 12, 144, 228, 44, 12, new Color(.84f, .80f, .92f), false, true);
             }
 

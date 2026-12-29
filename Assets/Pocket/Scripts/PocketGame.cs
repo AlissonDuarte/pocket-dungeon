@@ -53,6 +53,7 @@ namespace PocketDungeon
                 StartCoroutine(RunPdTests(scenario,outDir));
                 return;
             }
+            if(TryStartAutoBotFromArgs(arguments))return;
             int pdsave=Array.FindIndex(arguments,a=>a=="-pdsave"||a=="-pdresume");
             if(pdsave>=0&&pdsave+1<arguments.Length){StartCoroutine(RunSaveProcess(arguments[pdsave+1],arguments[pdsave]=="-pdresume"));return;}
             if(Array.IndexOf(arguments,"--verify")>=0){StartCoroutine(VerifyPlayer());return;}
@@ -111,7 +112,10 @@ namespace PocketDungeon
             world=new GameObject("Cenário").transform;
             foes.Clear(); strikes.Clear(); items.Clear(); gates.Clear(); cleared.Clear(); visited.Clear();
             carried.Clear(); delivered.Clear(); blessings.Clear(); runNodes.Clear();
+            runBoonOffers = 0; combatRoomsCleared = 0;
             ResetMissions();
+            ResetAutoBotRun();
+            ResetBossCameraOcclusion();
         }
 
         public void OpenHub()
@@ -262,6 +266,8 @@ namespace PocketDungeon
         void Update()
         {
             TickRunSave();
+            TickAutoBotHotkeys();
+            TickAutoBotScreens();
             if(!captureMode){float udt=Mathf.Min(Time.unscaledDeltaTime,.05f);UpdateMusic(udt);UpdateSfxAndAmbience(udt);}
             if(!captureMode && mode==7){UpdateQuestPanelInput();return;}
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
@@ -269,7 +275,7 @@ namespace PocketDungeon
             float dt=Mathf.Min(Time.deltaTime,.045f);
             CheckFirstLeaf();
             TickQuestDialogSystem();
-            if(questDialogOpen){UpdateAcidPools(dt);UpdateLightPlateRigs(dt);CameraFollow(false);return;}
+            if(questDialogOpen){TickAutoBotDialog(dt);UpdateAcidPools(dt);UpdateLightPlateRigs(dt);CameraFollow(false);return;}
             if(dying>0)
             {
                 dying-=dt;AnimatePresentation(dt);CameraFollow(false);
@@ -280,6 +286,7 @@ namespace PocketDungeon
             if(hitStop>0){hitStop-=dt;dt*=.05f;}
             time+=dt; statusClock-=dt;
             if(UpdateRide(dt)){CameraFollow(false);return;}
+            TickAutoBot(dt);
             ReadInput(dt);
             UpdateProgress(dt);
             UpdateFoes(dt);AnimateFoes(dt);TurnResidents(dt);
@@ -300,6 +307,7 @@ namespace PocketDungeon
             TickReward(dt);
             CameraFollow(false);
             DrawPlayStatus();
+            UpdateAutoBotHud();
         }
 
         Vector3 Move(Vector3 position, Vector3 delta, bool allowPit=false)
@@ -381,12 +389,12 @@ namespace PocketDungeon
             if (t > 0.001f)
             {
                 Vector3 forwardBoss = new Vector3(Mathf.Sin(camYaw * Mathf.Deg2Rad), 0f, Mathf.Cos(camYaw * Mathf.Deg2Rad));
-                Vector3 behindPos = camFocus - forwardBoss * 7.6f + Vector3.up * 4.5f;
-                Quaternion behindRot = Quaternion.LookRotation((camFocus + forwardBoss * 3.5f + Vector3.up * 1.0f) - behindPos);
+                var (behindPos, behindRot) = ComputeBossCameraPose(forwardBoss, dt, snap);
                 view.transform.SetPositionAndRotation(Vector3.Lerp(abovePos, behindPos, t), Quaternion.Slerp(aboveRot, behindRot, t));
             }
             else
             {
+                camArmDist = BossCamMaxDist;
                 view.transform.SetPositionAndRotation(abovePos, aboveRot);
             }
             if (shake > .004f)
@@ -395,6 +403,7 @@ namespace PocketDungeon
                 float beat = Time.time * 60;
                 view.transform.position += view.transform.right * (Mathf.Sin(beat * 1.3f) * shake) + view.transform.up * (Mathf.Sin(beat * 1.7f + 2) * shake);
             }
+            UpdateBossCameraOcclusion(t, snap);
             RefreshPopups();
         }
         static Color Ink(string hex)

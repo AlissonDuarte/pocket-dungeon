@@ -171,8 +171,14 @@ namespace PocketDungeon
             public int at, playing = -1, before; public float clock; public bool heard, solved; public Action done;
         }
 
-        Sequence MakeSequence(Mission mission, Trigger[] keys, GameObject[] lamps, Color[] colors, int[] order, Action done) =>
-            new() { mission = mission, keys = keys, lamps = lamps, colors = colors, order = order, done = done };
+        readonly Dictionary<Mission, Sequence> missionSequences = new();
+
+        Sequence MakeSequence(Mission mission, Trigger[] keys, GameObject[] lamps, Color[] colors, int[] order, Action done)
+        {
+            var seq = new Sequence { mission = mission, keys = keys, lamps = lamps, colors = colors, order = order, done = done };
+            if (mission != null) missionSequences[mission] = seq;
+            return seq;
+        }
 
         void PlaySequence(Sequence s) { s.playing = 0; s.clock = 0; s.at = 0; s.heard = true; }
 

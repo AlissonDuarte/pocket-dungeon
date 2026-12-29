@@ -38,7 +38,7 @@ namespace PocketDungeon
             },
             new BoonInfo {
                 key = "furia", title = "Fúria", category = "ATAQUE",
-                description = "+20% de dano em todos os seus golpes de espada.",
+                description = "+20% de dano em todos os seus golpes durante esta run.",
                 accentHex = "FF5247"
             },
             new BoonInfo {
@@ -173,7 +173,7 @@ namespace PocketDungeon
             // Header
             bool spells = choices != null && choices.Length > 0 && choices[0] < 0;
             Label(spells ? "Escolha sua magia" : "Escolha um Aprimoramento", body, 40, 24, panelW - 80, 48, 36, parchment, true, true);
-            Label(spells ? "Ela age sozinha durante toda a partida" : "Selecione uma bênção para fortalecer seu herói nesta masmorra", body, 40, 74, panelW - 80, 30, 18, golden, false, true);
+            Label(spells ? "Ela age sozinha durante toda a partida" : $"Passiva da run · sinergia com {Arm.name} ({Mathf.Min(runBoonOffers, MaxRunBlessings)}/{MaxRunBlessings})", body, 40, 74, panelW - 80, 30, 18, golden, false, true);
 
             // Cards row (centered for 1, 2 or 3 choices)
             int count = Mathf.Clamp(choices?.Length ?? 0, 0, 3);

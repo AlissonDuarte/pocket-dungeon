@@ -40,7 +40,8 @@ namespace PocketDungeon
             "mudFish","riddleAnswer","chirps","coreQuest","pageQuest","coreGear","scribePage",
             "spell","spellClock","solarLeft",
             "runArm","runShield","runGrimoire","grimoireCd","grimoireCdMax",
-            "radiant","steelWindow","shadowCrit","healClock","skillsCast","steelStacks","glacial" };
+            "radiant","steelWindow","shadowCrit","healClock","skillsCast","steelStacks","glacial",
+            "runBoonOffers","combatRoomsCleared" };
 
         class NodeState { public Transform node; public bool active; public Vector3 position, scale; public Quaternion rotation; public Renderer renderer; public Material material; }
 
