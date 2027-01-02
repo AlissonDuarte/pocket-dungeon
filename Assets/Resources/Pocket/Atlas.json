@@ -130933,7 +130933,7 @@
     },
     {
      "key": "mini",
-     "name": "Página do Inverno",
+     "name": "Ateliê do Escriba",
      "type": "mini",
      "parent": 6,
      "entry": {
@@ -130941,11 +130941,11 @@
       "z": 11
      },
      "octo": true,
-     "cold": true,
+     "cold": false,
      "waves": [
       {
        "kinds": [
-        "*yeti"
+        "*escriba_bestial"
        ]
       }
      ],
@@ -140622,6 +140622,22 @@
    "heavy": true
   },
   {
+   "id": "escriba_bestial",
+   "title": "Escriba Bestial",
+   "model": "res://assets/worlds/goblin.glb",
+   "rig": true,
+   "hp": 165.0,
+   "dmg": 15.0,
+   "speed": 3.8,
+   "reach": 2.4,
+   "windup": 0.5,
+   "rest": 0.85,
+   "attack": "slash",
+   "color": "66D9FF",
+   "gold": 10,
+   "scale": 0.85
+  },
+  {
    "id": "mago_gelo",
    "model": "res://assets/worlds/ice_mage.glb",
    "rig": true,
@@ -141023,38 +141039,35 @@
    "radius": 0.8,
    "color": "E88FE0",
    "near": [
-    "dive",
-    "nova",
-    "sweep"
+    "sweep",
+    "nova"
    ],
    "far": [
-    "bones",
-    "half",
-    "grid"
+    "invert_bolt",
+    "arcane_blast"
    ],
    "p2": [
-    "half",
-    "line",
-    "pull"
+    "invert_bolt",
+    "arcane_blast",
+    "half"
    ],
    "p3": [
-    "roots",
-    "rain",
-    "quake",
-    "grid"
+    "invert_bolt",
+    "arcane_blast",
+    "arcane_pull_boom"
    ],
    "helpers": [
     {
      "kinds": [
-      "livro",
       "livro",
       "livro"
      ]
     },
     {
      "kinds": [
-      "lobisomem",
-      "bruxa"
+      "livro",
+      "livro",
+      "livro"
      ]
     }
    ],
@@ -141076,11 +141089,11 @@
    ],
    "far": [
     "rush",
-    "bones",
-    "rain"
+    "quake"
    ],
    "p2": [
-    "bones"
+    "slam",
+    "quake"
    ],
    "p3": [
     "quake",
@@ -141090,13 +141103,18 @@
     {
      "kinds": [
       "minion",
-      "minion"
+      "minion",
+      "minion",
+      "guerreiro"
      ]
     },
     {
      "kinds": [
       "minion",
       "minion",
+      "minion",
+      "guerreiro",
+      "mago",
       "mago"
      ]
     }

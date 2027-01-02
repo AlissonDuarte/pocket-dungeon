@@ -89,20 +89,25 @@ namespace PocketDungeon
     {
         void DrawExtras()
         {
-            ClearUI();var body=Panel(950,570);
-            Label("Edições especiais",body,34,20,880,75,39,parchment,true);
+            ClearUI();
+            Frost();
+            var root=Stage("extras",out float w,out float h);
+            BackButton(root,DrawHub);
+            Label("EDIÇÕES ESPECIAIS",root,176,20,700,50,34,parchment,true);
             var manifest=Resources.Load<TextAsset>("Pocket/dlc_manifest");
             var packages=manifest?JsonUtility.FromJson<PocketManifest>(manifest.text).packages:Array.Empty<PocketListing>();
             var store=new MockPocketStore(Debug.isDebugBuild&&Array.Exists(Environment.GetCommandLineArgs(),x=>x=="--loja-mock"));
+            var list=ScrollArea("extras",root,0,110,w,h-110,w,packages.Length*144);
             for(int i=0;i<packages.Length;i++)
             {
-                var entry=packages[i];float y=120+i*87;
-                Label(entry.displayName,body,34,y,660,34,24,parchment,true);
-                Label(entry.shortDesc,body,34,y+35,660,40,18,parchment);
+                var entry=packages[i];
+                var body=CardBox(list,0,i*144,w-14,130).transform;
+                Medal(body,18,21,88,golden,GiftIcon);
+                Fit(Label(entry.displayName,body,124,22,w-430,40,26,parchment,true),16);
+                Fit(Label(entry.shortDesc,body,124,64,w-430,44,20,SoftInk),14);
                 string state=store.Unlocked(entry.dlcId)?"Liberado":store.Owns(entry.dlcId)?"Adquirido":store.IsSimulation?"Simular":"Em preparação";
-                UI(state,body,722,y+8,190,48,()=>DrawPackage(entry,store),size:18);
+                Secondary(state,body,w-280,21,246,Touch,()=>DrawPackage(entry,store),21);
             }
-            UI("Voltar",body,34,484,200,52,DrawHub);
         }
 
         void DrawPackage(PocketListing entry,IPocketStore store)
@@ -112,7 +117,7 @@ namespace PocketDungeon
             Label(entry.shortDesc,body,32,111,786,65,20,parchment);
             Label(store.IsSimulation?"Simulação local, sem cobrança.":"Pacote de demonstração, sem compra disponível.",
                 body,32,196,786,46,20,golden);
-            UI("Voltar",body,32,283,212,56,DrawExtras);
+            BackTo(DrawExtras);
             if(entry.type=="skin"&&store.Unlocked(entry.dlcId))
                 UI(journal.skin==0?"Equipar capa":"Usar traje inicial",body,513,283,300,56,()=>{
                     journal.skin=journal.skin==0?1:0;journal.Write();DrawPackage(entry,store);

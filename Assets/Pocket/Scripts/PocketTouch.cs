@@ -9,21 +9,10 @@ namespace PocketDungeon
     // Touch controls: same places, colours and feel as touch.gd, drawn as crisp shapes at any resolution.
     public sealed partial class PocketGame
     {
-        sealed class TouchButton
-        {
-            public RectTransform root;
-            public Image face, arc, halo, icon, veil;
-            public Text name;
-            public bool pressed;
-            public float scale = 1;
-        }
+        // Onde cada botão do HUD está: usado pelos marcadores de quest para não ficarem embaixo do dedo.
+        sealed class TouchButton { public RectTransform root; public Image icon; }
 
-        const float StickRadius = 104, StickDeadZone = .12f;
-        static readonly Vector2 StickHome = new(231, 219);
-        RectTransform stickBase, stickKnob;
-        Image stickArc, stickFace;
-        Vector2 stickCenter;
-        int stickFinger = int.MinValue;
+        RectTransform stickBase;
         TouchButton attackButton, dodgeButton, useButton;
         readonly TouchButton[] spellButtons = new TouchButton[SpellSlotCount];
         static readonly Dictionary<string, Sprite> drawn = new();
@@ -146,52 +135,8 @@ namespace PocketDungeon
 
         static Color Fade(Color c, float a) { c.a = a; return c; }
 
-        // Todos os botões de ação seguem o mesmo estilo: aro metálico, fundo escuro, ícone pintado e recarga em relógio.
-        TouchButton RingButton(string id, Vector2 fromCorner, float radius, Color rim, Color glow, Sprite icon, float iconInset,
-            Action down, Action up = null, string caption = "")
-        {
-            var b = new TouchButton();
-            var hit = Piece(id, ui, Vector2.zero, radius * 2.25f, Color.clear, null);
-            b.root = hit.rectTransform;
-            b.root.anchorMin = b.root.anchorMax = new Vector2(1, 0);
-            b.root.anchoredPosition = new Vector2(-fromCorner.x, fromCorner.y);
-            hit.raycastTarget = true;
-            float d = radius * 2f;
-            b.halo = Piece("Brilho", b.root, Vector2.zero, d * 1.18f, Fade(glow, 0), Halo);
-            Piece("Sombra", b.root, new Vector2(0, -5), d * 1.04f, new Color(.04f, .02f, .07f, .48f), Disc);
-            Piece("AroExterno", b.root, Vector2.zero, d, rim, Disc).gameObject.AddComponent<PocketGradient>();
-            b.face = Piece("Cor", b.root, Vector2.zero, d - 12f, new Color(.11f, .085f, .16f, .94f), Disc);
-            b.face.gameObject.AddComponent<PocketGradient>().top = 1.6f;
-            Piece("Luz", b.root, Vector2.zero, d - 10f, new Color(1f, .94f, .76f, .24f), Hoop);
-            b.icon = Piece("Ícone", b.root, new Vector2(0, 2f), d - iconInset, Color.white, icon);
-            b.icon.preserveAspect = true;
-            b.veil = Piece("Relógio", b.root, Vector2.zero, d - 12f, new Color(.01f, 0f, .03f, .78f), Disc);
-            b.veil.type = Image.Type.Filled; b.veil.fillMethod = Image.FillMethod.Radial360;
-            b.veil.fillOrigin = (int)Image.Origin360.Top; b.veil.fillClockwise = false; b.veil.fillAmount = 0;
-            b.arc = Piece("Recarga", b.root, Vector2.zero, d - 2f, new Color(1f, .92f, .62f, .95f), Hoop);
-            b.arc.type = Image.Type.Filled; b.arc.fillMethod = Image.FillMethod.Radial360;
-            b.arc.fillOrigin = (int)Image.Origin360.Top; b.arc.fillClockwise = true; b.arc.fillAmount = 0;
-            int size = Mathf.RoundToInt(radius * .28f);
-            b.name = Label(caption, b.root, 0, 0, d, size + 10, size, Color.white, true, true);
-            var rect = b.name.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
-            rect.anchoredPosition = new Vector2(0, caption == "" ? 0 : -radius * .66f);
-            BindPress(hit.gameObject, () => { b.pressed = true; down(); }, () => { b.pressed = false; up?.Invoke(); });
-            return b;
-        }
-
-        Sprite AttackArt => StoreIcon("arm_" + (int)Kind) ?? SwordIcon;
-
-        static void BindPress(GameObject target, Action down, Action up)
-        {
-            var trigger = target.AddComponent<EventTrigger>();
-            void Add(EventTriggerType kind, Action act)
-            {
-                var entry = new EventTrigger.Entry { eventID = kind };
-                entry.callback.AddListener(_ => act()); trigger.triggers.Add(entry);
-            }
-            Add(EventTriggerType.PointerDown, down); Add(EventTriggerType.PointerUp, up);
-        }
+        static readonly string[] ArmIcons = Array.ConvertAll((ArmKind[])Enum.GetValues(typeof(ArmKind)), k => "arm_" + (int)k);
+        Sprite AttackArt => StoreIcon(ArmIcons[(int)Kind]) ?? SwordIcon;
 
         // Margens de safe area convertidas para coordenadas da UI (respeita notch/Dynamic Island do iPhone em 19,5:9 e 16:9).
         void GetHudSafeInsets(out float left, out float right, out float bottom, out float top)
@@ -216,177 +161,7 @@ namespace PocketDungeon
             }
         }
 
-        TouchButton SpellArcButton(int slotIndex, Vector2 fromCorner, float radius, SpellEntry entry)
-        {
-            Color ringColor = entry != null ? Ink(entry.tint) : Ink("C8A048");
-            int captured = slotIndex;
-            return RingButton($"Magia_{slotIndex + 1}", fromCorner, radius, Color.Lerp(Ink("D8A446"), ringColor, .45f), ringColor,
-                SpellIconSprite(entry), 24f, () => touchSpell[captured] = true);
-        }
-
-        void BuildTouchControls()
-        {
-            SyncRunSpellSlots();
-            GetHudSafeInsets(out float safeL, out float safeR, out float safeB, out _);
-
-            // The whole lower left of the screen listens; the stick appears under the thumb.
-            var zone = Piece("Área do direcional", ui, Vector2.zero, 0, Color.clear, null);
-            zone.rectTransform.anchorMin = Vector2.zero; zone.rectTransform.anchorMax = new Vector2(.5f, .75f);
-            zone.rectTransform.offsetMin = zone.rectTransform.offsetMax = Vector2.zero;
-            zone.raycastTarget = true;
-            zone.transform.SetAsFirstSibling();
-            BindPointer(zone.gameObject, StickDown, StickUp, StickDrag);
-
-            Vector2 stickStart = new Vector2(StickHome.x + safeL, StickHome.y + safeB);
-            var shell = Piece("Direcional", ui, stickStart, StickRadius * 2 + 22, new Color(.07f, .05f, .10f, .46f), Disc);
-            shell.rectTransform.anchorMin = shell.rectTransform.anchorMax = Vector2.zero;
-            stickBase = shell.rectTransform; stickCenter = stickStart; stickFinger = int.MinValue;
-            stickFace = Piece("Fundo", stickBase, Vector2.zero, StickRadius * 2 + 6, new Color(.16f, .11f, .10f, .28f), Disc);
-            stickArc = Piece("Aro", stickBase, Vector2.zero, StickRadius * 2 + 22, Fade(Ink("C8964A"), .78f), Hoop);
-            stickArc.gameObject.AddComponent<PocketGradient>().top = 1.35f;
-            Piece("Aro interno", stickBase, Vector2.zero, StickRadius * 2 - 6, Fade(Ink("8A6534"), .35f), Hoop);
-            for (int i = 0; i < 4; i++)
-            {
-                float turn = i * 90 * Mathf.Deg2Rad;
-                var tip = Piece("Marca", stickBase, new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)) * (StickRadius - 14), 15, Fade(Ink("E2B866"), .65f),
-                    Drawn("marca", 32, p => Shape(p, .7f, 0, -.5f, .75f, -.5f, -.75f)));
-                tip.rectTransform.localRotation = Quaternion.Euler(0, 0, i * 90);
-            }
-            var knob = Piece("Pino", stickBase, Vector2.zero, 100, new Color(.24f, .17f, .15f, .96f), Disc);
-            knob.gameObject.AddComponent<PocketGradient>().top = 1.55f;
-            stickKnob = knob.rectTransform;
-            Piece("Aro do pino", stickKnob, Vector2.zero, 100, Ink("D8A446"), Hoop);
-            Piece("Sombra", stickKnob, Vector2.zero, 58, new Color(.04f, .02f, .04f, .40f), Disc);
-            Piece("Miolo", stickKnob, Vector2.zero, 20, Fade(Ink("E2B866"), .85f), Disc);
-
-            // Lado direito: botão grande de auto-ataque no canto inferior direito + 4 magias em arco em volta.
-            Vector2 atkCenter = new Vector2(158f + safeR, 152f + safeB);
-            attackButton = RingButton("Atacar", atkCenter, 104f, Ink("D8A446"), Ink("FFCB4D"), AttackArt, 56f,
-                () => touchAttack = true, () => touchAttack = false);
-
-            // Arco das 4 magias (esquerda, superior esquerda, cima, cima direita) — sem sobreposição.
-            float arcRadius = 214f;
-            float[] arcAnglesDeg = { 192f, 153f, 114f, 75f };
-            for (int i = 0; i < SpellSlotCount; i++)
-            {
-                float rad = arcAnglesDeg[i] * Mathf.Deg2Rad;
-                // fromCorner.x cresce para a esquerda; fromCorner.y cresce para cima.
-                Vector2 pos = new Vector2(atkCenter.x - Mathf.Cos(rad) * arcRadius, atkCenter.y + Mathf.Sin(rad) * arcRadius);
-                var entry = FindSpellEntry(runSpellSlots[i]);
-                spellButtons[i] = SpellArcButton(i, pos, 62f, entry);
-            }
-
-            // Esquiva: botão pequeno fora do arco.
-            dodgeButton = RingButton("Esquiva", new Vector2(502f + safeR, 116f + safeB), 54f, Ink("B98A45"), Ink("5FC7A0"),
-                StoreIcon("act_dodge") ?? DodgeIcon, 34f, () => touchDodge = true);
-            // Interagir: fora do arco e só aparece quando há algo interagível por perto.
-            useButton = RingButton("Interagir", new Vector2(486f + safeR, 246f + safeB), 52f, Ink("B98A45"), Ink("9B6FE0"),
-                HandIcon, 50f, () => touchUse = true, caption: "Interagir");
-            useButton.root.gameObject.SetActive(false);
-            BuildPassiveChip(safeR, safeB);
-        }
-
-        void StickDown(PointerEventData e)
-        {
-            if (stickFinger != int.MinValue) return;
-            stickFinger = e.pointerId;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(ui, e.position, e.pressEventCamera, out var p);
-            var corner = p - ui.rect.min;
-            stickCenter = new Vector2(Mathf.Max(corner.x, StickRadius + 16), Mathf.Max(corner.y, StickRadius + 16));
-            stickBase.anchoredPosition = stickCenter;
-            StickDrag(e);
-        }
-        void StickDrag(PointerEventData e)
-        {
-            if (e.pointerId != stickFinger) return;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(ui, e.position, e.pressEventCamera, out var p);
-            SteerStick((p - ui.rect.min - stickCenter) / StickRadius);
-        }
-        void StickUp(PointerEventData e)
-        {
-            if (e.pointerId != stickFinger) return;
-            stickFinger = int.MinValue; stickCenter = StickHome;
-            SteerStick(Vector2.zero);
-        }
-        void SteerStick(Vector2 tilt)
-        {
-            tilt = Vector2.ClampMagnitude(tilt, 1);
-            float push = tilt.magnitude;
-            touchMove = push < StickDeadZone ? Vector2.zero : tilt / push * Mathf.InverseLerp(StickDeadZone, .92f, push);
-            if (stickKnob) stickKnob.anchoredPosition = tilt * StickRadius * .82f;
-        }
-
-        void DrawTouchControls()
-        {
-            if (!stickBase) return;
-            float dt = captureMode ? 1 : Time.unscaledDeltaTime;
-            bool held = stickFinger != int.MinValue;
-            if (!held)
-            {
-                GetHudSafeInsets(out float safeL, out _, out float safeB, out _);
-                Vector2 home = new Vector2(StickHome.x + safeL, StickHome.y + safeB);
-                stickBase.anchoredPosition = Vector2.Lerp(stickBase.anchoredPosition, home, 1 - Mathf.Exp(-16 * dt));
-                // Mirrors keyboard and gamepad, and springs back to the centre.
-                var lean = captureMode ? touchMove : Vector2.ClampMagnitude(lastSteer, 1);
-                stickKnob.anchoredPosition = Vector2.Lerp(stickKnob.anchoredPosition, lean * StickRadius * .82f, 1 - Mathf.Exp(-22 * dt));
-            }
-            stickArc.color = Fade(Ink("C8964A"), held ? 1f : .78f);
-            stickFace.color = new Color(.16f, .11f, .10f, held ? .44f : .28f);
-
-            if (attackButton.icon.sprite != AttackArt) attackButton.icon.sprite = AttackArt;
-            Paint(attackButton, attackHeld || action == 1, 1, false, dt);
-            Paint(dodgeButton, action == 3, dodgeDelay <= 0 ? 1 : 1 - dodgeDelay / 1.1f, false, dt);
-
-            bool canInteract = !string.IsNullOrEmpty(missionPrompt);
-            if (useButton != null && useButton.root)
-            {
-                if (useButton.root.gameObject.activeSelf != canInteract) useButton.root.gameObject.SetActive(canInteract);
-                if (canInteract)
-                {
-                    Paint(useButton, false, 1f, true, dt);
-                    useButton.arc.fillAmount = 0;
-                }
-            }
-
-            for (int i = 0; i < SpellSlotCount; i++)
-            {
-                var sb = spellButtons[i];
-                if (sb == null || !sb.root) continue;
-                var entry = FindSpellEntry(runSpellSlots[i]);
-                if (entry == null) { sb.root.gameObject.SetActive(false); continue; }
-                if (!sb.root.gameObject.activeSelf) sb.root.gameObject.SetActive(true);
-                var spIcon = SpellIconSprite(entry);
-                if (sb.icon.sprite != spIcon) sb.icon.sprite = spIcon;
-                float cd = slotCd[i];
-                float ready = cd <= 0f ? 1f : 1f - cd / Mathf.Max(slotCdMax[i], .1f);
-                bool broke = cd <= 0f && !HasManaFor(entry);
-                bool full = cd <= 0f && toadTime <= 0f && !broke;
-                sb.name.text = cd > .05f ? $"{cd:0.0}s" : broke ? SpellManaCost(entry).ToString() : "";
-                sb.name.color = broke ? Ink("8FC2FF") : Color.white;
-                float pulse = full ? 1f + Mathf.Sin(time * 5.2f + i) * .025f : 1f;
-                sb.scale = Mathf.Lerp(sb.scale, sb.pressed ? .92f : pulse, 1 - Mathf.Exp(-28 * dt));
-                sb.root.localScale = Vector3.one * sb.scale;
-                sb.face.color = full ? new Color(.11f, .085f, .16f, .92f) : new Color(.30f, .25f, .40f, .96f);
-                sb.icon.color = broke ? new Color(.45f, .55f, .85f, .6f) : Color.white; // a sombra em relógio é que mostra a recarga
-                sb.veil.fillAmount = broke ? 1f : full ? 0f : Mathf.Clamp01(1f - ready);
-                sb.arc.fillAmount = full || broke ? 0f : Mathf.Clamp01(ready);
-                sb.halo.color = Fade(Ink(entry.tint), full ? .32f + Mathf.Sin(time * 5.2f + i) * .14f : 0f);
-            }
-        }
-        float skillSpan;
         Vector2 lastSteer;
 
-        void Paint(TouchButton b, bool active, float ready, bool glow, float dt)
-        {
-            bool down = b.pressed || active, full = ready >= 1;
-            float pulse = glow ? 1 + Mathf.Sin(time * 6) * .035f : 1;
-            b.scale = Mathf.Lerp(b.scale, down ? .93f : pulse, 1 - Mathf.Exp(-28 * dt));
-            b.root.localScale = Vector3.one * b.scale;
-            b.icon.color = new Color(1, 1, 1, full ? 1 : .80f);
-            b.veil.fillAmount = full ? 0 : Mathf.Clamp01(1 - ready);
-            b.name.color = new Color(1, 1, 1, full ? 1 : .70f);
-            b.arc.fillAmount = full ? 0 : Mathf.Clamp01(ready);
-            b.halo.color = Fade(b.halo.color, glow ? .45f + Mathf.Sin(time * 6) * .2f : 0);
-        }
     }
 }

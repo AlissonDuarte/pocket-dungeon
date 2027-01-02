@@ -195,6 +195,15 @@ namespace PocketDungeon.Editor
                 else { mat.shader = sky; EditorUtility.SetDirty(mat); }
             }
 
+            Shader bossVfx = Shader.Find("PocketDungeon/BossVfxProcedural");
+            if (bossVfx != null)
+            {
+                const string bossVfxPath = "Assets/Resources/Pocket/BossVfxProcedural.mat";
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(bossVfxPath);
+                if (!mat) { mat = new Material(bossVfx); AssetDatabase.CreateAsset(mat, bossVfxPath); }
+                else { mat.shader = bossVfx; EditorUtility.SetDirty(mat); }
+            }
+
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
             if (unlit != null)
             {

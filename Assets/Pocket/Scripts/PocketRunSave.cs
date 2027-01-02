@@ -41,7 +41,8 @@ namespace PocketDungeon
             "spell","spellClock","solarLeft",
             "runArm","runShield","runGrimoire","grimoireCd","grimoireCdMax",
             "radiant","steelWindow","shadowCrit","healClock","skillsCast","steelStacks","glacial",
-            "runBoonOffers","combatRoomsCleared" };
+            "runBoonOffers","combatRoomsCleared",
+            "lifePotions","manaPotions","lifePotionRest","manaPotionRest" };
 
         class NodeState { public Transform node; public bool active; public Vector3 position, scale; public Quaternion rotation; public Renderer renderer; public Material material; }
 
@@ -424,19 +425,29 @@ namespace PocketDungeon
         void ChooseBook(int index)
         {
             var run = StoredRun();
+            Action enterBook = () =>
+            {
+                if (ShouldPlayFirstTimeCutscene(index))
+                    PlayBookCutscene(index, () => { OpenBook(index); OfferSpells(); }, markSeen: true);
+                else
+                {
+                    OpenBook(index);
+                    OfferSpells();
+                }
+            };
             Action openLoadout = () => DrawSpellLoadout(
                 $"Livro: {atlas.books[index].title} — confira sua build antes de entrar.",
                 "Entrar na Dungeon",
-                () => { OpenBook(index); OfferSpells(); },
+                enterBook,
                 DrawHub);
             if (run == null) { openLoadout(); return; }
             ClearUI();
             var body = Panel(560, 320);
             Label("Há uma partida salva", body, 25, 22, 510, 50, 30, parchment, true, true);
             Label(atlas.books[run.book].title, body, 25, 76, 510, 34, 20, golden, false, true);
-            UI("Continuar partida", body, 110, 122, 340, 54, () => ResumeRun());
-            UI("Começar nova", body, 110, 186, 340, 54, () => { journal.run = ""; if (SavingAllowed) journal.Write(); openLoadout(); });
-            UI("Voltar", body, 180, 252, 200, 46, DrawHub, size: 18);
+            Primary("Continuar partida", body, 110, 128, 340, 66, () => ResumeRun(), size: 22);
+            Secondary("Começar nova", body, 110, 212, 340, 66, () => { journal.run = ""; if (SavingAllowed) journal.Write(); openLoadout(); }, 20);
+            BackTo(DrawHub);
         }
     }
 }

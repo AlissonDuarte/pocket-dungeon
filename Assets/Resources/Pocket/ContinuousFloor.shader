@@ -110,7 +110,7 @@ Shader "PocketDungeon/ContinuousFloor"
                 half3 nB = UnpackNormal(SAMPLE_TEXTURE2D(_SecondaryNormal, sampler_SecondaryNormal, secondary));
                 if (_BlendMode == 2)
                 {
-                    // Break any repeating tile grid on the frozen lake using dual-scale rotated & warped ice sampling
+                    // Fortaleza de Gelo: neve mineral azul-ardósia nos terraços + gelo cristalino espelhado com fendas no lago
                     float2 warp = float2(GroundNoise(ground * .07 + 3.1), GroundNoise(ground * .07 + 17.4)) - .5;
                     float2 iceUvA = ground * .042 + warp * .45;
                     float2 rot = float2(ground.x * .82 - ground.y * .57, ground.x * .57 + ground.y * .82);
@@ -119,7 +119,14 @@ Shader "PocketDungeon/ContinuousFloor"
                     half3 iceA = SAMPLE_TEXTURE2D(_SecondaryMap, sampler_SecondaryMap, iceUvA).rgb;
                     half3 iceB = SAMPLE_TEXTURE2D(_SecondaryMap, sampler_SecondaryMap, iceUvB).rgb;
                     float macroDepth = GroundNoise(ground * .045 + 9.2);
-                    colB = lerp(iceA, iceB, mixIce) * lerp(half3(.86, .95, 1.04), half3(1.06, 1.09, 1.12), macroDepth);
+                    // Fendas glaciais sutis no gelo profundo
+                    float crackBand = abs(GroundNoise(ground * .24 + warp * 1.4) - .5);
+                    float crack = 1.0 - smoothstep(.015, .055, crackBand);
+                    colB = lerp(iceA, iceB, mixIce) * lerp(half3(.72, .88, 1.06), half3(.96, 1.04, 1.12), macroDepth);
+                    colB = lerp(colB, half3(.42, .68, .92), crack * .45);
+                    // Neve/pedra fria dos terraços com contraste azul-ardósia (zero cara de areia branca)
+                    float slatePatch = smoothstep(.42, .74, GroundNoise(ground * .14 + 4.1));
+                    colA = lerp(colA * half3(.88, .93, 1.02), colA * half3(.64, .72, .84), slatePatch * .55);
                     half3 nIceA = UnpackNormal(SAMPLE_TEXTURE2D(_SecondaryNormal, sampler_SecondaryNormal, iceUvA));
                     half3 nIceB = UnpackNormal(SAMPLE_TEXTURE2D(_SecondaryNormal, sampler_SecondaryNormal, iceUvB));
                     nB = normalize(lerp(nIceA, nIceB, mixIce) * half3(.35, .35, 1));

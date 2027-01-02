@@ -13,10 +13,8 @@ namespace PocketDungeon
         Canvas canvas;
         RectTransform ui;
         Font font;
-        Text waveText, hint;
-        RectTransform life, chargeBar, bossBar, minimap;
-        Image mapHero;
-        RawImage mapImage;
+        Text hint;
+        RectTransform minimap;
         Texture2D mapTexture;
         int mapVisited=-1;
         readonly Dictionary<string,Sprite> uiSprites = new();
@@ -100,6 +98,7 @@ namespace PocketDungeon
             Color tint = color ?? (sp ? buttonInk : new Color(.205f, .164f, .24f, .96f));
             var image=Fill(parent,x,y,w,h,tint,0,1,sp);
             image.raycastTarget=true;
+            if(mode==0){float reach=-Mathf.Clamp((Touch-h)*.5f,0,12);image.raycastPadding=new Vector4(0,reach,0,reach);} // dedo alcança além do desenho
             var button=image.gameObject.AddComponent<Button>();button.targetGraphic=image;
             if(use!=null)button.onClick.AddListener(()=>{Sfx("ui_button",.55f,.98f,1.03f);use();});
             Label(title,image.transform,10,2,w-20,h-4,size,parchment,true,true);
@@ -107,64 +106,54 @@ namespace PocketDungeon
         }
         void ClearUI()
         {
+            ReleaseFrost(); shopOpen=false; HideHud();
             foreach(Transform child in ui){child.gameObject.SetActive(false);Destroy(child.gameObject);}
             if(mapTexture)Destroy(mapTexture);
             mapTexture=null;
         }
-        RectTransform Panel(float w,float h)
+        // Painel central dos menus: vidro fosco atrás e tamanho ajustado à tela, para o toque caber no dedo.
+        RectTransform Panel(float w,float h,[System.Runtime.CompilerServices.CallerMemberName] string key="")
         {
-            var shade=Fill(ui,0,0,0,0,new Color(.04f,.03f,.07f,.18f)).rectTransform;
-            shade.anchorMin=Vector2.zero;shade.anchorMax=Vector2.one;shade.offsetMin=shade.offsetMax=Vector2.zero;
-            var panel=SlicedPanel(ui,-w/2,-h/2,w,h,new Color(1f,1f,1f,.88f),.5f,.5f);
-            Ornaments(panel.transform,34f);
+            bool menu=mode==0||key is "DrawPause" or "DrawResult" or "DrawBag" or "ConfirmRecall";
+            if(menu)Frost(.50f);
+            else Stretched(Fill(ui,0,0,0,0,new Color(.04f,.03f,.07f,.18f)).rectTransform);
+            float scale=1;
+            if(menu)
+            {
+                Canvas.ForceUpdateCanvases();
+                GetHudSafeInsets(out float left,out float right,out float bottom,out float top);
+                float roomW=ui.rect.width-2*Mathf.Max(22,left,right),roomH=ui.rect.height-2*Mathf.Max(12,top,bottom);
+                // Com o "Voltar" no canto: ou sobra espaço dos lados, ou em cima.
+                float beside=Mathf.Min((roomW-2*170)/w,roomH/h),below=Mathf.Min(roomW/w,(roomH-2*98)/h);
+                scale=Mathf.Min(1.45f,Mathf.Max(beside,below));
+            }
+            // Nos menus o painel é liso: a moldura dourada fica só para o que está selecionado.
+            bool plain=key is "DrawSettingsModal" or "DrawHeroIdentityModal" or "ConfirmReset" or "DrawPause" or "DrawResult" or "ChooseBook" or "DrawBag" or "ConfirmRecall";
+            var panel=plain?Fill(ui,-w/2*scale,-h/2*scale,w,h,new Color(.085f,.07f,.13f,.94f),.5f,.5f,Card)
+                :SlicedPanel(ui,-w/2*scale,-h/2*scale,w,h,new Color(1f,1f,1f,.92f),.5f,.5f);
+            panel.rectTransform.localScale=Vector3.one*scale;
+            if(!plain)Ornaments(panel.transform,34f);
+            if(menu&&screenKey!=key)PocketTween.Enter(panel.rectTransform);
+            screenKey=key;
             return panel.rectTransform;
         }
 
-        void DrawHub()
-        {
-            ClearUI();
-            var body=Panel(1080,696);
-            Label("A Biblioteca de Bolso",body,38,22,780,58,41,parchment,true);
-            Label($"Ouro  {journal.gold}     Tinta  {journal.ink}     Nível  {journal.level}",body,40,84,720,34,21,golden);
-            DrawContinue(body);
-            UI("Herói: "+(journal.heroine?"Guardiã":"Guardião"),body,540,30,210,44,()=>{journal.heroine=!journal.heroine;if(SavingAllowed)journal.Write();OpenHub();},size:17);
-            UI("Zerar progresso",body,560,82,200,40,ConfirmReset,size:16);
-            Label("Estante",body,40,132,680,34,26,parchment,true);
-            var btnSp = UiSprite("ui_button_9slice", 26f);
-            for(int i=0;i<8;i++)
-            {
-                int id=i;
-                float x=40+(i%2)*508,y=176+(i/2)*96;
-                bool ready=previewUnlocked||i<journal.unlocked;
-                Color cardTint = ready ? Color.white : new Color(.62f, .58f, .68f, .86f);
-                var card=Fill(body,x,y,492,82,btnSp ? cardTint : (ready?new Color(.20f,.16f,.24f,.95f):new Color(.12f,.11f,.14f,.94f)),0,1,btnSp);
-                Fill(card.transform,12,14,6,54,Ink(atlas.themes[i].flame));
-                Label(atlas.books[i].title,card.transform,28,10,446,30,23,ready?parchment:new Color(.72f,.68f,.77f),true);
-                string meta=ready?(journal.best[i]>0?$"Melhor tempo  {System.TimeSpan.FromSeconds(journal.best[i]):mm\\:ss}":"Livro disponível"):"Sele o livro anterior";
-                Label(meta,card.transform,28,43,446,26,16,ready?golden:new Color(.64f,.60f,.70f));
-                if(ready){card.raycastTarget=true;var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card;button.onClick.AddListener(()=>{Sfx("ui_page");ChooseBook(id);});}
-            }
-            UI("Dificuldade · "+new[]{"Normal","Difícil","Pesadelo"}[difficulty],body,40,592,200,62,()=>{difficulty=(difficulty+1)%3;DrawHub();},size:16);
-            UI("Arsenal",body,250,592,125,62,DrawArsenal,size:18);
-            UI("Build",body,385,592,255,62,DrawBuild,new Color(1f,.90f,.62f,1f),20);
-            UI("Forja",body,650,592,105,62,DrawForge,size:18);
-            UI("Extras",body,765,592,155,62,DrawExtras,size:17);
-            UI("Sair",body,930,592,110,62,()=>Application.Quit(),size:18);
-        }
+        void DrawHub() => DrawHubScreen();
+        static readonly Color DangerLine=new(.86f,.36f,.36f,.95f);
         void ConfirmReset()
         {
             ClearUI();
             var body=Panel(600,320);
             Label("Começar do zero?",body,25,22,550,50,32,parchment,true,true);
             Label("Apaga nível, talentos, livros, forja, equipamentos, ouro, missões e a partida salva. Não dá para desfazer.",body,45,88,510,90,20,golden,false,true);
-            UI("Apagar tudo",body,45,214,240,58,ResetProgress,new Color(1f,.55f,.5f,1f));
-            UI("Cancelar",body,315,214,240,58,DrawHub);
+            Secondary("Apagar tudo",body,45,220,240,62,ResetProgress,20,line:DangerLine);
+            Primary("Cancelar",body,315,220,240,62,DrawHub,size:20);
         }
 
         // Mantém só a preferência de salvar partida; compras de edições especiais ficam em outro arquivo.
         void ResetProgress()
         {
-            journal=new Journal{saveRunOff=journal.saveRunOff,heroine=journal.heroine};
+            journal=new Journal{saveRunOff=journal.saveRunOff,heroine=journal.heroine,heroName=journal.heroName};
             journal.UpgradeTree();journal.ApplyTestLevel();
             journal.Write();
             difficulty=0; selectedSchool=0;
@@ -173,13 +162,17 @@ namespace PocketDungeon
 
         void DrawForge()
         {
-            ClearUI();var body=Panel(900,496);
-            Label("Forja",body,32,20,600,54,36,parchment,true);
-            Label($"{journal.gold} ouro",body,32,78,600,35,22,golden);
+            ClearUI();
+            Frost();
+            var root=Stage("forja",out float w,out float h);
+            BackButton(root,DrawHub);
+            Label("FORJA",root,176,20,400,50,34,parchment,true);
+            Purse(root,w-200,14);
+            const float top=110,gap=16;
+            float rowH=Mathf.Min(200,(h-top-gap*2)/3);
             for(int i=0;i<3;i++)
             {
                 int id=i,cost=20+journal.forge[i]*20;
-                string label=new[]{"Temperar arma","Reforçar proteção","Polir amuleto"}[i];
                 string gear="Equipamento inicial";
                 int carried=journal.equippedBook[i];
                 if(carried>=0&&atlas.gear!=null)
@@ -187,15 +180,36 @@ namespace PocketDungeon
                     var names=atlas.gear[carried];
                     gear=(i==0?names.arma:i==1?names.armadura:names.amuleto)[journal.equippedTier[i]];
                 }
-                Label($"{label} · nível {journal.forge[i]}/5",body,34,132+i*74,580,32,22,parchment,true);
-                UI(gear,body,34,166+i*74,520,28,()=>{journal.CycleGear(id);RefreshHeroWeapons();DrawForge();},size:15);
-                var b=UI($"{cost} ouro",body,650,138+i*74,207,52,()=>{
+                var body=CardBox(root,0,top+i*(rowH+gap),w,rowH).transform;
+                float mid=rowH*.5f;
+                Medal(body,18,mid-44,88,golden,i==0?SwordIcon:i==1?HubIcon("crest"):SparkIcon);
+                float infoW=w-124-620;
+                Fit(Label(new[]{"Temperar arma","Reforçar proteção","Polir amuleto"}[i],body,124,mid-54,infoW,40,26,parchment,true),16);
+                for(int k=0;k<5;k++)Fill(body,126+k*34,mid-6,26,12,k<journal.forge[i]?golden:new Color(.30f,.27f,.38f),0,1,Pill);
+                bool full=journal.forge[i]>=5;
+                string gain=full?"Nível máximo":ForgeGain(i);
+                Fit(Label($"Nível {journal.forge[i]}/5"+(gain.Length>0?$" · <color=#78ED80>{gain}</color>":""),body,124,mid+14,infoW,34,20,SoftInk,true),13);
+                // Tocar no nome troca a peça usada; melhorar fica separado, à direita.
+                Secondary(gear,body,w-610,mid-Touch*.5f,330,Touch,()=>{journal.CycleGear(id);RefreshHeroWeapons();DrawForge();},20,TurnIcon);
+                bool rich=journal.gold>=cost;
+                var up=Primary(full?"Completo":$"Melhorar · {cost}",body,w-260,mid-Touch*.5f,242,Touch,()=>{
                     if(journal.gold<cost||journal.forge[id]>=5)return;
                     journal.gold-=cost;journal.forge[id]++;journal.Write();DrawForge();
-                });
-                b.interactable=journal.gold>=cost&&journal.forge[id]<5;
+                },size:22,icon:full?CheckIcon:CoinIcon,on:rich&&!full);
+                if(!rich&&!full)up.GetComponentInChildren<Text>().color=Warn;
             }
-            UI("Voltar",body,34,410,190,54,DrawHub);
+        }
+        // O que o próximo nível dá, calculado pelas próprias fórmulas do herói.
+        string ForgeGain(int id)
+        {
+            var now=SheetStats(false);
+            journal.forge[id]++;
+            var next=SheetStats(false);
+            journal.forge[id]--;
+            if(next[0]>now[0]+.01f)return $"+{next[0]-now[0]:0.#} Vida";
+            if(next[1]>now[1]+.001f)return $"+{next[1]-now[1]:0.0#} Dano";
+            if(next[2]>now[2]+.0001f)return $"+{(next[2]-now[2])*100:0.#}% Crít.";
+            return next[3]>now[3]+.0001f?$"+{next[3]-now[3]:0.00}x Magia":"";
         }
         static string SlotName(int row,int id)
         {
@@ -218,86 +232,23 @@ namespace PocketDungeon
             journal.Write();DrawBuild();
         }
 
-        Text lifeText, coinText, gemText, bossName;
-        RectTransform bossPanel, placePlate;
         static readonly Color NightInk=new(.169f,.133f,.20f,.86f), DeepInk=new(.09f,.065f,.12f,.88f);
 
+        // O HUD da partida é um prefab (Assets/UI); aqui só nasce o que depende da cena: avisos, mapa e marcadores.
         void BuildPlayUI()
         {
             ClearUI();
-            // Life: the wide rounded red bar of the original, with the numbers inside.
-            var heart=Fill(ui,24,20,58,58,DeepInk,0,1,Disc).rectTransform;
-            Piece("Vida",heart,new Vector2(0,-1),34,Ink("F05A5F"),HeartIcon);
-            var lifeRoom=Fill(ui,90,22,430,40,DeepInk,0,1,Pill).rectTransform;
-            life=Fill(lifeRoom,5,5,LifeWidth,30,Ink("E5484D"),0,1,Pill).rectTransform;
-            var shine=Fill(life,9,4,LifeWidth-18,8,new Color(1,1,1,.20f),0,1,Pill).rectTransform;
-            shine.anchorMin=new Vector2(0,1);shine.anchorMax=Vector2.one;shine.offsetMin=new Vector2(9,-12);shine.offsetMax=new Vector2(-9,-4);
-            BuildSustainUI(lifeRoom);
-            lifeText=Label("",lifeRoom,0,0,430,39,21,Color.white,true,true);
-            var chargeRoom=Fill(ui,90,67,300,17,DeepInk,0,1,Pill).rectTransform;
-            chargeBar=Fill(chargeRoom,3,3,ChargeWidth,11,Ink("F2B632"),0,1,Pill).rectTransform;
-            var purse=Fill(ui,24,94,212,38,NightInk,0,1,Pill).rectTransform;
-            Piece("Moedas",purse,new Vector2(-84,0),24,Ink("FFCB4D"),CoinIcon);
-            coinText=Label("",purse,40,0,68,38,19,parchment,true);
-            Piece("Cristais",purse,new Vector2(14,0),24,Ink("7FD8F5"),GemIcon);
-            gemText=Label("",purse,138,0,66,38,19,parchment,true);
-            lootStatus=null;
-            // Mana: barra azul ao lado da bolsa, alinhada com a ponta da barra de vida.
-            var manaRoom=Fill(ui,248,100,272,26,DeepInk,0,1,Pill).rectTransform;
-            manaRoomRect=manaRoom;manaBar=Fill(manaRoom,3,3,ManaWidth,20,Ink("3E8EF0"),0,1,Pill);
-            var manaShine=Fill(manaBar.rectTransform,8,3,ManaWidth-16,5,new Color(1,1,1,.22f),0,1,Pill).rectTransform;
-            manaText=Label("",manaRoom,0,0,272,26,15,Color.white,true,true);
-            manaBar.raycastTarget=manaShine.GetComponent<Image>().raycastTarget=false;
-
-            var place=Fill(ui,-190,18,380,42,NightInk,.5f,1,Pill).rectTransform;
-            placePlate=place;
-            waveText=Label("",place,14,0,352,41,20,parchment,true,true);
-            // Chefe: moldura dourada com caveira à esquerda e o nome junto da barra.
-            var frame=Fill(ui,-260,14,540,74,Ink("C9A24A"),.5f,1,Card);
-            frame.gameObject.AddComponent<PocketGradient>().bottom=.55f;
-            bossPanel=frame.rectTransform;
-            var inner=Fill(bossPanel,3,3,534,68,new Color(.09f,.065f,.12f,.97f),0,1,Card);
-            Decorate(inner);
-            bossName=Titled(Label("",bossPanel,50,6,480,32,22,parchment,true,true));
-            bossName.resizeTextForBestFit=true;bossName.resizeTextMinSize=14;bossName.resizeTextMaxSize=22;
-            var rail=Fill(bossPanel,52,42,474,22,Ink("8A6A30"),0,1,Pill).rectTransform;
-            Fill(rail,2,2,470,18,new Color(.05f,.03f,.07f,1f),0,1,Pill);
-            bossBar=Fill(rail,4,4,BossWidth,14,Ink("9B59D0"),0,1,Pill).rectTransform;
-            bossBar.gameObject.AddComponent<PocketGradient>().top=1.4f;
-            Medal(bossPanel,-30,5,64,Ink("D8A446"),StoreIcon("boss_skull")??GemIcon);
-            bossPanel.gameObject.SetActive(false);
-
-            hint=Label("",ui,-360,106,720,42,21,golden,true,true);hint.rectTransform.anchorMin=hint.rectTransform.anchorMax=new Vector2(.5f,1);
+            hud.Show(true); FollowHud();
+            lootStatus=null; objectiveClock=0;
+            BuildSustainUI();
+            BuildHudExtras();
+            hint=Label("",ui,-360,171,720,42,21,golden,true,true);hint.rectTransform.anchorMin=hint.rectTransform.anchorMax=new Vector2(.5f,1);
             BuildMinimap();
-            var pause=Fill(ui,-262,22,44,44,NightInk,1,1,Disc);
-            pause.raycastTarget=true;
-            Fill(pause.transform,14,13,5,18,parchment,0,1,Card);Fill(pause.transform,25,13,5,18,parchment,0,1,Card);
-            var stop=pause.gameObject.AddComponent<Button>();stop.targetGraphic=pause;
-            stop.onClick.AddListener(()=>{if(mode==1){mode=5;DrawPause();}});
-
-            var camBtn=Fill(ui,-272,74,54,40,NightInk,1,1,Pill);
-            camBtn.raycastTarget=true;
-            bossCamBtnRect=camBtn.rectTransform;
-            bossCamBtnLabel=Label("CÂM\n3D",camBtn.transform,0,0,54,40,12,golden,true,true);
-            var camClick=camBtn.gameObject.AddComponent<Button>();camClick.targetGraphic=camBtn;
-            camClick.onClick.AddListener(()=>{if(mode==1)ToggleBossCam();});
-            bossCamBtnRect.gameObject.SetActive(false);
-
-            BuildMissionHelper();
+            BuildAutoBotHudToggle();
             BuildTouchControls();
             BuildBossIntroBanner();
             BuildQuestMarks(); // on top, so a mark is never hidden by the HUD
             DrawPlayStatus();
-        }
-        const float LifeWidth=420, ChargeWidth=294, BossWidth=466, ManaWidth=266;
-        Image manaBar; Text manaText; RectTransform manaRoomRect;
-        RectTransform bossCamBtnRect; Text bossCamBtnLabel;
-        void RefreshBossCamButton()
-        {
-            if(!bossCamBtnRect)return;
-            bool inBossFight=mode==1&&fighting>=0&&book!=null&&fighting<book.areas.Length&&book.areas[fighting].type=="chefe"&&foes.Exists(e=>e.boss&&e.hp>0);
-            if(bossCamBtnRect.gameObject.activeSelf!=inBossFight)bossCamBtnRect.gameObject.SetActive(inBossFight);
-            if(inBossFight&&bossCamBtnLabel)bossCamBtnLabel.text=BossTopCamera?"CÂM\nCIMA":"CÂM\nATRÁS";
         }
         static void BindPointer(GameObject target,Action<PointerEventData> down,Action<PointerEventData> up,Action<PointerEventData> drag=null)
         {
@@ -310,55 +261,17 @@ namespace PocketDungeon
             Add(EventTriggerType.PointerDown,down);Add(EventTriggerType.PointerUp,up);
             if(drag!=null)Add(EventTriggerType.Drag,drag);else Add(EventTriggerType.PointerExit,up);
         }
-        void DrawPlayStatus()
-        {
-            if(mode!=1||!lifeText)return;
-            float left=Mathf.Clamp01(health/MaxNow);
-            lifeText.text=$"{Mathf.CeilToInt(Mathf.Max(0,health))} / {Mathf.CeilToInt(MaxNow)}"+(orbShield>.5f?$"  +{Mathf.CeilToInt(orbShield)}":"");
-            Stretch(life,LifeWidth*left);
-            DrawSustainUI();
-            Stretch(chargeBar,ChargeWidth*Mathf.Clamp01(special/100));
-            if(manaRoomRect&&manaRoomRect.gameObject.activeSelf!=UsesMana)manaRoomRect.gameObject.SetActive(UsesMana);
-            if(manaBar&&UsesMana)
-            {
-                Stretch(manaBar.rectTransform,ManaWidth*Mathf.Clamp01(mana/MaxMana));
-                manaBar.color=Color.Lerp(Ink("3E8EF0"),Ink("E5484D"),manaFlash);
-                manaText.text=$"Mana {Mathf.FloorToInt(mana)} / {Mathf.CeilToInt(MaxMana)}";
-            }
-            coinText.text=journal.gold.ToString();gemText.text=journal.earnedCrystals.ToString();
-            var boss=foes.Find(e=>e.boss&&e.hp>0) ?? foes.Find(e=>IsMiniBoss(e)&&e.hp>0);
-            if(bossPanel.gameObject.activeSelf!=(boss!=null))bossPanel.gameObject.SetActive(boss!=null);
-            RefreshBossCamButton();
-            if(boss!=null)
-            {
-                Stretch(bossBar,BossWidth*Mathf.Clamp01(boss.hp/boss.max));
-                var bImg=bossBar.GetComponent<Image>();
-                if(bImg)bImg.color=boss.boss?Ink("9B59D0"):Ink("D96B27");
-            }
-            if(boss!=null)bossName.text=string.IsNullOrWhiteSpace(boss.data.title)?boss.data.id:boss.data.title;
-            placePlate.gameObject.SetActive(boss==null);
-            waveText.text=boss!=null?boss.data.title:book.areas[currentArea].name+(fighting>=0&&wave>0?$"  ·  Onda {wave}":"");
-            hint.text=statusClock>0?notice:missionPrompt!=""?"Interagir: "+missionPrompt:"";
-            DrawMissionHelper();
-            DrawQuestMarks();
-            DrawTouchControls();
-            RefreshMinimap();
-        }
         // A rounded bar narrower than its own caps would fold, so it hides instead.
         static void Stretch(RectTransform bar,float width)
         {
             bar.gameObject.SetActive(width>2);
             bar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,Mathf.Max(width,12));
-        }        const int MapSize=340;
+        }
+        const int MapSize=340;
         void BuildMinimap()
         {
-            minimap=Fill(ui,-210,20,190,190,NightInk,1,1,Card).rectTransform;
-            mapImage=R("Minimapa",minimap,10,10,170,170).gameObject.AddComponent<RawImage>();
-            mapImage.raycastTarget=false;
             mapTexture=new Texture2D(MapSize,MapSize,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
-            mapImage.texture=mapTexture;
-            mapHero=Piece("Viajante",mapImage.transform,Vector2.zero,13,Ink("FFD84A"),Disc);
-            mapHero.rectTransform.anchorMin=mapHero.rectTransform.anchorMax=Vector2.zero;
+            hud.map.SetMap(mapTexture);
             mapVisited=-1;
         }
         Vector2 MapUv(Vector3 p)
@@ -382,12 +295,13 @@ namespace PocketDungeon
             {
                 mapVisited=visited.Count;
                 mapGateSignature=gateSig;
+                FindMapBoss();
                 var pixels=new Color32[MapSize*MapSize];
                 float across=Mathf.Max(mapBounds[1].x-mapBounds[0].x,mapBounds[1].z-mapBounds[0].z)+10;
                 int half=Mathf.Max(2,Mathf.CeilToInt(2f/across*MapSize));
-                Color32 wallInk = Ink("17111C");
+                Color32 wallInk = Ink("2E1F14");
                 Color32 gateInk = Ink("E88C38");
-                Color32 obstacleInk = Ink("221A28");
+                Color32 obstacleInk = Ink("5A4330");
                 foreach(var tile in book.cells)
                 {
                     var uv=MapUv(board.Center(tile))*(MapSize-1);
@@ -395,13 +309,13 @@ namespace PocketDungeon
                     bool blockedTile = tile.c == "o" || terrainObstacles.ContainsKey(tile.Key);
                     Color32 tint;
                     if (blockedTile) tint = obstacleInk;
-                    else if (!seen && tile.area >= 0) tint = Ink("3D3142");
-                    else if (tile.bridge) tint = Ink("A87E52");
+                    else if (!seen && tile.area >= 0) tint = Ink("A58B62");
+                    else if (tile.bridge) tint = Ink("8A5E34");
                     else if (tile.c == "m") tint = Ink("4E7366");
                     else if (tile.c == "i") tint = Ink("7CB3CE");
                     else if (tile.c == "q") tint = Ink("BC8E55");
                     else if (tile.c is "a" or "b") tint = Ink("A84528");
-                    else tint = tile.area < 0 ? Ink("614D63") : Ink("D2BC9A");
+                    else tint = tile.area < 0 ? Ink("B99C6E") : Ink("EAD9AE");
 
                     int u=Mathf.RoundToInt(uv.x),v=Mathf.RoundToInt(uv.y);
                     int x0=Mathf.Max(0,u-half), x1=Mathf.Min(MapSize-1,u+half);
@@ -434,26 +348,35 @@ namespace PocketDungeon
                 }
                 mapTexture.SetPixels32(pixels);mapTexture.Apply();
             }
-            Vector2 point=MapUv(hero.position);
-            mapHero.rectTransform.anchoredPosition=point*170;
+            DrawMapPins();
         }
         void DrawBlessings(int[] choices) => DrawBlessingsV20(choices);
         void DrawResult()
         {
             ClearUI();var body=Panel(730,309);
-            Label(won?"Livro selado":"O Viajante caiu",body,30,24,670,70,38,parchment,true,true);
+            Label(won?"Livro selado":$"{HeroDisplayName} caiu",body,30,24,670,70,38,parchment,true,true);
             Label($"{book.title}  ·  {Mathf.CeilToInt(time)} s",body,30,108,670,45,22,golden,false,true);
-            UI("Voltar à Biblioteca",body,180,195,370,65,OpenHub);
+            Primary("Voltar à Biblioteca",body,180,195,370,68,OpenHub,size:22);
         }
         void DrawPause()
         {
-            var body=Panel(460,418);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
-            UI("Voltar ao livro",body,90,91,280,56,()=>{mode=1;BuildPlayUI();});
-            UI("Biblioteca",body,90,160,280,56,()=>{SaveRun();OpenHub();});
-            UI(RunSaveLabel,body,90,229,280,50,()=>{ToggleRunSave();DrawPause();},size:18);
-            UI(BossCamLabel,body,90,289,280,50,()=>{ToggleBossCam();DrawPause();},size:18);
+#if !POCKET_RELEASE
+            var body=Panel(460,510);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
+#else
+            var body=Panel(460,438);Label("Pausa",body,25,20,410,55,32,parchment,true,true);
+#endif
+            Primary("Voltar ao livro",body,70,84,320,62,()=>{mode=1;BuildPlayUI();},size:22);
+            Secondary("Biblioteca",body,70,156,320,62,()=>{SaveRun();OpenHub();},20);
+            Secondary(RunSaveLabel,body,70,228,320,62,()=>{ToggleRunSave();DrawPause();},18);
+            Secondary(BossCamLabel,body,70,300,320,62,()=>{ToggleBossCam();DrawPause();},18);
+#if !POCKET_RELEASE
+            DrawPauseAdminBot(body,372);
             if(!Application.isMobilePlatform)
-                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir",body,20,352,420,52,15,parchment,false,true);
+                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir · F9 bot",body,20,446,420,52,15,parchment,false,true);
+#else
+            if(!Application.isMobilePlatform)
+                Label("Teclado: WASD mover · J atacar · K habilidade\nEspaço esquiva · I especial · E interagir",body,20,374,420,52,15,parchment,false,true);
+#endif
         }
     }
 }

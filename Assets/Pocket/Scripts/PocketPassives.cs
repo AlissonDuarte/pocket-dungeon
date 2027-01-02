@@ -139,14 +139,6 @@ namespace PocketDungeon
             if (s.heals) Restore(.02f);
         }
 
-        void BuildPassiveChip(float safeR, float safeB)
-        {
-            var list = ActivePassives();
-            if (list.Count == 0) return;
-            var art = SpellIconSprite(new SpellEntry { iconKey = "spell_echo" });
-            RingButton("Passivas", new Vector2(486f + safeR, 342f + safeB), 36f, Ink("B98A45"), Ink("FFE07D"), art ? art : HandIcon, 18f,
-                () => Say(string.Join(" · ", list), 3f));
-        }
 
         List<string> ActivePassives(bool hub = false)
         {

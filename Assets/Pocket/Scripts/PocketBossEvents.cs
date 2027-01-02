@@ -45,6 +45,7 @@ namespace PocketDungeon
             forestLightZones.Clear();
             bossEvents.Clear();
             forestLightHintClock = 0f;
+            ResetBossReworkState();
         }
 
         // ---------- FLORESTA: ZONAS DE LUZ VS SOMBRA ----------
@@ -177,18 +178,19 @@ namespace PocketDungeon
         float EnemyPassiveDamageMult(Opponent foe)
         {
             if (foe?.data == null) return 1f;
+            float mult = ReworkEnemyDamageMult(foe);
             if (foe.data.id == "lobisomem" && IsMiniBoss(foe) && foe.max > 0f)
             {
                 float missing = 1f - Mathf.Clamp01(foe.hp / foe.max);
-                return 1f + missing * 0.60f;
+                mult *= 1f + missing * 0.60f;
             }
-            return 1f;
+            return mult;
         }
 
         float EnemyPassiveSpeedMult(Opponent foe)
         {
             if (foe?.data == null) return 1f;
-            float mult = ForestShadowSpeedMult(foe);
+            float mult = ForestShadowSpeedMult(foe) * ReworkEnemySpeedMult(foe);
             if (foe.data.id == "lobisomem" && IsMiniBoss(foe) && foe.max > 0f)
             {
                 float missing = 1f - Mathf.Clamp01(foe.hp / foe.max);
@@ -199,8 +201,10 @@ namespace PocketDungeon
 
         float EnemyPassiveDefenseMult(Opponent foe, Vector3 hitFrom, bool bypassArmor)
         {
-            if (foe?.data == null || bypassArmor) return 1f;
-            float mult = ForestShadowDefenseMult(foe);
+            if (foe?.data == null) return 1f;
+            float mult = ReworkEnemyDefenseMult(foe);
+            if (bypassArmor) return mult;
+            mult *= ForestShadowDefenseMult(foe);
 
             // Guardião do Posto (*golem nas Minas): Couraça de Rocha Viva reduz dano frontal em 35% (costas ou barril ignoram).
             if (selectedBook == 2 && foe.data.id == "golem" && IsMiniBoss(foe) && foe.broken <= 0f)
@@ -215,6 +219,7 @@ namespace PocketDungeon
 
         void UpdateBossAndMiniBossEvents(float dt)
         {
+            UpdateBossRework(dt);
             if (selectedBook is not (2 or 5)) return;
             forestLightHintClock -= dt;
 
@@ -226,8 +231,9 @@ namespace PocketDungeon
                 string id = foe.data.id;
                 float hpRatio = foe.max > 0f ? foe.hp / foe.max : 1f;
                 var st = GetEventState(foe);
+                var sk = GetSkillState(foe);
 
-                // 1) Lobisomem Alfa (Floresta): Passiva Frenesi: Cheiro de Sangue + Evento Caçada da Matilha
+                // 1) Lobisomem Alfa (Floresta): Passiva Frenesi + Skill reutilizável Caçada da Matilha (3º bote com delay Souls!)
                 if (selectedBook == 5 && id == "lobisomem")
                 {
                     if (!st.howlA && hpRatio <= 0.65f)
@@ -247,16 +253,20 @@ namespace PocketDungeon
                         shake = Mathf.Max(shake, 0.28f);
                     }
 
-                    if ((!st.triggeredA && hpRatio <= 0.50f) || (!st.triggeredB && hpRatio <= 0.25f))
+                    if (hpRatio <= 0.65f && st.subWavesLeft <= 0)
                     {
-                        if (!st.triggeredA && hpRatio <= 0.50f) st.triggeredA = true; else st.triggeredB = true;
-                        st.activeEvent = "cacada_matilha";
-                        st.subWavesLeft = 3;
-                        st.nextSubWave = 0.25f;
-                        Say("Caçada da Matilha! Desvie dos botes!", 2.2f);
+                        sk.packHuntCd -= dt;
+                        if (sk.packHuntCd <= 0f)
+                        {
+                            sk.packHuntCd = 10.5f;
+                            st.activeEvent = "cacada_matilha";
+                            st.subWavesLeft = 3;
+                            st.nextSubWave = 0.25f;
+                            Say("Caçada da Matilha! Cuidado com o atraso do 3º bote!", 2.2f);
+                        }
                     }
                 }
-                // 2) Ent Ancião (Floresta): Passiva Casca Regenerativa + Evento Labirinto de Raízes
+                // 2) Ent Ancião (Floresta): Passiva Casca Regenerativa + Skill reutilizável Labirinto de Raízes
                 else if (selectedBook == 5 && id == "ent_anciao")
                 {
                     if (time - foe.hurtAt > 4.0f && foe.hp < foe.max)
@@ -266,32 +276,45 @@ namespace PocketDungeon
                             VfxRadialSparks(foe.body.position + Vector3.up * 1.4f, Ink("52E87A"), Ink("1B7A3A"), 6);
                     }
 
-                    if ((!st.triggeredA && hpRatio <= 0.66f) || (!st.triggeredB && hpRatio <= 0.33f))
+                    if (hpRatio <= 0.66f && !entHealingRoots.Any(r => !r.dead && r.ent == foe))
                     {
-                        if (!st.triggeredA && hpRatio <= 0.66f) st.triggeredA = true; else st.triggeredB = true;
-                        TriggerEntRootLabyrinth(foe);
+                        sk.rootLabCd -= dt;
+                        if (sk.rootLabCd <= 0f)
+                        {
+                            sk.rootLabCd = 13.5f;
+                            TriggerEntRootLabyrinth(foe);
+                        }
                     }
                 }
-                // 3) Guardião do Posto (*golem nas Minas): Evento Sobrecarga Sísmica
+                // 3) Guardião do Posto (*golem nas Minas): Skill reutilizável Sobrecarga Sísmica
                 else if (selectedBook == 2 && id == "golem")
                 {
-                    if ((!st.triggeredA && hpRatio <= 0.65f) || (!st.triggeredB && hpRatio <= 0.30f))
+                    if (hpRatio <= 0.65f)
                     {
-                        if (!st.triggeredA && hpRatio <= 0.65f) st.triggeredA = true; else st.triggeredB = true;
-                        TriggerGolemSeismicOverload(foe);
+                        sk.seismicCd -= dt;
+                        if (sk.seismicCd <= 0f)
+                        {
+                            sk.seismicCd = 10.0f;
+                            TriggerGolemSeismicOverload(foe);
+                        }
                     }
                 }
-                // 4) Golem Capataz (Chefe das Minas): Evento Trem de Minério Desgovernado
+                // 4) Golem Capataz (Chefe das Minas): Skill reutilizável Trem de Minério Desgovernado
                 else if (selectedBook == 2 && id == "golem_capataz")
                 {
-                    if ((!st.triggeredA && hpRatio <= 0.66f) || (!st.triggeredB && hpRatio <= 0.33f))
+                    if (hpRatio <= 0.66f && st.subWavesLeft <= 0)
                     {
-                        if (!st.triggeredA && hpRatio <= 0.66f) st.triggeredA = true; else st.triggeredB = true;
-                        st.activeEvent = "trem_minerio";
-                        st.subWavesLeft = 3;
-                        st.nextSubWave = 0.45f;
-                        Say("Trem de Minério Desgovernado! Saia dos trilhos!", 2.6f);
-                        shake = Mathf.Max(shake, 0.32f);
+                        sk.minecartCd -= dt;
+                        if (sk.minecartCd <= 0f)
+                        {
+                            sk.minecartCd = 14.5f;
+                            st.activeEvent = "trem_minerio";
+                            st.subWavesLeft = 3;
+                            st.nextSubWave = 0.45f;
+                            Say("Trem de Minério Desgovernado! Saia dos trilhos!", 2.6f);
+                            PlayBossSpecialClip(foe, "Boss_Quake", 1.25f);
+                            shake = Mathf.Max(shake, 0.32f);
+                        }
                     }
                 }
 
@@ -304,8 +327,10 @@ namespace PocketDungeon
                         st.subWavesLeft--;
                         if (st.activeEvent == "cacada_matilha")
                         {
-                            ExecuteWerewolfZigZagLunge(foe);
-                            st.nextSubWave = 0.78f;
+                            bool isThirdDelayed = st.subWavesLeft == 0;
+                            ExecuteWerewolfZigZagLunge(foe, delayedThird: isThirdDelayed);
+                            // 3º bote tem delay extra de +0.5s estilo Souls para punir esquiva automática!
+                            st.nextSubWave = st.subWavesLeft == 1 ? 1.28f : 0.78f;
                         }
                         else if (st.activeEvent == "trem_minerio")
                         {
@@ -317,20 +342,21 @@ namespace PocketDungeon
             }
         }
 
-        void ExecuteWerewolfZigZagLunge(Opponent foe)
+        void ExecuteWerewolfZigZagLunge(Opponent foe, bool delayedThird = false)
         {
             if (!hero || !foe.body) return;
             Vector3 p = foe.body.position;
             Vector3 dir = Flat(hero.position - p).normalized;
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
-            float dmg = foe.data.dmg * book.dmg * DamageScale * EnemyPassiveDamageMult(foe) * 1.25f;
+            float dmg = foe.data.dmg * book.dmg * DamageScale * EnemyPassiveDamageMult(foe) * (delayedThird ? 1.45f : 1.25f);
 
-            // Linha vermelha rápida no chão + bote rasante.
-            Schedule(p, dir, 1.05f, 8.8f, 0.56f, dmg, false, true, StrikeStyle.Fire);
+            // Linha vermelha rápida no chão + bote rasante (no 3º bote, +0.50s de atraso Souls-like!).
+            float telegraph = delayedThird ? 1.06f : 0.56f;
+            Schedule(p, dir, 1.05f, 8.8f, telegraph, dmg, false, true, StrikeStyle.Fire);
             Vector3 target = Move(Move(Move(p, dir * 2.2f), dir * 2.2f), dir * 2.2f);
-            foe.jumpFrom = p; foe.jumpTo = target; foe.jumpTime = foe.jumpDuration = 0.52f; foe.jumpArc = 0.35f;
-            if (foe.model) FlashModel(foe.model, new Color(2.8f, 0.25f, 0.2f), 0.22f);
-            Sfx("monster_attack_warning", 0.85f, 0.85f, 0.95f);
+            foe.jumpFrom = p; foe.jumpTo = target; foe.jumpTime = foe.jumpDuration = delayedThird ? 0.96f : 0.52f; foe.jumpArc = 0.35f;
+            if (foe.model) FlashModel(foe.model, delayedThird ? new Color(3.2f, 1.6f, 0.2f) : new Color(2.8f, 0.25f, 0.2f), delayedThird ? 0.55f : 0.22f);
+            Sfx("monster_attack_warning", 0.85f, delayedThird ? 0.65f : 0.85f, delayedThird ? 0.75f : 0.95f);
         }
 
         void TriggerEntRootLabyrinth(Opponent foe)
@@ -339,6 +365,7 @@ namespace PocketDungeon
             Vector3 center = foe.body.position;
             float dmg = foe.data.dmg * book.dmg * DamageScale * 1.15f;
             Say("Labirinto de Raízes! Corte o caminho para impedir a cura!", 2.4f);
+            PlayBossSpecialClip(foe, "Boss_RootChannel", 1.45f);
             shake = Mathf.Max(shake, 0.28f);
 
             // 6 linhas cruzadas de raízes espinhosas + 3 poças de esporos pressionando o herói.

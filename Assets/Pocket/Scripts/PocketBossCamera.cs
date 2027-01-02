@@ -25,7 +25,7 @@ namespace PocketDungeon
             if (journal == null) return;
             journal.bossTopCam = !journal.bossTopCam;
             journal.Write();
-            RefreshBossCamButton();
+            if (hint) DrawBosses();
         }
 
         sealed class BossOccluder

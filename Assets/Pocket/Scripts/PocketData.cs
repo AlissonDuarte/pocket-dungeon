@@ -150,20 +150,19 @@ namespace PocketDungeon
             }
             if (Theme == "gelo")
             {
-                // Distinct arctic katabatic snowdrifts & sculpted glacial ridges (~36m spacing) surrounding the sunken frozen lake.
-                float gx = x * 0.118f - z * 0.128f;
-                float warp = 1.25f * Mathf.Sin(x * 0.042f + z * 0.046f) + 0.55f * Mathf.Cos(z * 0.052f - x * 0.030f);
-                float phase = gx + warp;
-                float asym = Mathf.Sin(phase - 0.36f * Mathf.Sin(phase));
-                float ridge = 1f - Mathf.Sqrt(asym * asym + 0.045f);
-                float snowDrift = Mathf.Pow(Mathf.Clamp01(ridge), 1.10f);
-                float glacialHill = 0.5f + 0.5f * Mathf.Cos(x * 0.055f + z * 0.078f + 0.8f * Mathf.Sin(z * 0.032f));
-                float alpineSwell = 0.5f + 0.5f * Mathf.Sin(x * 0.024f - z * 0.020f);
-                float h = snowDrift * 3.05f + glacialHill * 1.25f + alpineSwell * 0.70f;
+                // Fortaleza de Gelo: relevo proprio de terraços glaciais escalonados (platôs de fortaleza
+                // com degraus chanfrados e cristas facetadas), completamente distinto das dunas do Deserto.
+                float macro = 0.5f + 0.5f * Mathf.Sin(x * 0.028f + 0.6f) * Mathf.Cos(z * 0.026f - 0.4f);
+                // Escalonamento suave em 3 patamares (0m, ~1.15m, ~2.35m) sem ondas de duna
+                float rawLevel = macro * 2.2f + 0.35f * Mathf.Sin((x - z) * 0.032f);
+                float stepBase = Mathf.Floor(rawLevel);
+                float frac = rawLevel - stepBase;
+                float terrace = stepBase + Smooth01(0.36f, 0.64f, frac);
+                float h = Mathf.Clamp(terrace * 1.05f, 0f, 2.55f);
 
-                // Snow dunes slope smoothly down to the flat mirror-ice frozen lake basin (y = 0).
+                // Lago congelado plano e espelhado (y = 0) com margem de degrau glacial bem definida
                 float iceMask = SmoothTileMask(x, z, "i");
-                return h * (1f - Smooth01(0.08f, 0.78f, iceMask));
+                return h * (1f - Smooth01(0.05f, 0.55f, iceMask));
             }
             return 0f;
         }

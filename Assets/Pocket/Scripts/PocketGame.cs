@@ -35,15 +35,22 @@ namespace PocketDungeon
         Vector3 forward = Vector3.forward, dash, cameraVelocity;
         Vector2 touchMove;
         bool attackHeld, touchAttack, touchSkill, touchDodge, touchSpecial, touchUse, landed, won;
+#if POCKET_RELEASE
+        const bool AllBooksOpen = false;
+#else
         const bool AllBooksOpen = true;
+#endif
         bool captureMode, previewUnlocked = AllBooksOpen;
         int action;
         string notice = "";
 
         void Start()
         {
-            Initialize();
             var arguments=Environment.GetCommandLineArgs();
+#if POCKET_DIRECTOR
+            if(TryStartDirector(arguments))return;
+#endif
+            Initialize();
             int pdtest=Array.FindIndex(arguments,a=>a=="-pdtest"||a=="--pdtest");
             if(pdtest>=0)
             {
@@ -71,6 +78,12 @@ namespace PocketDungeon
             if(fidelity>=0&&fidelity+1<arguments.Length){StartCoroutine(CaptureFidelity(arguments[fidelity+1]));return;}
             int capture=Array.IndexOf(arguments,"--capture");
             if(capture>=0&&capture+1<arguments.Length){StartCoroutine(CaptureSet(arguments[capture+1]));return;}
+            int mobile=Array.IndexOf(arguments,"--capture-mobile");
+            if(mobile>=0&&mobile+1<arguments.Length){StartCoroutine(CaptureMobile(arguments[mobile+1]));return;}
+            int hudShots=Array.IndexOf(arguments,"--capture-hud");
+            if(hudShots>=0&&hudShots+1<arguments.Length){StartCoroutine(CaptureHud(arguments[hudShots+1]));return;}
+            int armorCapture=Array.IndexOf(arguments,"--capture-armor");
+            if(armorCapture>=0&&armorCapture+1<arguments.Length){StartCoroutine(CaptureArmorShowcase(arguments[armorCapture+1]));return;}
             // Provisório, a pedido do dono: todos os livros liberados. Volte para Array.Exists(arguments,a=>a=="--tudo") para reativar a progressão.
             previewUnlocked=AllBooksOpen||Array.Exists(arguments,a=>a=="--tudo");
             OpenHub();
@@ -87,6 +100,7 @@ namespace PocketDungeon
             view.fieldOfView=49;
             view.farClipPlane=200;
             BuildUI();
+            CreateHud();
         }
 
         // Godot looks at the map from +Z (north is the far side); this camera looks from -Z.
@@ -131,93 +145,13 @@ namespace PocketDungeon
             mode=0; ClearWorld();
             board=null; book=null;
             Lighting(null);
-
-            // Piso nobre da Biblioteca com tábuas escuras KayKit + tapete/astrolábio central
-            var libRoot = new GameObject("Biblioteca 3D").transform;
-            libRoot.SetParent(world);
-            var woodMat = Resources.Load<Material>("Pocket/Surfaces/M_L08_torre_madeira_mogno");
-            var floorSlab = Box("Piso da Biblioteca", new Vector3(0, -0.35f, 1.5f), new Vector3(30f, 0.7f, 22f), Ink("3E2A28"), libRoot);
-            if (woodMat) floorSlab.GetComponent<Renderer>().sharedMaterial = woodMat;
-            for (int gx = -3; gx <= 3; gx++)
-                for (int gz = -2; gz <= 2; gz++)
-                    Model("dungeon/floor_wood_large_dark", new Vector3(gx * 4f, -0.02f, gz * 4f + 1.5f), libRoot, 0.14f, ((gx + gz) & 1) * 90, fitFootprint: true, maxFootprint: 4.05f);
-
-            PlaceDecal("decal_torre_astrolabio", new Vector3(0f, 0.03f, 0.5f), 7.2f, 0f, new Color(1f, 0.92f, 0.74f, 0.72f), libRoot);
-
-            // Parede de fundo com estantes de livros (wall_shelves, shelf_large, shelf_small_candles) e colunas (pillar_decorated)
-            for (int wx = -3; wx <= 3; wx++)
-            {
-                float xPos = wx * 3.8f;
-                string wallPiece = (wx == 0) ? "dungeon/wall_arched" : (Mathf.Abs(wx) % 2 == 1 ? "dungeon/wall_shelves" : "dungeon/wall");
-                Model(wallPiece, new Vector3(xPos, 0f, 7.2f), libRoot, 4.1f, 180f, maxFootprint: 4.1f);
-                if (wx != 0)
-                    Model("dungeon/shelf_large", new Vector3(xPos, 0f, 6.25f), libRoot, 3.35f, 180f, maxFootprint: 2.8f);
-            }
-            // Estantes laterais em diagonal para envolver as bordas esquerda e direita da tela 16:9
-            for (int sz = -1; sz <= 2; sz++)
-            {
-                float zPos = sz * 3.4f + 0.4f;
-                Model("dungeon/wall_shelves", new Vector3(-11.2f, 0f, zPos), libRoot, 4.0f, 90f, maxFootprint: 4.0f);
-                Model("dungeon/shelf_large", new Vector3(-10.1f, 0f, zPos), libRoot, 3.25f, 90f, maxFootprint: 2.7f);
-                Model("dungeon/wall_shelves", new Vector3(11.2f, 0f, zPos), libRoot, 4.0f, -90f, maxFootprint: 4.0f);
-                Model("dungeon/shelf_large", new Vector3(10.1f, 0f, zPos), libRoot, 3.25f, -90f, maxFootprint: 2.7f);
-            }
-            foreach (float px in new[] { -9.2f, -4.6f, 4.6f, 9.2f })
-            {
-                Model("dungeon/pillar_decorated", new Vector3(px, 0f, 6.0f), libRoot, 4.2f, 0f, maxFootprint: 1.5f);
-                if (Mathf.Abs(px) > 7f)
-                    Model("dungeon/pillar_decorated", new Vector3(px * 0.98f, 0f, -1.6f), libRoot, 4.0f, 0f, maxFootprint: 1.5f);
-            }
-
-            // Mesas decoradas, cadeiras, estantes baixas com velas e candelabros nas laterais visíveis atrás/ao redor do painel
-            Model("dungeon/table_medium_decorated_A", new Vector3(-7.6f, 0f, 2.2f), libRoot, 1.35f, 24f, maxFootprint: 2.6f);
-            Model("dungeon/chair", new Vector3(-8.8f, 0f, 1.4f), libRoot, 1.25f, 65f, maxFootprint: 1.2f);
-            Model("dungeon/shelf_small_candles", new Vector3(-7.9f, 0f, 5.1f), libRoot, 1.85f, 15f, maxFootprint: 2.2f);
-            Model("dungeon/candle_triple", new Vector3(-7.4f, 1.32f, 2.2f), libRoot, 0.65f, 0f, maxFootprint: 0.7f);
-
-            Model("dungeon/table_medium_decorated_A", new Vector3(7.6f, 0f, 2.2f), libRoot, 1.35f, -24f, maxFootprint: 2.6f);
-            Model("dungeon/chair", new Vector3(8.8f, 0f, 1.4f), libRoot, 1.25f, -65f, maxFootprint: 1.2f);
-            Model("dungeon/shelf_small_candles", new Vector3(7.9f, 0f, 5.1f), libRoot, 1.85f, -15f, maxFootprint: 2.2f);
-            Model("dungeon/candle_triple", new Vector3(7.4f, 1.32f, 2.2f), libRoot, 0.65f, 20f, maxFootprint: 0.7f);
-
-            Model("dungeon/table_long_tablecloth_decorated_A", new Vector3(0f, 0f, 3.8f), libRoot, 1.35f, 0f, maxFootprint: 4.2f);
-            hubHero = new GameObject("Viajante da biblioteca").transform;
-            hubHero.SetParent(libRoot, false);
-            hubHero.SetPositionAndRotation(new Vector3(-4.62f, 0, -1.74f), Quaternion.Euler(0, 22f, 0));
-            var hubModel = Model(HeroModel, hubHero.position, hubHero, 1.85f, 202f);
-            if (hubModel) { SetupCharacterAnim(hubModel); PlayChar(hubHero, "Idle_A"); }
-            Glow(new Vector3(-5.8f, 2.6f, -5.0f), Ink("FDE3BD"), 6f, 3.1f);
-            RefreshHubOutfit();
-            RefreshHeroWeapons();
-
-            // Os 8 Tomos Mágicos em atriles nas laterais e centro
-            for(int i=0;i<8;i++)
-            {
-                float side = i < 4 ? -1f : 1f;
-                int idx = i % 4;
-                float x = side * (5.8f + (idx % 2) * 2.5f);
-                float z = -2.2f + (idx / 2) * 2.8f;
-                var stand = Model("dungeon/stool", new Vector3(x, 0f, z), libRoot, 0.92f, i * 25f, maxFootprint: 1.0f);
-                if (!stand) Box("Nicho", new Vector3(x, .45f, z), new Vector3(1.1f, .9f, 1.1f), Ink("694B41"), libRoot);
-                Model("models/book", new Vector3(x, 0.95f, z), libRoot, 0.72f, i * 19f + 160f, maxFootprint: 1.1f);
-            }
-
-            // 2 Point Lights quentes #FFBA66 com sombras suaves + luz central de leitura
-            Color warmCandle = Ink("FFBA66");
-            Glow(new Vector3(-7.0f, 3.1f, 1.8f), warmCandle, 16f, 5.2f, castShadows: true);
-            Glow(new Vector3(7.0f, 3.1f, 1.8f), warmCandle, 16f, 5.2f, castShadows: true);
-            Glow(new Vector3(0f, 3.6f, 3.2f), Ink("FFD699"), 14f, 3.1f, castShadows: false);
-
-            cameraVelocity=Vector3.zero;
-            view.fieldOfView = 50f;
-            view.transform.SetPositionAndRotation(new Vector3(0f, 5.4f, -8.8f), Quaternion.Euler(21f, 0f, 0f));
-            AttachMissionCosmetics(hubHero, true);
+            BuildHub3DScene();
             DrawHub();
             ResetRunSfxState();
             SyncMusicTarget();
         }
 
-        string HeroModel => journal != null && journal.heroine ? "models/guardiana" : "models/guardian";
+        string HeroModel => journal != null && journal.heroine ? "models/guardiana" : "hi3d/guardiao_real";
 
         public void OpenBook(int index) => OpenBook(index, UnityEngine.Random.Range(1, int.MaxValue));
         void OpenBook(int index, int seed)
@@ -235,7 +169,7 @@ namespace PocketDungeon
             hero=new GameObject("Viajante").transform; hero.SetParent(world); hero.position=board.Center(spawn);
             costume=NativeModel(HeroModel,hero.position,hero,1f,0)?.transform;
             if(!costume)costume=Box("Viajante",hero.position+Vector3.up*.86f,new Vector3(.65f,1.72f,.55f),Ink("DFBA76"),hero).transform;
-            else { SetupCharacterAnim(costume.gameObject,true); PlayHero("Idle_A", 1f, true); }
+            else { SetupCharacterAnim(costume.gameObject,true); ApplyModularArmor(costume); PlayHero("Idle_A", 1f, true); }
             runArm=journal.arm; runShield=journal.shield; runGrimoire="";
             RefreshHeroWeapons();
             if(journal.skin>0 && new MockPocketStore(false).Unlocked("dlc.skin.capas_biblioteca"))
@@ -269,6 +203,7 @@ namespace PocketDungeon
             notice="";
             ResetSpells();
             ResetArsenal();
+            ResetConsumables();
         }
 
         void Update()
@@ -276,7 +211,7 @@ namespace PocketDungeon
             TickRunSave();
             TickAutoBotHotkeys();
             TickAutoBotScreens();
-            if(!captureMode){float udt=Mathf.Min(Time.unscaledDeltaTime,.05f);UpdateMusic(udt);UpdateSfxAndAmbience(udt);}
+            if(!captureMode){float udt=Mathf.Min(Time.unscaledDeltaTime,.05f);UpdateMusic(udt);UpdateSfxAndAmbience(udt);if(mode==0)UpdateHubScene(udt);if(mode==8){UpdateCutscene(udt);return;}}
             if(!captureMode && mode==7){UpdateQuestPanelInput();return;}
             if(!captureMode && mode==6){UpdateMissionPanel(Mathf.Min(Time.unscaledDeltaTime,.045f));return;}
             if(captureMode || !hero || mode!=1)return;
@@ -295,6 +230,10 @@ namespace PocketDungeon
             time+=dt; statusClock-=dt;
             if(UpdateRide(dt)){CameraFollow(false);return;}
             TickAutoBot(dt);
+#if POCKET_DIRECTOR
+            if(directorBoss != null) ReadDirectorInput(dt);
+            else
+#endif
             ReadInput(dt);
             UpdateProgress(dt);
             UpdateFoes(dt);UpdateBossAndMiniBossEvents(dt);AnimateFoes(dt);TurnResidents(dt);
@@ -356,6 +295,9 @@ namespace PocketDungeon
         void CameraFollow(bool snap)
         {
             if(!hero)return;
+#if POCKET_DIRECTOR
+            if(directorBoss != null){FrameDirector(snap);return;}
+#endif
             float dt = snap ? 1f : Mathf.Min(Time.deltaTime, .045f);
             bool hasTile = board.Tiles.TryGetValue(Board.Key(hero.position), out var tile);
             bool inArea = hasTile && tile.area >= 0;

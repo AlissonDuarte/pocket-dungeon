@@ -338,14 +338,11 @@ namespace PocketDungeon
             heroWet = false; wetTime = 0; nextWaterWarn = WaterGrace; waterSummoned = 0;
         }
 
-        // ---------- HUD: blue shield strip over the life bar, ripple border in water ----------
-        RectTransform shieldBar;
+        // ---------- HUD: ripple border in water ----------
         Image[] rippleEdges;
 
-        void BuildSustainUI(RectTransform lifeRoom)
+        void BuildSustainUI()
         {
-            shieldBar = Fill(lifeRoom, 5, 22, LifeWidth, 13, OrbBlue, 0, 1, Pill).rectTransform;
-            shieldBar.gameObject.SetActive(false);
             rippleEdges = new Image[4];
             for (int i = 0; i < 4; i++)
             {
@@ -366,7 +363,6 @@ namespace PocketDungeon
 
         void DrawSustainUI()
         {
-            if (shieldBar) Stretch(shieldBar, LifeWidth * Mathf.Clamp01(orbShield / Mathf.Max(1, MaxNow)));
             if (rippleEdges == null) return;
             for (int i = 0; i < rippleEdges.Length; i++)
             {

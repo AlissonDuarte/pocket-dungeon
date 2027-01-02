@@ -23,7 +23,7 @@ namespace PocketDungeon
             attackTime90 = poisonProof = freezeProof = toadTime = grimoireTime = 0;
             undeadBonus = stoneBonus = forgeBonus = pharaohBonus = anvilBurn = lanternGuard = acidFlask = mapRevealed = false;
             sandHits = grimoireSkill = grimoireRooms = squireGift = missionDamageTaken = 0;
-            doubledBlessing = ""; toadBody = null; missionHelper = null;
+            doubledBlessing = ""; toadBody = null;
             secretOpeners.Clear(); revealedAreas.Clear(); warmHearths.Clear();
             coreQuest = pageQuest = null; coreGear = scribePage = false; flame = 0; slideBlock = null;
         }
@@ -265,35 +265,8 @@ namespace PocketDungeon
                     () => { ToggleCosmetic(item.id); DrawMissionWardrobe(); }, size: 17);
                 button.interactable = open;
             }
-            UI("Voltar", body, 32, 507, 180, 58, DrawWardrobe, size: 19);
+            BackTo(DrawWardrobe);
             if (hubHero) AttachMissionCosmetics(hubHero, true);
-        }
-
-        // ---------- Quest helper (v18: sequential step-by-step + clickable to open Quest Panel) ----------
-        RectTransform missionHelper;
-        Text missionLines;
-        Image missionPlate;
-        Text questBtnLabel;
-
-        void BuildMissionHelper()
-        {
-            missionPlate = Fill(ui, 24, 146, 446, 84, NightInk, 0, 1, Card);
-            missionPlate.raycastTarget = true;
-            var plateBtn = missionPlate.gameObject.AddComponent<Button>();
-            plateBtn.targetGraphic = missionPlate;
-            plateBtn.onClick.AddListener(OpenQuestPanel);
-            missionHelper = missionPlate.rectTransform;
-            missionLines = Label("", missionHelper, 16, 8, 414, 64, 17, parchment);
-            missionLines.alignment = TextAnchor.UpperLeft; missionLines.lineSpacing = 1.08f;
-            missionLines.horizontalOverflow = HorizontalWrapMode.Wrap; missionLines.verticalOverflow = VerticalWrapMode.Overflow;
-            missionLines.supportRichText = true;
-
-            // Dedicated HUD button to open Quest Panel (next to Pause)
-            var qBtn = UI("Quests", ui, -382, 22, 110, 44, OpenQuestPanel, new Color(0.22f, 0.18f, 0.30f, 0.94f), 17);
-            var qRt = qBtn.GetComponent<RectTransform>();
-            qRt.anchorMin = qRt.anchorMax = new Vector2(1, 1);
-            qRt.anchoredPosition = new Vector2(-382, -22);
-            questBtnLabel = qBtn.GetComponentInChildren<Text>();
         }
 
         IEnumerable<Mission> ShownMissions()
@@ -303,29 +276,6 @@ namespace PocketDungeon
                 .OrderBy(m => m == followed ? -1 : m.rank == MissionRank.Mandatory ? 0 : 1);
         }
 
-        void DrawMissionHelper()
-        {
-            if (!missionHelper) return;
-            int foundCount = JournalQuests().Count();
-            if (questBtnLabel) questBtnLabel.text = foundCount > 0 ? $"Diário ({foundCount})" : "Diário";
-            var tracked = ActiveTrackedMission();
-            missionPlate.gameObject.SetActive(tracked != null);
-            if (tracked == null) return;
-            var requested = RequestedMission();
-            var hint = NextHint(requested);
-            int meters = Mathf.RoundToInt(Distance(hero.position, hint.at));
-            string target = hint.prerequisite ?? tracked.title;
-            var lines = new List<string> {
-                $"<color=#FFD468><b>★ {target}</b></color>  <color=#8FD8F5>{meters} m</color>",
-                $"<size=16>{hint.line}</size>"
-            };
-            if (!string.IsNullOrEmpty(hint.prerequisite))
-                lines.Add($"<size=14><color=#BFE3D0>Depois · {requested.title}</color></size>");
-            missionLines.text = string.Join("\n", lines);
-            float height = Mathf.Max(40, missionLines.preferredHeight);
-            missionLines.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-            missionHelper.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height + 18);
-        }
 
         void BuildBossWard()
         {

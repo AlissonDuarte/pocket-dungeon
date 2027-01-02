@@ -50,17 +50,18 @@ namespace PocketDungeon
                 key.StartsWith("Walking", StringComparison.OrdinalIgnoreCase) ||
                 key.StartsWith("Running", StringComparison.OrdinalIgnoreCase) ||
                 key.StartsWith("Block", StringComparison.OrdinalIgnoreCase) ||
-                key.StartsWith("Charge", StringComparison.OrdinalIgnoreCase))
+                key.StartsWith("Charge", StringComparison.OrdinalIgnoreCase) ||
+                IsBossLoopClip(key))
                 return WrapMode.Loop;
             if (key.StartsWith("Death", StringComparison.OrdinalIgnoreCase))
                 return WrapMode.ClampForever;
             return WrapMode.ClampForever;
         }
 
-        // v19: 7 custom-rigged creatures with embedded organic FBX clips (must NOT receive Rig_Medium clips).
+        // v19+: custom-rigged creatures with embedded organic FBX clips (must NOT receive Rig_Medium clips).
         static readonly HashSet<string> CustomRigHi3D = new(StringComparer.OrdinalIgnoreCase)
         {
-            "bruxa_lodo", "sapo_rei", "sapo", "mutuca", "lodao", "lodo", "npc_aprendiz"
+            "bruxa_lodo", "sapo_rei", "sapo", "mutuca", "lodao", "lodo", "npc_aprendiz", "cartografo", "guardiao_real", "paladino_solar", "guardiao_biblioteca"
         };
         static readonly Dictionary<string, Dictionary<string, AnimationClip>> customAnimClips = new(StringComparer.OrdinalIgnoreCase);
 
@@ -153,6 +154,17 @@ namespace PocketDungeon
             return null;
         }
 
+        static Animation PrepareEmbeddedAnimation(GameObject root)
+        {
+            if (!root) return null;
+            var anim = root.GetComponentInChildren<Animation>(true);
+            if (!anim) return null;
+            anim.playAutomatically = false;
+            anim.cullingType = AnimationCullingType.BasedOnRenderers;
+            PlayChar(root.transform, "Idle_A", 1f);
+            return anim;
+        }
+
         static CharRig RigOf(Transform root)
         {
             if (!root) return null;
@@ -191,21 +203,18 @@ namespace PocketDungeon
         // ---------- Per-frame presentation ----------
         sealed class Corpse { public Transform body; public float age, life; public bool rigged, major; public Vector3 size; }
         sealed class Slash { public GameObject body; public Mesh mesh; public Material material; public Color color; public float age; }
-        sealed class Popup { public TextMesh text, shade; public float age, size; public Vector3 from, drift; }
         sealed class Flash { public Renderer[] parts; public float left; }
         readonly List<Corpse> corpses = new();
         readonly List<Slash> slashes = new();
-        readonly List<Popup> popups = new();
         readonly List<Flash> flashes = new();
         static MaterialPropertyBlock tintBlock;
         float hitStop, shake, dying;
-        int popupSeq;
 
         void ResetPresentation()
         {
             foreach (var s in slashes) { Destroy(s.mesh); Destroy(s.material); }
-            corpses.Clear(); slashes.Clear(); popups.Clear(); flashes.Clear(); rigs.Clear();
-            hitStop = shake = dying = 0; popupSeq = 0;
+            corpses.Clear(); slashes.Clear(); flashes.Clear(); rigs.Clear();
+            hitStop = shake = dying = 0;
         }
 
         void AnimatePresentation(float dt)
@@ -250,42 +259,6 @@ namespace PocketDungeon
                 }
                 Destroy(s.body); Destroy(s.mesh); Destroy(s.material); slashes.RemoveAt(i);
             }
-            for (int i = popups.Count - 1; i >= 0; i--)
-            {
-                var p = popups[i]; p.age += dt;
-                if (!p.text) { popups.RemoveAt(i); continue; }
-                float t = p.age / .68f;
-                FitPopup(p);
-                float a = Mathf.Clamp01((1 - t) * 2.5f);
-                var ink = p.text.color; ink.a = a; p.text.color = ink;
-                p.shade.color = new Color(.10f, .06f, .12f, a * .88f);
-                if (t >= 1) { Destroy(p.text.gameObject); popups.RemoveAt(i); }
-            }
-        }
-
-        void RefreshPopups()
-        {
-            for (int i = 0; i < popups.Count; i++) FitPopup(popups[i]);
-        }
-
-        void FitPopup(Popup p)
-        {
-            if (!p.text || !view) return;
-            float t = Mathf.Clamp01(p.age / .68f);
-            float punch = 1f + .24f * Mathf.Clamp01(1f - p.age / .11f);
-            Vector3 pos = p.from + p.drift * (1f - (1f - t) * (1f - t));
-            float dist = Mathf.Max(1.2f, Vector3.Dot(pos - view.transform.position, view.transform.forward));
-            float frustumH = view.orthographic
-                ? view.orthographicSize * 2f
-                : 2f * dist * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad);
-            // TextMesh (fontSize 48) mede ~4.8 * characterSize em unidades do mundo na escala 1.
-            // Limita a altura aparente na tela (~2.2% a 3.6% da tela) mesmo com câmera próxima.
-            float rawH = 4.8f * p.size * punch;
-            float maxScreenFrac = Mathf.Clamp(p.size * .27f, .026f, .042f);
-            float maxH = frustumH * maxScreenFrac;
-            float scale = rawH > maxH ? punch * (maxH / Mathf.Max(.001f, rawH)) : punch;
-            p.text.transform.localScale = Vector3.one * scale;
-            p.text.transform.SetPositionAndRotation(pos, view.transform.rotation);
         }
 
         void FlashModel(Transform model, Color tint, float seconds)
@@ -298,36 +271,21 @@ namespace PocketDungeon
             flashes.Add(new Flash { parts = parts, left = seconds });
         }
 
-        void PopNumber(Vector3 p, float amount, Color color, float size, string mark = "")
-        {
-            if (!world || amount < .5f || popups.Count > 24) return;
-            string value = Mathf.CeilToInt(amount) + mark;
-            float side = ((popupSeq++ % 3) - 1) * .28f;
-            Vector3 origin = p + (view ? view.transform.right * side : Vector3.right * side);
-            var text = Sign(world, origin, value, color, size);
-            var shade = Sign(text.transform, origin, value, Color.black, size);
-            float off = Mathf.Max(.022f, size * .26f);
-            shade.transform.localPosition = new Vector3(off, -off, .02f);
-            shade.transform.localRotation = Quaternion.identity;
-            text.GetComponent<MeshRenderer>().sortingOrder = 2;
-            shade.GetComponent<MeshRenderer>().sortingOrder = 1;
-            var popup = new Popup
-            {
-                text = text, shade = shade, from = origin, size = size,
-                drift = (view ? view.transform.right * (side * .45f) : Vector3.zero) + Vector3.up * .82f
-            };
-            popups.Add(popup);
-            FitPopup(popup);
-        }
-
         void Fell(Opponent foe)
         {
             if (!foe.model || !world) return;
             foe.model.SetParent(world, true);
             bool major = foe.boss || IsMiniBoss(foe);
-            if (foe.rigged) { rigs.Remove(foe.model); PlayChar(foe.model, "Death_A", major ? 0.95f : 1.3f, true); }
-            else Burst(foe.model.position + Vector3.up * .7f, Ink(book.theme == "pantano" ? "B46BE0" : "8D7A82"), major ? 24 : 14);
-            corpses.Add(new Corpse { body = foe.model, rigged = foe.rigged, major = major, life = foe.rigged ? (major ? 2.1f : 1.6f) : (major ? 0.85f : 0.55f), size = foe.model.localScale });
+            if (foe.rigged)
+            {
+                float deathLife = major ? 2.1f : 1.6f;
+                if (foe.boss) PlayBossDeathAnim(foe, out deathLife);
+                else { rigs.Remove(foe.model); PlayChar(foe.model, "Death_A", major ? 0.95f : 1.3f, true); }
+                corpses.Add(new Corpse { body = foe.model, rigged = true, major = major, life = deathLife, size = foe.model.localScale });
+                return;
+            }
+            Burst(foe.model.position + Vector3.up * .7f, Ink(book.theme == "pantano" ? "B46BE0" : "8D7A82"), major ? 24 : 14);
+            corpses.Add(new Corpse { body = foe.model, rigged = false, major = major, life = major ? 0.85f : 0.55f, size = foe.model.localScale });
         }
 
         // ---------- Opponents ----------
@@ -349,6 +307,7 @@ namespace PocketDungeon
                         e.body.rotation = Quaternion.Slerp(e.body.rotation, Quaternion.LookRotation(look), 1 - Mathf.Exp(-10 * dt));
                 }
                 if (!e.rigged) { AnimateBeast(e); continue; }
+                if (e.boss) { UpdateBossAnimation(e, dt); continue; }
                 if (e.emerge > 0 || e.flinch > 0 || e.windup > 0 || e.swing > 0) continue;
                 if (e.stun <= 0 && e.pace > .3f) PlayChar(e.model, e.pace > 4.4f ? "Running_A" : "Walking_A", 1.3f);
                 else PlayChar(e.model, "Idle_A");
@@ -361,11 +320,11 @@ namespace PocketDungeon
             TryPlayEnemyAudioHook(e, EnemyAudioEvent.Windup);
             VfxEnemyCharge(e);
             if (!e.rigged) return;
+            if (e.boss) { StartBossWindup(e); return; }
             string kind = e.data.attack;
             float total = e.windup + (kind == "shoot" || kind == "lob" ? .5f : .27f);
             e.flinch = 0; e.swing = total + .3f;
-            if (e.boss) PlayChar(e.model, "Attack_C", .5f / total, true);
-            else if (kind == "slam") PlayChar(e.model, "Attack_C", .5f / total, true);
+            if (kind == "slam") PlayChar(e.model, "Attack_C", .5f / total, true);
             else if (kind == "shoot") PlayChar(e.model, "Use_Item", 1, true);
             else if (kind == "lob") PlayChar(e.model, "Throw", 1.1f, true);
             else PlayChar(e.model, "Attack_A", .23f / total, true);

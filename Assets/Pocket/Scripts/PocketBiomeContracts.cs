@@ -360,13 +360,14 @@ namespace PocketDungeon
             }
         };
 
-        // Gelo (Howling Fjord/Dragonblight/Storm Peaks): neve com pinheiros, rochas e pinheiros caidos;
-        // o lago congelado fica limpo e legivel, so com espinhos de gelo, cristais e pedras presas.
+        // Gelo (Icecrown/Storm Peaks/Howling Fjord): fortaleza glacial nordica em terraços escalonados,
+        // muralhas quebradas, braseiros de vigia, pinheiros escuros nevados e lago congelado espelhado.
         static BiomeContract Ice() => new BiomeContract
         {
             name = "Gelo",
-            ground = new GroundRatio { wildernessMin = .68f, pathMin = .07f, pathMax = .24f, pathTarget = .12f, ruinMin = .015f, ruinMax = .15f },
-            ruinAnchors = new[] { ("enigma", 5), ("jaulas", 5), ("tesouro", 5), ("preparo", 3) },
+            ground = new GroundRatio { wildernessMin = .52f, pathMin = .12f, pathMax = .26f, pathTarget = .18f, ruinMin = .12f, ruinMax = .30f },
+            ruinAreas = new[] { "inicio", "enigma", "chefe" },
+            ruinAnchors = new[] { ("chefe", 10), ("enigma", 6), ("jaulas", 6), ("tesouro", 6), ("preparo", 4), ("inicio", 5) },
             hazardCells = new[] { "i" }, hazardWalkable = true, hazardPerCell = 2,
             edgeShrubs = new[] { "polytope/PT_Generic_Shrub_01_dead", "polytope/PT_Generic_Rock_01", "worlds/stones" },
             cameraShrubs = new[] { "polytope/PT_Generic_Shrub_01_dead", "worlds/stones" },
@@ -426,6 +427,13 @@ namespace PocketDungeon
                 new KitPiece(.45f, .7f, 1.1f, KitPart.Vegetacao, 0f, false, "polytope/PT_Generic_Shrub_01_dead"),
                 new KitPiece(.3f, .5f, 1.1f, KitPart.Rocha, 0f, false, Rocks),
             },
+            pathDressing = new[] { new KitPiece(.06f, .10f, 1.8f, KitPart.Rocha, 0f, false, "dungeon/floor_tile_large", "bits/Stone_Bricks_Stack_Small") },
+            pathChance = .38f, pathMicroPerCell = 1,
+            ruinDressing = new[] {
+                new KitPiece(1.1f, 1.6f, 1.2f, KitPart.Resto, 0f, true, "worlds/brazier"),
+                new KitPiece(1.5f, 2.3f, 1.4f, KitPart.Rocha, 0f, true, "worlds/ice_spire"),
+                new KitPiece(.5f, .8f, 1.5f, KitPart.Rocha, 0f, false, "bits/Stone_Bricks_Stack_Medium", "bits/Stone_Chunks_Large") },
+            ruinChance = .45f,
             gate = new GateKit
             {
                 arch = "worlds/ruin_arch", barrier = "dungeon/barrier", wall = "dungeon/wall_half", seal = "worlds/ice_spire",

@@ -179,8 +179,8 @@ namespace PocketDungeon
         {
             return items.Where(x=>!x.used&&Distance(x.position,hero.position)<2.45f&&Mathf.Abs(x.position.y-hero.position.y)<1.4f&&
                     x.kind!="jaula"&&(x.kind!="pedestal"||carried.Contains(x.id)))
-                .OrderBy(x=>Distance(x.position,hero.position))
-                .ThenBy(x=>x.kind is "relíquia" or "pedestal" or "portal"?0:1).FirstOrDefault();
+                .OrderBy(x=>x.kind is "relíquia" or "pedestal" or "baú" or "alavanca" or "portal"?0:(x.kind is "salto" or "carrinho"?2:1))
+                .ThenBy(x=>Distance(x.position,hero.position)).FirstOrDefault();
         }
         void UseNearest()
         {

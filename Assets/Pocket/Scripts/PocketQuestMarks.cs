@@ -31,14 +31,14 @@ namespace PocketDungeon
 
         void BuildQuestMarks()
         {
-            questMarks.Clear();
+            questMarks.Clear(); stepClock = 0;
             markHeights.Clear();
             questMarkLayer = R("Marcadores de quest", ui, 0, 0, 0, 0);
             questMarkLayer.anchorMin = Vector2.zero; questMarkLayer.anchorMax = Vector2.one;
             questMarkLayer.pivot = new Vector2(.5f, .5f);
             questMarkLayer.offsetMin = questMarkLayer.offsetMax = Vector2.zero;
 
-            var plate = Fill(ui, -290, -150, 490, 78, NightInk, .5f, 0, Card);
+            var plate = Fill(ui, -290, -250, 490, 78, NightInk, .5f, 0, Card);
             plate.raycastTarget = false;
             stepBanner = plate.rectTransform;
             var badge = Fill(stepBanner, 10, 9, 60, 60, Color.white, 0, 1, UiSprite("quest_mark"));
@@ -155,11 +155,19 @@ namespace PocketDungeon
             areaHalo.SetActive(true);
         }
 
+        float stepClock; Mission stepMission;
         void DrawStepBanner(Mission main)
         {
             if (!stepBanner) return;
-            bool show = main != null;
-            if (!show) { stepBanner.gameObject.SetActive(false); stepToastKey = null; return; }
+            if (main == null) { stepBanner.gameObject.SetActive(false); stepToastKey = null; stepMission = null; return; }
+            stepClock -= Time.unscaledDeltaTime;
+            if (!captureMode && main == stepMission && stepClock > 0)
+            {
+                stepToastLeft -= Time.unscaledDeltaTime;
+                SetActive(stepBanner, stepToastLeft > 0f);
+                return;
+            }
+            stepClock = .25f; stepMission = main;
             var lore = LoreFor(main);
             int total = lore?.etapas != null && lore.etapas.Length > 0 ? lore.etapas.Length : 1;
             int step = Mathf.Min(CurrentStepIndex(main, lore), total - 1);
@@ -246,13 +254,24 @@ namespace PocketDungeon
             AddButton(attackButton);
             AddButton(dodgeButton);
             AddButton(useButton);
+            AddButton(swapButton);
             for (int i = 0; i < SpellSlotCount; i++) AddButton(spellButtons[i]);
             if (LocalRectInLayer(stickBase, out var sr))
                 circles.Add((sr.center, Mathf.Max(sr.width, sr.height) * .5f + 18f));
             if (LocalRectInLayer(stepBanner, out var stepR))
                 boxes.Add(Rect.MinMaxRect(stepR.xMin - 14f, stepR.yMin - 14f, stepR.xMax + 14f, stepR.yMax + 14f));
-            if (LocalRectInLayer(minimap, out var mapR))
-                boxes.Add(Rect.MinMaxRect(mapR.xMin - 14f, mapR.yMin - 14f, mapR.xMax + 14f, mapR.yMax + 14f));
+            void AddBox(RectTransform rt, float gap = 8f)
+            {
+                if (LocalRectInLayer(rt, out var r)) boxes.Add(Rect.MinMaxRect(r.xMin - gap, r.yMin - gap, r.xMax + gap, r.yMax + gap));
+            }
+            AddBox(minimap, 14f);
+            AddBox(pauseRect, 4f); AddBox(bossCamBtnRect, 4f);
+            AddBox((RectTransform)hud.header.objectivePanel.transform);
+            AddBox(bossPanel); AddBox(bossPanel2);
+            foreach (var slot in hud.consumables.slots) AddBox((RectTransform)slot.transform);
+            // Só a faixa central do aviso, que é mais larga que o texto.
+            if (hint && !string.IsNullOrEmpty(hint.text) && LocalRectInLayer(hint.rectTransform, out var note))
+                boxes.Add(Rect.MinMaxRect(note.center.x - 190f, note.yMin, note.center.x + 190f, note.yMax));
         }
 
         bool PointOverlapsHud(Vector2 pos, Vector2 pointerOffset, float radius, bool hasPointer,
@@ -278,10 +297,26 @@ namespace PocketDungeon
             return false;
         }
 
+        // Objetivo ou barras de chefe, o que estiver na tela.
+        bool TopPlate(out Rect plate)
+        {
+            bool any = false; Rect all = default;
+            void Add(RectTransform rt)
+            {
+                if (!LocalRectInLayer(rt, out var r)) return;
+                all = any ? Rect.MinMaxRect(Mathf.Min(all.xMin, r.xMin), Mathf.Min(all.yMin, r.yMin), Mathf.Max(all.xMax, r.xMax), Mathf.Max(all.yMax, r.yMax)) : r;
+                any = true;
+            }
+            Add((RectTransform)hud.header.objectivePanel.transform); Add(bossPanel); Add(bossPanel2);
+            plate = all; return any;
+        }
+
+        static readonly List<(Vector2 center, float radius)> markCircles = new(16);
+        static readonly List<Rect> markBoxes = new(16);
+
         Vector2 KeepMarkClearOfHud(Vector2 desired, Rect area, Vector2 pointerOffset, float radius, bool hasPointer)
         {
-            var circles = new List<(Vector2 center, float radius)>(8);
-            var boxes = new List<Rect>(4);
+            var circles = markCircles; var boxes = markBoxes;
             CollectHudObstacles(circles, boxes);
             if (circles.Count == 0 && boxes.Count == 0) return desired;
 
@@ -292,6 +327,9 @@ namespace PocketDungeon
             Vector2 Clamp(Vector2 v) => new Vector2(Mathf.Clamp(v.x, bounds.xMin, bounds.xMax), Mathf.Clamp(v.y, bounds.yMin, bounds.yMax));
 
             Vector2 p = Clamp(desired);
+            // Alvo para cima: a placa do topo tomaria o lugar; o marcador vai para o lado dela em vez de descer até o herói.
+            if (hasPointer && TopPlate(out var plate) && p.y > plate.yMin - radius - 40f && p.x > plate.xMin - radius && p.x < plate.xMax + radius)
+                p = Clamp(new Vector2(plate.xMax + radius + Mathf.Max(0f, -pointerOffset.x) + 12f, p.y));
             if (!PointOverlapsHud(p, pointerOffset, radius, hasPointer, circles, boxes)) return p;
 
             // Relaxamento iterativo empurrando para fora de botões, joystick, minimapa e banner de passo.

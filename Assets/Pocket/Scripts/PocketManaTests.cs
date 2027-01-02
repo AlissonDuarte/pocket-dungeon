@@ -117,7 +117,7 @@ namespace PocketDungeon
 
             // Barra do HUD.
             BuildPlayUI(); DrawPlayStatus();
-            check(manaBar != null && manaText != null && manaText.text.StartsWith("Mana 37"), "HUD mostra a barra de mana");
+            check(hud.status.manaText.text.StartsWith("37 / "), "HUD mostra a barra de mana");
 
             // Guerreiro: golpes marciais não gastam mana e a barra some.
             journal.build = new[] { "investida", "golpeamplo" };
@@ -128,7 +128,7 @@ namespace PocketDungeon
             float warriorMana = mana; CastSpellSlot(0, Vector3.zero);
             check(Near(mana, warriorMana, .01f) && slotCd[0] > 0f, "Conjurar golpe marcial não gasta mana");
             DrawPlayStatus();
-            check(manaRoomRect != null && !manaRoomRect.gameObject.activeSelf, "Barra de mana some para o guerreiro");
+            check(!hud.status.mana.gameObject.activeSelf, "Barra de mana some para o guerreiro");
 
             // Conjurador: sem Inteligência o tanque é curto; com ela, cresce.
             journal.build = new[] { "bola" }; journal.attributes[PocketTree.Fog] = 30;
@@ -137,7 +137,7 @@ namespace PocketDungeon
             journal.attributes[PocketTree.Int] = 12;
             check(UsesMana && MaxMana >= noInt + 50f && ManaRegen > regenNoInt * 1.8f, $"Inteligência dá mana e regeneração ao conjurador ({noInt:0} -> {MaxMana:0})");
             DrawPlayStatus();
-            check(manaRoomRect.gameObject.activeSelf, "Barra de mana aparece para o conjurador");
+            check(hud.status.mana.gameObject.activeSelf, "Barra de mana aparece para o conjurador");
         }
 
         void TestBossCamera(Action<bool, string> check)

@@ -96,7 +96,8 @@ namespace PocketDungeon
         static Ware FindWare(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
-            return Wares.Find(w => w.id == id);
+            foreach (var w in Wares) if (w.id == id) return w; // lido a cada quadro: sem lambda
+            return null;
         }
 
         // Escolhas da partida (salvas em BonusFields).
@@ -125,17 +126,17 @@ namespace PocketDungeon
         // Multiplicador de um atributo: 2% por ponto nos de dano.
         float Scale(int attr, bool hub = false, float per = .02f) => 1f + EffAttr(attr, hub) * per;
         float EffCooldownMult(bool hub = false) => 1f; // a recarga vem das passivas e das melhorias
-        float EffMaxHealth(bool hub = false) => (journal?.MaxHealth ?? 100f) * (Scale(PocketTree.Vid, hub, .03f) + TreeStats.health);
+        float EffMaxHealth(bool hub = false) => (journal?.MaxHealth ?? 100f) * (Scale(PocketTree.Vid, hub, .03f) + TreeStats.health) + ComputeArmorBonuses().hp;
         float EffDamage(bool hub = false)
         {
             if (journal == null) return 12f;
-            return journal.Damage * (1f + TreeStats.damage) * (hub ? 1f : TreeDamageMult);
+            return journal.Damage * (1f + TreeStats.damage + ComputeArmorBonuses().damage) * (hub ? 1f : TreeDamageMult);
         }
-        float EffMagic(bool hub = false) => Scale(PocketTree.Int, hub) * (1f + TreeStats.magic);
-        float EffMove => Mathf.Clamp(5.2f * Scale(PocketTree.Vel, false, .01f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f) * TreeMoveMult * (1f + TreeStats.move);
+        float EffMagic(bool hub = false) => Scale(PocketTree.Int, hub) * (1f + TreeStats.magic + ComputeArmorBonuses().magic);
+        float EffMove => Mathf.Clamp(5.2f * Scale(PocketTree.Vel, false, .01f) * (grimoireBuffTime > 0 ? 1.35f : 1f), 5.2f, 8.8f) * TreeMoveMult * (1f + TreeStats.move + ComputeArmorBonuses().move);
         float EffRate => Mathf.Min(1.75f, Scale(PocketTree.Vel, false, .01f)) * (1f + TreeStats.rate);
-        float EffArmor => 0f;
-        float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + TreeStats.crit);
+        float EffArmor => ComputeArmorBonuses().armor;
+        float EffCrit(bool hub = false) => Mathf.Min(.65f, (journal?.Crit ?? .05f) + TreeStats.crit + ComputeArmorBonuses().crit);
 
         static string WareStatsSummary(Ware w)
         {
@@ -248,6 +249,7 @@ namespace PocketDungeon
 
             var hit = new List<Opponent>();
             Opponent first = null;
+            HitBossConstructs(hero.position, reach, forward, dot, strength);
             foreach (var foe in foes.ToArray())
             {
                 Vector3 delta = Flat(foe.body.position - hero.position);
@@ -1125,6 +1127,8 @@ namespace PocketDungeon
                     }
                 }
                 if (!gone)
+                {
+                    HitBossConstructsPoint(to, 1.05f, s.damage);
                     foreach (var foe in foes.ToArray())
                     {
                         if (foe.hp <= 0 || !foe.body || s.hit.Contains(foe) || Distance(foe.body.position, to) > foe.data.radius + .45f) continue;
@@ -1138,6 +1142,7 @@ namespace PocketDungeon
                             StickArrow(foe.body.position + Vector3.up * 1.02f, s.direction, foe, s.arrowEnchant, s.third);
                         if (!s.pierce) { gone = true; break; }
                     }
+                }
                 if (!gone) continue;
                 if (s.blast > 0)
                 {

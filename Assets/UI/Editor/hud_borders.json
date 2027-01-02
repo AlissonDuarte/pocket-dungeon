@@ -1,0 +1,602 @@
+{
+"hud_portrait_ring": {
+"size": [
+300,
+280
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_portrait_knight": {
+"size": [
+300,
+280
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_level_badge": {
+"size": [
+102,
+126
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_bars_frame": {
+"size": [
+520,
+207
+],
+"border": [
+165,
+0,
+115,
+0
+]
+},
+"hud_hp_fill": {
+"size": [
+495,
+53
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_mp_fill": {
+"size": [
+495,
+50
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_buff_sword": {
+"size": [
+69,
+71
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_buff_wind": {
+"size": [
+68,
+71
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_buff_shield": {
+"size": [
+69,
+71
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_buff_fire": {
+"size": [
+68,
+71
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_banner_gem": {
+"size": [
+194,
+61
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_banner": {
+"size": [
+895,
+110
+],
+"border": [
+109,
+0,
+110,
+0
+]
+},
+"hud_skull": {
+"size": [
+45,
+57
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_panel": {
+"size": [
+658,
+114
+],
+"border": [
+24,
+24,
+24,
+24
+]
+},
+"hud_thinbar": {
+"size": [
+540,
+28
+],
+"border": [
+14,
+0,
+14,
+0
+]
+},
+"hud_thin_fill": {
+"size": [
+256,
+15
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_map_ring": {
+"size": [
+462,
+466
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_map_paper": {
+"size": [
+358,
+358
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_pin_chest": {
+"size": [
+37,
+32
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_pin_boss": {
+"size": [
+39,
+43
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_pin_hero": {
+"size": [
+25,
+25
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_plate": {
+"size": [
+251,
+79
+],
+"border": [
+24,
+24,
+24,
+24
+]
+},
+"hud_coin": {
+"size": [
+42,
+42
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_crystal": {
+"size": [
+36,
+48
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_bag": {
+"size": [
+125,
+72
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_stick_base": {
+"size": [
+424,
+429
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_stick_thumb": {
+"size": [
+162,
+162
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_potion_life": {
+"size": [
+67,
+76
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_potion_mana": {
+"size": [
+67,
+76
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_shortcut": {
+"size": [
+419,
+125
+],
+"border": [
+132,
+0,
+24,
+0
+]
+},
+"hud_attack_sword": {
+"size": [
+147,
+149
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_attack_base": {
+"size": [
+373,
+372
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_frame_stone": {
+"size": [
+171,
+171
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_frame_bronze": {
+"size": [
+167,
+166
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_dodge_art": {
+"size": [
+144,
+144
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_swap_art": {
+"size": [
+143,
+142
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_skill_trovoada": {
+"size": [
+144,
+144
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_skill_pancada": {
+"size": [
+144,
+144
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_skill_golpeamplo": {
+"size": [
+144,
+144
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_skill_investida": {
+"size": [
+144,
+144
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_glow_gold": {
+"size": [
+280,
+280
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_glow_purple": {
+"size": [
+280,
+280
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_disc": {
+"size": [
+256,
+256
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_skill_back": {
+"size": [
+256,
+256
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_scroll": {
+"size": [
+90,
+94
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_slot": {
+"size": [
+133,
+131
+],
+"border": [
+28,
+28,
+28,
+28
+]
+},
+"hud_xp_frame": {
+"size": [
+645,
+50
+],
+"border": [
+20,
+0,
+20,
+0
+]
+},
+"hud_xp_fill": {
+"size": [
+256,
+27
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_spark": {
+"size": [
+64,
+64
+],
+"border": [
+0,
+0,
+0,
+0
+]
+},
+"hud_alert": {
+"size": [
+59,
+56
+],
+"border": [
+0,
+0,
+0,
+0
+]
+}
+}

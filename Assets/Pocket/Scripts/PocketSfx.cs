@@ -245,6 +245,13 @@ namespace PocketDungeon
             return pick;
         }
 
+        void SfxHeroVoice(string name, float relativeVolume = 1f, float pitchMin = 0.97f, float pitchMax = 1.03f)
+        {
+            // A voz original encaixa bem na Guerreira; no Guerreiro aplicamos pitch mais grave/masculino.
+            float genderScale = (journal != null && journal.heroine) ? 1.0f : 0.81f;
+            PlaySfx(name, relativeVolume, pitchMin * genderScale, pitchMax * genderScale);
+        }
+
         void SfxSwordSwing()
         {
             int idx = PickNonRepeatingVariant(3, ref lastSwingVariant) + 1;

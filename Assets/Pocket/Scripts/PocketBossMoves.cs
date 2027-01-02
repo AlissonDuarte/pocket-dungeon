@@ -10,12 +10,8 @@ namespace PocketDungeon
         float pullTime;
         void BossAttack(Opponent enemy,Vector3 p,Vector3 axis,float damage)
         {
-            var template=enemy.data;
-            var choices=(Distance(p,hero.position)<4.5f?template.near:template.far).AsEnumerable();
-            if(enemy.phase>=2)choices=choices.Concat(template.p2);
-            if(enemy.phase>=3)choices=choices.Concat(template.p3);
-            var options=choices.Where(x=>x!=enemy.previous).Distinct().ToArray();
-            string move=options.Length==0?"slam":options[UnityEngine.Random.Range(0,options.Length)];
+            if (TryCustomBossAttack(enemy, p, axis, damage)) return;
+            string move = ConsumePendingBossMove(enemy, p);
             enemy.previous=move;
             float haste=1+(enemy.phase-1)*.13f;
             Vector3 aimed=enemy.aim;
@@ -55,8 +51,16 @@ namespace PocketDungeon
                         Schedule(p,Quaternion.Euler(0,i*360f/(4+enemy.phase),0)*axis,.85f,12,1.1f,damage,false,true,bStyle);
                     break;
                 case "pull":
-                    pullCenter=p;pullTime=1.35f;Say("As areias puxam você!",1.3f);
-                    Schedule(p,axis,3.4f,0,1.5f,damage*1.2f,false,false,bStyle);
+                    if (enemy.data.id == "farao")
+                    {
+                        StartPharaohSandstorm(enemy);
+                        Schedule(p,axis,3.4f,0,2.8f,damage*1.15f,false,false,bStyle);
+                    }
+                    else
+                    {
+                        pullCenter=p;pullTime=1.35f;Say("As areias puxam você!",1.3f);
+                        Schedule(p,axis,3.4f,0,1.5f,damage*1.2f,false,false,bStyle);
+                    }
                     break;
                 case "grid":
                     foreach(var t in room)
@@ -100,6 +104,8 @@ namespace PocketDungeon
                     Schedule(p+axis*.55f,axis,3.1f,0,.65f/haste,damage,false,false,bStyle);break;
             }
             bool heavyMove=move is "nova" or "quake" or "slam" or "sweep" or "hop" or "dive" or "pull" or "rush";
+            float primaryLead = beforeStrikes < strikes.Count ? strikes[beforeStrikes].delay : EstimateMoveImpactDelay(enemy, move);
+            NotifyBossMoveExecuted(enemy, move, primaryLead);
             for(int si=beforeStrikes;si<strikes.Count;si++)
                 OnEnemyStrikeScheduled(strikes[si], enemy, move, heavyMove);
             OnBossHeavyMoveMiningRocks(enemy, move);

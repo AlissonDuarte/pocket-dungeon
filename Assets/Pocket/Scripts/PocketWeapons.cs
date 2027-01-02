@@ -71,16 +71,18 @@ namespace PocketDungeon
             if (kind == ArmKind.Bow && off) return Hold(BuildWare(ware, off));
             if ((kind == ArmKind.Daggers || kind == ArmKind.Fists) && off) Hold(BuildWare(ware, off));
             var held = BuildWare(ware, hand);
-            if (held) held.localScale = Vector3.one * .01f;
+            if (held) held.localScale = Vector3.one * HandWeaponScale(hand);
             if (held && !oneHand && kind != ArmKind.Daggers && kind != ArmKind.Fists) AddSupportGrip(held, character, kind == ArmKind.Bow);
             return held;
 
             Transform Hold(Transform item)
             {
-                if (item) { item.name = "ArmaEsq"; item.localScale = Vector3.one * .01f; }
+                if (item) { item.name = "ArmaEsq"; item.localScale = Vector3.one * HandWeaponScale(off); }
                 return item;
             }
         }
+
+        static float HandWeaponScale(Transform slot) => slot && slot.lossyScale.x > 10f ? .01f : 1f;
 
         // Arma ou escudo da loja, com o punho na origem.
         Transform BuildWare(Ware ware, Transform parent)
@@ -177,8 +179,8 @@ namespace PocketDungeon
         Transform BuildHeldWeapon(int index, Transform hand, Transform character)
         {
             var weapon = BuildWeapon(index, hand);
-            // O osso vem em centímetros; as armas do KayKit, em metros.
-            if (weapon) weapon.localScale = Vector3.one * .01f;
+            // O osso do KayKit vem em centímetros (lossyScale ~100); modelos Blender vêm em metros (~1).
+            if (weapon) weapon.localScale = Vector3.one * HandWeaponScale(hand);
             if (weapon && WeaponLooks[index].twoHands) AddSupportGrip(weapon, character, false);
             return weapon;
         }

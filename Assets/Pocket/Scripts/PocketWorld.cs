@@ -529,6 +529,7 @@ namespace PocketDungeon
             if (UsesMapContracts) { BuildMacroWards(); ValidateMapLayout(staticRoot); }
             BuildCryptScenery(staticRoot);
             BuildOrganicAcidPools(staticRoot);
+            SpawnBossArenaStructures(rng);
             mapStaticRoot = staticRoot;
             BuildTorchVfx();
             BuildV17AmbientFauna();

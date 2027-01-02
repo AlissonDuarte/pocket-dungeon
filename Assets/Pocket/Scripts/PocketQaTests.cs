@@ -88,6 +88,7 @@ namespace PocketDungeon
                             case "v23": TestV23(Check); break;
                             case "v24": TestV24(Check); break;
                             case "weapon_grip": TestWeaponGrip(Check); break;
+                            case "boss_anims": TestBossAnimations(Check); break;
                             case "cave_music": TestCaveMusic(Check); break;
                             case "cripta_sfx": TestCriptaSfx(Check); break;
                             default:

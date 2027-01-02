@@ -50,7 +50,7 @@ namespace PocketDungeon
                 var button = UI(action, row, 506, 14, 210, 48, () => { EquipOutfit(item.id, store); DrawWardrobePage(page); }, size: 19);
                 button.interactable = available && !equipped;
             }
-            UI("Voltar", body, 32, 507, 137, 52, DrawHub, size: 18);
+            BackTo(DrawHub);
             UI("Enfeites", body, 326, 507, 137, 52, DrawMissionWardrobe, size: 18);
             UI("Traje inicial", body, 177, 507, 141, 52, () => { EquipOutfit(null, store); DrawWardrobePage(page); }, size: 18);
             if (page > 0) UI("Anterior", body, 474, 507, 137, 52, () => DrawWardrobePage(page - 1), size: 18);

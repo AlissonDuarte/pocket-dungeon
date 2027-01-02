@@ -33,12 +33,13 @@ namespace PocketDungeon
             ["jailer_death"]           = "v1",
 
             // Rei Esqueleto (chefe) e Dorminhoco de Ossos
-            ["king_appear"]            = "v2",
-            ["king_taunt"]             = "v1",
-            ["king_phase"]             = "v1",
-            ["king_hurt"]              = "v1",
-            ["king_death"]             = "v2",
-            ["king_summon"]            = "v2",
+            // Nota: king_* toca mais grave/cavernoso (0.76x) e jailer_* mais seco/rouco (1.16x) para vozes bem distintas
+            ["king_appear"]            = "v1",
+            ["king_taunt"]             = "v2",
+            ["king_phase"]             = "v2",
+            ["king_hurt"]              = "v2",
+            ["king_death"]             = "v1",
+            ["king_summon"]            = "v1",
             ["sleeper_wake"]           = "v2",
 
             // Poderes de chefe (reaproveitados pelos outros chefes)
@@ -120,8 +121,8 @@ namespace PocketDungeon
         {
             if (foe == null || foe.data == null) return false;
             string id = foe.data.id;
-            if (foe.boss && id == "rei") return PlayLote1("king_appear", 1.05f, 0.98f, 1.02f);
-            if (id == "carcereiro") return PlayLote1("jailer_appear", 1.0f, 0.98f, 1.02f);
+            if (foe.boss && id == "rei") return PlayLote1("king_appear", 1.06f, 0.75f, 0.79f);
+            if (id == "carcereiro") return PlayLote1("jailer_appear", 1.0f, 1.14f, 1.20f);
             if (id == "bruxa")
             {
                 if (foe.elite) return PlayLote1("mudwitch_appear", 1.0f, 0.98f, 1.02f);
@@ -143,7 +144,7 @@ namespace PocketDungeon
             if (e.boss) return; // Poderes de chefe tocam no BossAttack com o golpe escolhido.
             if (id == "carcereiro")
             {
-                PlayLote1("jailer_windup", 0.98f, 0.97f, 1.03f);
+                PlayLote1("jailer_windup", 0.98f, 1.14f, 1.20f);
                 return;
             }
             if (id == "bruxa")
@@ -174,7 +175,7 @@ namespace PocketDungeon
         {
             if (e == null || e.data == null) return;
             if (e.data.id == "carcereiro")
-                PlayLote1("jailer_slam", 1.02f, 0.97f, 1.03f);
+                PlayLote1("jailer_slam", 1.02f, 1.12f, 1.18f);
         }
 
         static string ImpactSfxForEnemy(Opponent e)
@@ -198,9 +199,9 @@ namespace PocketDungeon
             if (UnityEngine.Random.value >= 0.25f) return;
             string id = foe.data.id;
             if (foe.boss && id == "rei")
-                PlayLote1("king_hurt", 0.96f, 0.97f, 1.03f, "lote1_hurt_king");
+                PlayLote1("king_hurt", 0.96f, 0.75f, 0.80f, "lote1_hurt_king");
             else if (id == "carcereiro")
-                PlayLote1("jailer_hurt", 0.92f, 0.97f, 1.03f, "lote1_hurt_jailer");
+                PlayLote1("jailer_hurt", 0.92f, 1.14f, 1.20f, "lote1_hurt_jailer");
             else if (id == "bruxa")
                 PlayLote1("witch_hurt", 0.88f, foe.elite ? 0.86f : 0.97f, foe.elite ? 0.92f : 1.03f, "lote1_hurt_witch");
             else if (IsSkeletonEnemy(id))
@@ -215,8 +216,8 @@ namespace PocketDungeon
         {
             if (foe == null || foe.data == null) return false;
             string id = foe.data.id;
-            if (foe.boss && id == "rei") return PlayLote1("king_death", 1.08f, 0.98f, 1.02f);
-            if (id == "carcereiro") return PlayLote1("jailer_death", 1.02f, 0.98f, 1.02f);
+            if (foe.boss && id == "rei") return PlayLote1("king_death", 1.08f, 0.75f, 0.79f);
+            if (id == "carcereiro") return PlayLote1("jailer_death", 1.02f, 1.14f, 1.20f);
             if (id == "bruxa") return PlayLote1("witch_death", 0.96f, foe.elite ? 0.86f : 0.97f, foe.elite ? 0.92f : 1.03f);
             if (IsSkeletonEnemy(id))
             {
@@ -233,8 +234,8 @@ namespace PocketDungeon
             if (boss == null || boss.data == null) return;
             if (boss.data.id == "rei")
             {
-                PlayLote1("king_phase", 1.06f, 0.98f, 1.02f);
-                if (summonedHelpers) PlayLote1("king_summon", 0.96f, 0.98f, 1.02f);
+                PlayLote1("king_phase", 1.06f, 0.75f, 0.79f);
+                if (summonedHelpers) PlayLote1("king_summon", 0.98f, 0.75f, 0.79f);
             }
         }
 
@@ -251,8 +252,8 @@ namespace PocketDungeon
             if (e.tauntClock > 0f) return;
 
             e.tauntClock = isKing ? UnityEngine.Random.Range(9.5f, 14.0f) : UnityEngine.Random.Range(8.0f, 12.0f);
-            if (isKing) PlayLote1("king_taunt", 0.96f, 0.98f, 1.02f);
-            else PlayLote1("jailer_taunt", 0.92f, 0.97f, 1.03f);
+            if (isKing) PlayLote1("king_taunt", 0.96f, 0.75f, 0.79f);
+            else PlayLote1("jailer_taunt", 0.92f, 1.14f, 1.20f);
         }
 
         bool TryPlayLote1BossPower(Opponent enemy, string move)

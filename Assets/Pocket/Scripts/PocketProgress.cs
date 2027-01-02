@@ -19,6 +19,19 @@ namespace PocketDungeon
         public int treeVersion;
         public string equippedOutfit;
         public string[] ownedOutfits = Array.Empty<string>();
+        public string[] armorSlots = { "guardiao_real", "guardiao_real", "guardiao_real", "guardiao_real", "guardiao_real", "guardiao_real" };
+        public string[] ownedArmorPieces = Array.Empty<string>();
+        public void EnsureArmorSlots()
+        {
+            if (armorSlots == null || armorSlots.Length != 6)
+            {
+                var next = new string[6];
+                for (int i = 0; i < 6; i++)
+                    next[i] = (armorSlots != null && i < armorSlots.Length && armorSlots[i] != null) ? armorSlots[i] : "guardiao_real";
+                armorSlots = next;
+            }
+            if (ownedArmorPieces == null) ownedArmorPieces = Array.Empty<string>();
+        }
         public string[] missionsDone = Array.Empty<string>(), unlockedCosmetics = Array.Empty<string>(), wornCosmetics = Array.Empty<string>();
         public int[] collection = new int[3], equippedBook = { -1, -1, -1 }, equippedTier = new int[3];
         public void AwardGear(int slot,int book,int tier)
@@ -48,6 +61,17 @@ namespace PocketDungeon
         internal static string OverrideFilePath;
         internal static Action<Journal> BeforeWrite;
         public string run; public bool saveRunOff, heroine, bossTopCam;
+        public string heroName = "";
+        public string[] seenCutscenes = Array.Empty<string>();
+        public bool HasSeenCutscene(string themeId) =>
+            !string.IsNullOrEmpty(themeId) && seenCutscenes != null && Array.IndexOf(seenCutscenes, themeId) >= 0;
+        public void MarkCutsceneSeen(string themeId)
+        {
+            if (string.IsNullOrEmpty(themeId) || HasSeenCutscene(themeId)) return;
+            var list = seenCutscenes != null ? new List<string>(seenCutscenes) : new List<string>();
+            list.Add(themeId);
+            seenCutscenes = list.ToArray();
+        }
         static string FilePath => !string.IsNullOrEmpty(OverrideFilePath) ? OverrideFilePath : Path.Combine(Application.persistentDataPath,"journal.json");
         public static Journal Read()
         {

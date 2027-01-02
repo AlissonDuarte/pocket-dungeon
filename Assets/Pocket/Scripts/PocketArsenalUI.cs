@@ -27,60 +27,73 @@ namespace PocketDungeon
 
         public void DrawArsenal()
         {
-            ClearUI(); var body = Panel(1160, 726);
-            Label("Arsenal", body, 36, 16, 500, 50, 36, parchment, true);
-            Label($"Ouro  {journal.gold}", body, 920, 22, 204, 38, 24, golden, true);
-            for (int i = 0; i < ArsenalTabs.Length; i++)
-            {
-                int id = i;
-                Color tab = arsenalTab == i ? new Color(1.22f, 1.05f, 1.18f, 1f) : new Color(.72f, .68f, .8f, .9f);
-                UI(ArsenalTabs[i], body, 36 + i % 6 * 182, 76 + i / 6 * 48, 176, 42, () => { arsenalTab = id; DrawArsenal(); }, tab, 17);
-            }
+            ClearUI();
+            Frost();
+            var root = Stage("arsenal", out float w, out float h);
+            BackButton(root, DrawHub);
+            Label("ARSENAL", root, 176, 20, 400, 50, 34, parchment, true);
+            Purse(root, w - 200, 14);
+            Tabs("armas", root, 0, 96, w, 70, ArsenalTabs, arsenalTab, i => { arsenalTab = i; scrollSpots.Remove("arsenal"); DrawArsenal(); }, 158);
 
-            if (arsenalTab < ShieldTab)
-            {
-                var type = ArmTypes[arsenalTab];
-                Label($"{type.text}  {(type.oneHand ? "Uma mão: aceita escudo." : "Duas mãos: sem escudo.")}", body, 38, 178, 1090, 30, 18, parchment);
-            }
-            else
-                Label("Só com arma de uma mão (espada, machado ou varinha). Concede Vida e defesa.", body, 38, 178, 1090, 30, 18, parchment);
+            string about = arsenalTab < ShieldTab
+                ? $"{ArmTypes[arsenalTab].text}  {(ArmTypes[arsenalTab].oneHand ? "Uma mão: aceita escudo." : "Duas mãos: sem escudo.")}"
+                : AllowsShield(journal.arm) ? "Só com arma de uma mão (espada, machado ou varinha). Concede Vida e defesa." : "Arma de duas mãos: o escudo fica guardado, sem bônus.";
+            Fit(Label(about, root, 6, 174, w - 12, 32, 19, SoftInk), 13);
 
-            var list = Wares.Where(w => w.kind == arsenalTab).ToList();
+            var list = Wares.Where(x => x.kind == arsenalTab).ToList();
             if (arsenalTab == 0) list.Insert(0, null); // a arma do equipamento, de graça
-            int columns = 4;
-            float width = 262, height = 376;
+            const float gap = 14, listY = 214;
+            int columns = w > 1700 ? 5 : w > 1400 ? 4 : 3, rows = (list.Count + columns - 1) / columns;
+            float room = h - listY, width = (w - 14 - gap * (columns - 1)) / columns;
+            float height = rows == 1 ? Mathf.Min(room, 500) : 430, photoH = height - 218;
+            var grid = ScrollArea("arsenal", root, 0, listY, w, room, w, rows * (height + gap) - gap);
             for (int i = 0; i < list.Count; i++)
             {
                 var ware = list[i];
-                float x = 36 + i % columns * (width + 12), y = 218 + i / columns * (height + 12);
-                var card = Fill(body, x, y, width, height, new Color(.17f, .13f, .22f, .97f));
                 bool owned = ware == null || OwnsWare(ware);
                 bool equipped = ware == null ? string.IsNullOrEmpty(journal.arm) : EquippedWare(ware) == ware.id;
-                if (equipped) Fill(card.transform, 0, 0, width, 6, golden);
+                var body = CardBox(grid, i % columns * (width + gap), i / columns * (height + gap), width, height, equipped).transform;
+                var frame = Fill(body, 12, 12, width - 24, photoH, new Color(.11f, .085f, .15f, 1), 0, 1, Card);
                 var picture = ware == null ? null : WareShot(ware);
                 if (picture)
                 {
-                    var raw = R("Foto", card.transform, 11, 14, 240, 190).gameObject.AddComponent<RawImage>();
+                    float wide = Mathf.Min(width - 32, (photoH - 8) * picture.width / picture.height), tall = wide * picture.height / picture.width;
+                    var raw = R("Foto", frame.transform, (width - 24 - wide) * .5f, (photoH - tall) * .5f, wide, tall).gameObject.AddComponent<RawImage>();
                     raw.texture = picture; raw.raycastTarget = false;
                 }
-                else Label("Arma do\nequipamento", card.transform, 11, 14, 240, 190, 24, golden, true, true);
-                Label(ware?.name ?? "Espada do herói", card.transform, 12, 212, width - 24, 30, 20, parchment, true, true);
-                Label(WareStatsSummary(ware), card.transform, 12, 246, width - 24, 68, 15, new Color(.84f, .80f, .92f), false, true);
+                else Fill(frame.transform, (width - 24) * .5f - 48, photoH * .5f - 48, 96, 96, golden, 0, 1, SwordIcon).preserveAspect = true;
+                Fit(Label(ware?.name ?? "Espada do herói", body, 12, photoH + 16, width - 24, 32, 22, parchment, true, true), 14);
+                Fit(Label(WareStatsSummary(ware), body, 12, photoH + 48, width - 24, 66, 17, SoftInk, false, true), 12);
 
-                string action = equipped ? (ware != null && ware.kind >= ShieldTab ? "Equipado · tirar" : "Equipado")
-                    : owned ? "Equipar" : WarePrice(ware) == 0 ? "Pegar · grátis" : $"Comprar · {ware.price} ouro";
-                var button = UI(action, card.transform, 12, height - 58, width - 24, 46, () =>
+                void Use()
                 {
                     if (ware == null) { journal.arm = ""; journal.Write(); RefreshHeroWeapons(); }
                     else if (OwnsWare(ware)) EquipWare(ware);
                     else BuyWare(ware);
                     DrawArsenal();
-                }, size: 17);
-                button.interactable = owned || journal.gold >= WarePrice(ware);
+                }
+                float by = height - Touch - 12, bw = width - 24;
+                if (equipped)
+                {
+                    bool off = ware != null && ware.kind >= ShieldTab; // só o escudo pode ser tirado
+                    Secondary(off ? "Equipado · tirar" : "Equipado", body, 12, by, bw, Touch, Use, 21, CheckIcon, off, Ink("6FE0E6"));
+                }
+                else if (owned) Primary("Equipar", body, 12, by, bw, Touch, Use, Ink("3F7FC4"), 24);
+                else
+                {
+                    int price = WarePrice(ware);
+                    bool rich = journal.gold >= price;
+                    var buy = Primary(price == 0 ? "Pegar · grátis" : $"Comprar · {price}", body, 12, by, bw, Touch, Use, size: 22, icon: price == 0 ? null : CoinIcon, on: rich);
+                    if (!rich) buy.GetComponentInChildren<Text>().color = Warn;
+                }
             }
-            if (arsenalTab == ShieldTab && !AllowsShield(journal.arm))
-                Label("Arma de duas mãos: o escudo fica guardado, sem bônus.", body, 36, 620, 800, 30, 18, golden);
-            UI("Voltar", body, 36, 662, 190, 46, DrawHub, size: 18);
+        }
+
+        void Purse(Transform parent, float x, float y)
+        {
+            var purse = Chip(parent, x, y, 200, 56, CoinIcon, Ink("7A4E08"), $"{journal.gold} ouro", 23, Dark);
+            purse.GetComponent<Image>().color = GoldFill;
+            Plain(purse.GetComponentInChildren<Text>());
         }
 
         // Foto do modelo, tirada uma vez e guardada.

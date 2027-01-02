@@ -265,7 +265,7 @@ namespace PocketDungeon
 
         void StopTouches()
         {
-            touchMove = Vector2.zero; touchAttack = touchSkill = touchDodge = touchSpecial = touchUse = false; moveInput = 0;
+            touchMove = Vector2.zero; touchAttack = touchSkill = touchDodge = touchSpecial = touchUse = false; touchSwap = touchLifePotion = touchManaPotion = false; moveInput = 0;
         }
 
         void RollD20(string title, Action<int> done)
@@ -447,12 +447,34 @@ namespace PocketDungeon
             for (int i = 0; i < guides.Count; i++)
             {
                 var g = guides[i];
-                if (!g.active || g.ended || !g.prop.owner.Active || !g.prop.model) continue;
-                if (g.pause > 0) { g.pause -= dt; continue; }
+                if (!g.prop.model) continue;
+                var tr = g.prop.model.transform;
+                bool hasAnim = tr.GetComponentInChildren<Animation>() != null;
+                if (!g.active || g.ended || !g.prop.owner.Active)
+                {
+                    if (hasAnim) PlayChar(tr, "Idle_A", .95f);
+                    continue;
+                }
+                if (g.pause > 0)
+                {
+                    g.pause -= dt;
+                    if (hasAnim) PlayChar(tr, "Idle_A", .95f);
+                    continue;
+                }
                 float range = Distance(g.prop.position, hero.position);
-                if (g.lost > 0 && range > g.lost) { g.active = false; g.vanish?.Invoke(); continue; }
-                if (range > g.lead) continue;
-                if (g.defended && foes.Any(f => f.hp > 0 && Distance(f.body.position, g.prop.position) < 7)) continue;
+                if (g.lost > 0 && range > g.lost)
+                {
+                    g.active = false;
+                    if (hasAnim) PlayChar(tr, "Idle_A", .95f);
+                    g.vanish?.Invoke();
+                    continue;
+                }
+                if (range > g.lead || (g.defended && foes.Any(f => f.hp > 0 && Distance(f.body.position, g.prop.position) < 7)))
+                {
+                    if (hasAnim) PlayChar(tr, "Idle_A", .95f);
+                    continue;
+                }
+                Vector3 startPos = g.prop.position;
                 float travel = g.speed * dt;
                 while (travel > 0 && g.leg < g.path.Count - 1)
                 {
@@ -464,10 +486,28 @@ namespace PocketDungeon
                     }
                     else { g.prop.position += delta.normalized * travel; travel = 0; }
                     if (Flat(delta).sqrMagnitude > .01f)
-                        g.prop.model.transform.rotation = Quaternion.LookRotation(Flat(delta));
+                    {
+                        var targetRot = Quaternion.LookRotation(Flat(delta));
+                        tr.rotation = hasAnim ? Quaternion.Slerp(tr.rotation, targetRot, Mathf.Clamp01(dt * 10f)) : targetRot;
+                    }
                 }
-                g.prop.model.transform.position = g.prop.position + Vector3.up * Mathf.Abs(Mathf.Sin((time + i) * 7) * g.bob);
-                if (g.leg >= g.path.Count - 1) { g.ended = true; g.arrive?.Invoke(); }
+                bool moved = (g.prop.position - startPos).sqrMagnitude > 1e-6f;
+                if (hasAnim)
+                {
+                    tr.position = g.prop.position;
+                    float walkSpd = g.prop.tag != null && g.prop.tag.StartsWith("escaravelho") ? 1.85f : 1.15f;
+                    PlayChar(tr, moved ? "Walking_A" : "Idle_A", moved ? walkSpd : .95f);
+                }
+                else
+                {
+                    tr.position = g.prop.position + Vector3.up * Mathf.Abs(Mathf.Sin((time + i) * 7) * g.bob);
+                }
+                if (g.leg >= g.path.Count - 1)
+                {
+                    g.ended = true;
+                    if (hasAnim) PlayChar(tr, "Idle_A", .95f);
+                    g.arrive?.Invoke();
+                }
             }
         }
 
@@ -515,6 +555,7 @@ namespace PocketDungeon
                 var m = Model(hi3dFauna, at, root, h * scale, 0f, maxFootprint: 1.1f * scale);
                 if (kind == "besouro" && m)
                 {
+                    PrepareEmbeddedAnimation(m);
                     var flame = Primitive(PrimitiveType.Sphere, "Lume", o + Vector3.up * (0.68f * scale), Vector3.one * (0.12f * scale), Ink("FFC25A"), root);
                     flame.GetComponent<Renderer>().sharedMaterial = FlameMaterial();
                 }

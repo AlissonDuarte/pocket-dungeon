@@ -33,7 +33,7 @@ namespace PocketDungeon
         }
 
         static bool IsRiggedHi3D(string key) =>
-            key is "hi3d/carcereiro" or "hi3d/rei" or "hi3d/npc_aprendiz" or "hi3d/bruxa" or "hi3d/bruxa_lodo";
+            key is "hi3d/carcereiro" or "hi3d/rei" or "hi3d/npc_aprendiz" or "hi3d/bruxa" or "hi3d/bruxa_lodo" or "hi3d/cartografo";
 
         GameObject SpawnHi3DEnemy(string key, Foe data, bool elite, bool boss, Vector3 p, Transform body)
         {
@@ -45,10 +45,14 @@ namespace PocketDungeon
                     "hi3d/rei" => 1.52f,
                     "hi3d/bruxa_lodo" => 1.32f,
                     "hi3d/bruxa" => 1.20f,
+                    "hi3d/cartografo" => 1.0f,
                     _ => 1.15f
                 };
                 if (elite && key != "hi3d/bruxa_lodo") s *= 1.18f;
-                return NativeModel(key, p, body, s, 0f);
+                var riggedGo = NativeModel(key, p, body, s, 0f);
+                if (riggedGo && key == "hi3d/cartografo")
+                    riggedGo.transform.position += Vector3.up * 0.35f;
+                return riggedGo;
             }
 
             float h = key switch
@@ -60,12 +64,16 @@ namespace PocketDungeon
                 "hi3d/sapo_rei" => 3.25f,
                 "hi3d/lodo" => data.id == "lodinho" ? 0.68f : 1.12f,
                 "hi3d/lodao" => 2.55f,
+                "hi3d/escriba_bestial" => 1.28f,
+                "hi3d/cartografo" => 2.85f,
                 _ => 1.55f * Mathf.Max(0.6f, data.scale)
             };
-            if (elite && !boss && key != "hi3d/lodao") h *= 1.25f;
+            if (elite && !boss && key != "hi3d/lodao" && key != "hi3d/escriba_bestial") h *= 1.25f;
             var go = Model(key, p, body, h, 0f, maxFootprint: h * 1.75f);
             if (go && (key is "hi3d/morcego" or "hi3d/mutuca"))
                 go.transform.position += Vector3.up * 0.75f;
+            else if (go && key == "hi3d/cartografo")
+                go.transform.position += Vector3.up * 0.35f;
             return go;
         }
 
@@ -94,7 +102,8 @@ namespace PocketDungeon
                     var holder = new GameObject("EscaravelhoAmbiente").transform;
                     holder.SetParent(root, false);
                     holder.position = c;
-                    Model(key, c, holder, 0.56f, 0f, maxFootprint: 0.75f);
+                    var beetleModel = Model(key, c, holder, 0.56f, 0f, maxFootprint: 0.75f);
+                    if (beetleModel) PrepareEmbeddedAnimation(beetleModel);
                     var flame = Primitive(PrimitiveType.Sphere, "Lume", c + Vector3.up * 0.58f, Vector3.one * 0.11f, Ink("FFC966"), holder);
                     flame.GetComponent<Renderer>().sharedMaterial = FlameMaterial();
                     flame.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -186,10 +195,22 @@ namespace PocketDungeon
                 c.phase += dt * c.speed;
                 if (c.kind == "beetle")
                 {
-                    Vector3 pos = c.anchor + new Vector3(Mathf.Cos(c.phase) * c.radius, 0f, Mathf.Sin(c.phase) * c.radius);
-                    Vector3 vel = new Vector3(-Mathf.Sin(c.phase), 0f, Mathf.Cos(c.phase));
-                    c.body.position = pos;
-                    if (vel.sqrMagnitude > 0.01f) c.body.rotation = Quaternion.LookRotation(vel);
+                    // Marcha orgânica: caminha em ciclo suave com pequenas pausas curtas e patas animadas
+                    float cycle = Mathf.Repeat(c.phase, 6.283185f);
+                    bool pausing = cycle > 5.35f;
+                    if (!pausing)
+                    {
+                        Vector3 pos = c.anchor + new Vector3(Mathf.Cos(c.phase) * c.radius, 0f, Mathf.Sin(c.phase) * c.radius);
+                        Vector3 vel = new Vector3(-Mathf.Sin(c.phase), 0f, Mathf.Cos(c.phase));
+                        c.body.position = pos;
+                        if (vel.sqrMagnitude > 0.01f)
+                            c.body.rotation = Quaternion.Slerp(c.body.rotation, Quaternion.LookRotation(vel), Mathf.Clamp01(dt * 8f));
+                        PlayChar(c.body, "Walking_A", 1.85f);
+                    }
+                    else
+                    {
+                        PlayChar(c.body, "Idle_A", 1.0f);
+                    }
                 }
                 else if (c.kind == "dragonfly")
                 {

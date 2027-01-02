@@ -765,18 +765,14 @@ namespace PocketDungeon
         void UpdateLightPlateRigs(float dt)
         {
             if (lightPlateRigs.Count == 0) return;
-            int flash = plateOrder != null && plateIndex < plateOrder.Length
-                ? Mathf.FloorToInt(areaClock / 0.65f) % (plateOrder.Length + 2)
-                : -1;
             float t = Time.time;
 
             for (int i = 0; i < lightPlateRigs.Count; i++)
             {
                 var rig = lightPlateRigs[i];
                 if (!rig.root || rig.item == null) continue;
-                int orderIdx = plateOrder != null ? Array.IndexOf(plateOrder, rig.item) : -1;
-                bool solved = rig.item.used || (orderIdx >= 0 && orderIdx < plateIndex);
-                bool flashing = !rig.item.used && orderIdx >= 0 && orderIdx == flash;
+                bool solved = IsPlateSolved(rig.item);
+                bool flashing = IsPlateHighlighted(rig.item);
 
                 float pulse = 0.88f + 0.12f * Mathf.Sin(t * 5.5f + i * 1.3f);
                 Color baseCol;

@@ -11,8 +11,21 @@ namespace PocketDungeon
 {
     // Bot visual de teste ponta a ponta: caminha, interage, resolve enigmas (com visão de dev)
     // e combate usando apenas ataque básico + esquiva, medindo tempo, dano e missões.
+    // ADMIN FEATURE: compilado apenas sem POCKET_RELEASE; definir POCKET_RELEASE remove todo o bot no lançamento.
     public sealed partial class PocketGame
     {
+#if POCKET_RELEASE
+        bool TryStartAutoBotFromArgs(string[] arguments) => false;
+        void ResetAutoBotRun() { }
+        void TickAutoBotHotkeys() { }
+        void TickAutoBotScreens() { }
+        void TickAutoBotDialog(float dt) { }
+        void TickAutoBot(float dt) { }
+        void UpdateAutoBotHud() { }
+        void BuildAutoBotHudToggle() { }
+        void RefreshAutoBotHudToggle() { }
+        void DrawPauseAdminBot(RectTransform body, float y) { }
+#else
         bool autoBotActive, autoBotIncludeOptional = true, autoBotGod, autoBotQuitOnFinish, autoBotReported;
         float autoBotSpeed = 1f, autoBotMaxTime = 900f;
         string autoBotOutDir, autoBotStatus = "Pronto";
@@ -42,6 +55,8 @@ namespace PocketDungeon
         // HUD
         RectTransform autoBotHud;
         Text autoBotHudTitle, autoBotHudBody;
+        Image autoBotToggleBg;
+        Text autoBotToggleLabel;
 
         bool TryStartAutoBotFromArgs(string[] arguments)
         {
@@ -113,6 +128,81 @@ namespace PocketDungeon
             if (autoBotHud) { Destroy(autoBotHud.gameObject); autoBotHud = null; }
         }
 
+        void ToggleAutoBot(string source = "UI")
+        {
+            if (!autoBotActive)
+            {
+                autoBotActive = true;
+                if (mode == 0) OpenBook(selectedBook);
+                else if (mode == 5) { mode = 1; BuildPlayUI(); }
+                Time.timeScale = autoBotSpeed;
+                autoBotLog($"Bot ligado manualmente ({source})");
+                Say(Application.isMobilePlatform
+                    ? "Bot ligado (toque em BOT para desligar)"
+                    : "Bot ligado (F9 parar · F10 vel · F11 imortal · F8 opcionais)", 3.2f);
+            }
+            else
+            {
+                autoBotActive = false;
+                Time.timeScale = 1f;
+                StopTouches();
+                if (autoBotHud) autoBotHud.gameObject.SetActive(false);
+                Say("Bot desligado", 2f);
+            }
+            RefreshAutoBotHudToggle();
+        }
+
+        void CycleAutoBotSpeed()
+        {
+            autoBotSpeed = autoBotSpeed < 1.5f ? 2f : autoBotSpeed < 3f ? 4f : 1f;
+            if (autoBotActive) Time.timeScale = autoBotSpeed;
+            Say($"Bot velocidade: {autoBotSpeed:0}x", 1.8f);
+        }
+
+        void ToggleAutoBotGod()
+        {
+            autoBotGod = !autoBotGod;
+            Say($"Bot imortal: {(autoBotGod ? "LIGADO" : "DESLIGADO")}", 1.8f);
+        }
+
+        void ToggleAutoBotOptional()
+        {
+            autoBotIncludeOptional = !autoBotIncludeOptional;
+            Say($"Bot missões opcionais: {(autoBotIncludeOptional ? "LIGADAS" : "SÓ OBRIGATÓRIA")}", 2f);
+        }
+
+        void BuildAutoBotHudToggle()
+        {
+            if (captureMode) return;
+            autoBotToggleBg = HudRound("Bot", 216, hud.stoneFrame, () => { if (mode == 1) ToggleAutoBot("HUD"); });
+            autoBotToggleLabel = Label("BOT", autoBotToggleBg.transform, 0, 0, 96, 94, 20, parchment, true, true);
+            RefreshAutoBotHudToggle();
+        }
+
+        void RefreshAutoBotHudToggle()
+        {
+            if (!autoBotToggleBg || !autoBotToggleLabel) return;
+            autoBotToggleBg.color = autoBotActive ? new Color(.56f, .40f, .12f, .96f) : HudDark;
+            autoBotToggleLabel.color = autoBotActive ? Color.white : new Color(.78f, .74f, .68f, .9f);
+            if (!autoBotActive) autoBotToggleLabel.text = "BOT";
+            else if (autoBotToggleLabel.text == "BOT" || autoBotShownSpeed != autoBotSpeed) { autoBotShownSpeed = autoBotSpeed; autoBotToggleLabel.text = $"BOT\n{autoBotSpeed:0}x"; }
+        }
+        float autoBotShownSpeed;
+
+        void DrawPauseAdminBot(RectTransform body, float y)
+        {
+            if (autoBotActive)
+            {
+                Secondary("Admin: Bot LIGADO", body, 40, y, 206, 62, () => { ToggleAutoBot("Pausa"); DrawPause(); }, 17, line: golden);
+                Secondary($"{autoBotSpeed:0}x", body, 254, y, 78, 62, () => { CycleAutoBotSpeed(); DrawPause(); }, 17);
+                Secondary(autoBotGod ? "God" : "Norm", body, 340, y, 80, 62, () => { ToggleAutoBotGod(); DrawPause(); }, 16);
+            }
+            else
+            {
+                Secondary("Admin: Bot DESLIGADO", body, 70, y, 320, 62, () => ToggleAutoBot("Pausa"), 18);
+            }
+        }
+
         void TickAutoBotHotkeys()
         {
             if (captureMode) return;
@@ -120,40 +210,13 @@ namespace PocketDungeon
             if (kb == null) return;
 
             if (kb.f9Key.wasPressedThisFrame)
-            {
-                if (!autoBotActive)
-                {
-                    autoBotActive = true;
-                    if (mode == 0) OpenBook(selectedBook);
-                    Time.timeScale = autoBotSpeed;
-                    autoBotLog("Bot ligado manualmente (F9)");
-                    Say("Bot ligado (F9 parar · F10 vel · F11 imortal · F8 opcionais)", 3.5f);
-                }
-                else
-                {
-                    autoBotActive = false;
-                    Time.timeScale = 1f;
-                    StopTouches();
-                    if (autoBotHud) autoBotHud.gameObject.SetActive(false);
-                    Say("Bot desligado", 2f);
-                }
-            }
+                ToggleAutoBot("F9");
             if (kb.f10Key.wasPressedThisFrame && autoBotActive)
-            {
-                autoBotSpeed = autoBotSpeed < 1.5f ? 2f : autoBotSpeed < 3f ? 4f : 1f;
-                Time.timeScale = autoBotSpeed;
-                Say($"Bot velocidade: {autoBotSpeed:0}x", 1.8f);
-            }
+                CycleAutoBotSpeed();
             if (kb.f11Key.wasPressedThisFrame && autoBotActive)
-            {
-                autoBotGod = !autoBotGod;
-                Say($"Bot imortal: {(autoBotGod ? "LIGADO" : "DESLIGADO")}", 1.8f);
-            }
+                ToggleAutoBotGod();
             if (kb.f8Key.wasPressedThisFrame && autoBotActive)
-            {
-                autoBotIncludeOptional = !autoBotIncludeOptional;
-                Say($"Bot missões opcionais: {(autoBotIncludeOptional ? "LIGADAS" : "SÓ OBRIGATÓRIA")}", 2f);
-            }
+                ToggleAutoBotOptional();
         }
 
         void TickAutoBotScreens()
@@ -353,7 +416,7 @@ namespace PocketDungeon
             {
                 string rName = looseRelic.id >= 0 && looseRelic.id < book.quests.Length ? book.quests[looseRelic.id].item : "relíquia";
                 autoBotStatus = $"Pegando {rName}";
-                BotWalkAndUse(looseRelic.position, 1.85f, dt);
+                BotWalkAndUse(looseRelic.position, 1.0f, dt);
                 return true;
             }
 
@@ -384,16 +447,27 @@ namespace PocketDungeon
 
                 if (area.type == "enigma")
                 {
-                    autoBotStatus = $"Enigma de luzes em {area.name} ({plateIndex}/{(plateOrder != null ? plateOrder.Length : 4)})";
+                    int totalP = plateOrder != null ? plateOrder.Length : 4;
+                    int doneP = plateOrder != null ? plateOrder.Count(IsPlateSolved) : 0;
+                    autoBotStatus = $"Enigma ({CurrentEnigmaKind}) em {area.name} ({doneP}/{totalP})";
                     if (puzzleArea != q.source || plateOrder == null)
                     {
                         BotWalkTo(srcCenter, 1.8f, dt, 1f);
                         return true;
                     }
-                    if (plateIndex < plateOrder.Length)
+                    var nextPlate = NextRecommendedPlate();
+                    if (nextPlate != null)
                     {
-                        var nextPlate = plateOrder[plateIndex];
-                        BotWalkTo(nextPlate.position, 0.35f, dt, 1f);
+                        if (CurrentEnigmaKind == EnigmaKind.FrostStrike)
+                        {
+                            float d = Distance(hero.position, nextPlate.position);
+                            if (d > 1.7f) BotWalkTo(nextPlate.position, 1.5f, dt, 1f);
+                            else { forward = Flat(nextPlate.position - hero.position).normalized; touchAttack = true; }
+                        }
+                        else
+                        {
+                            BotWalkTo(nextPlate.position, 0.35f, dt, 1f);
+                        }
                         return true;
                     }
                     return true;
@@ -843,5 +917,6 @@ namespace PocketDungeon
             autoBotHudTitle.text = $"BOT {autoBotSpeed:0.#}x  ·  [F9] parar  [F10] vel  [F11] {(autoBotGod ? "imortal" : "normal")}  [F8] {(autoBotIncludeOptional ? "tudo" : "princ.")}";
             autoBotHudBody.text = $"{autoBotStatus}\n{Mathf.FloorToInt(time / 60f):00}:{time % 60f:00}  ·  HP {Mathf.CeilToInt(health)}/{Mathf.CeilToInt(maxHealth)}  ·  Dano {autoBotDamageTaken:0}  ·  Abates {autoBotKills}  ·  Quests {done}/{total}";
         }
+#endif
     }
 }

@@ -27,7 +27,9 @@ namespace PocketDungeon
             // Presentation only
             public Transform model;
             public bool rigged;
-            public float flinch, swing, emerge, clock, pace, recoil, introTime;
+            public float flinch, swing, emerge, clock, pace, recoil, introTime, bossPhaseAnim;
+            public string pendingBossMove, activeBossMove;
+            public PocketBossPose bossPose;
             public Vector3 lastPos, restPos, restSize, recoilDir;
             public Quaternion restTurn;
             public Transform auraRoot;
@@ -48,10 +50,10 @@ namespace PocketDungeon
         float HealthScale => difficulty switch {1=>1.6f,2=>2.4f,_=>1};
         float MaxNow => maxHealth;
 
-        void ReadInput(float dt)
+        void ReadInput(float dt, bool scripted = false)
         {
-            var kb=Keyboard.current;
-            var pad=Gamepad.current;
+            var kb=scripted?null:Keyboard.current;
+            var pad=scripted?null:Gamepad.current;
             Vector2 input=touchMove;
             if(kb!=null)
             {
@@ -66,6 +68,7 @@ namespace PocketDungeon
                 if(pad.startButton.wasPressedThisFrame){mode=5;DrawPause();return;}
             }
             input=Vector2.ClampMagnitude(input,1);
+            if(heroControlsInverted>0f)input=-input;
             if(kb!=null&&kb.leftShiftKey.isPressed)input*=.45f;
             moveInput=input.magnitude;lastSteer=input;
             bool boss=fighting>=0&&book.areas[fighting].type=="chefe";
@@ -82,9 +85,11 @@ namespace PocketDungeon
             else if (touchSpell[2] || (kb != null && kb.digit3Key.wasPressedThisFrame)) pressedSpellSlot = 2;
             else if (touchSpell[3] || (kb != null && kb.digit4Key.wasPressedThisFrame)) pressedSpellSlot = 3;
             touchSkill=touchDodge=touchSpecial=touchUse=false;
+            TickConsumables(dt,kb);
             for (int i = 0; i < SpellSlotCount; i++) touchSpell[i] = false;
             // The toad cannot fight, but keeps the dodge and its invincibility.
             if(toadTime>0){attackHeld=skill=charge=false; pressedSpellSlot=-1;}
+            if(IsHeroIncapacitated){move=Vector3.zero; attackHeld=skill=dodge=charge=use=false; pressedSpellSlot=-1;}
             cooldown-=dt; dodgeDelay-=dt;invincible-=dt;comboTime-=dt;attackRest-=dt;poison-=dt;chill-=dt;
             TickSpellSlotCooldowns(dt);
             if(poisonProof>0)poison=0;
@@ -111,7 +116,7 @@ namespace PocketDungeon
                     BuildDodge();
                     if(HeroInSwampWater())VfxWaterSplash(hero.position,big:true);
                     else VfxDodgeDust(hero.position,dash);
-                    PlayHero("Dash",1.5f,true);Sfx("hero_dodge",1f,.97f,1.03f);
+                    PlayHero("Dash",1.5f,true);SfxHeroVoice("hero_dodge",1f,.97f,1.03f);
                 }
                 else if(pressedSpellSlot>=0&&CanCastSpellSlot(pressedSpellSlot))
                 {
@@ -125,7 +130,7 @@ namespace PocketDungeon
                     else
                     {
                         action=4;actionTime=.55f;invincible=.75f;dash=Aim(move,9);forward=dash;
-                        landed=false;PlayHero("Charge",1.6f,true);Sfx("hero_charge",1f,.97f,1.03f);
+                        landed=false;PlayHero("Charge",1.6f,true);SfxHeroVoice("hero_charge",1f,.97f,1.03f);
                         VfxSpecialBurst(hero.position,new Color(1f,.85f,.30f),new Color(1f,.45f,.12f),2.3f);
                     }
                 }
@@ -198,7 +203,7 @@ namespace PocketDungeon
             if(action==1&&!landed)
             {
                 attackTime-=dt;
-                if(attackTime<=0){landed=true;HeroHit();}
+                if(attackTime<=0){landed=true;HeroHit();NotifyHeroAttackNearPlates(hero.position+forward*1.15f,2.3f);}
             }
             if(action==4)
                 foreach(var foe in foes.ToArray())if(foe.hp>0&&Distance(foe.body.position,hero.position)<2&&!charged.Contains(foe))
@@ -215,7 +220,7 @@ namespace PocketDungeon
             if(use)UseNearest();
             if(health<=0)
             {
-                if(!heroDeathSfxPlayed){heroDeathSfxPlayed=true;Sfx("hero_death");}
+                if(!heroDeathSfxPlayed){heroDeathSfxPlayed=true;SfxHeroVoice("hero_death",1f,1f,1f);}
                 PlayHero("Death_A",1f,true);
                 if(captureMode)Finish(false);else dying=1.15f;
             }
@@ -276,6 +281,7 @@ namespace PocketDungeon
                 Sfx("hero_block",1f,.97f,1.03f);return;
             }
             amount*=1-EffArmor;
+            amount*=ReworkHeroIncomingDamageMult(foe);
             if(RunShield is {} worn)amount*=.95f-worn.tier*.025f;
             if(lanternGuard)amount*=.7f;
             if(grimoireBarrierTime>0&&foe!=null&&foe.hp>0)Damage(foe,amount*.4f);
@@ -288,8 +294,8 @@ namespace PocketDungeon
             FlashModel(costume,new Color(2.4f,.55f,.45f),.2f);
             PopNumber(hero.position+Vector3.up*2.35f,amount-absorbed,Ink("FF6B5E"),.115f);
             shake=Mathf.Max(shake,.2f);
-            if(health>0)Sfx("hero_hurt",1f,.97f,1.03f);
-            else if(!heroDeathSfxPlayed){heroDeathSfxPlayed=true;Sfx("hero_death");}
+            if(health>0)SfxHeroVoice("hero_hurt",1f,.97f,1.03f);
+            else if(!heroDeathSfxPlayed){heroDeathSfxPlayed=true;SfxHeroVoice("hero_death",1f,1f,1f);}
         }
         void Spawn(string kind,Vector3 p,bool boss=false)
         {
@@ -307,15 +313,18 @@ namespace PocketDungeon
             {
                 foe.model=spawnedModel.transform;
                 foe.rigged=SetupCharacterAnim(spawnedModel);
+                if(foe.boss&&foe.rigged)SetupBossAnim(foe);
                 if(foe.rigged)
                 {
-                    if(ClipLength(foe.model,"Spawn_Ground")>0){foe.emerge=.5f;PlayChar(foe.model,"Spawn_Ground",2.2f,true);}
-                    else PlayChar(foe.model,"Idle_A",1f,true);
+                    if(foe.boss&&ClipLength(foe.model,"Boss_Spawn")>0){foe.emerge=.85f;PlayBossSpawnAnim(foe);}
+                    else if(ClipLength(foe.model,"Spawn_Ground")>0){foe.emerge=.5f;PlayChar(foe.model,"Spawn_Ground",2.2f,true);}
+                    else PlayChar(foe.model,foe.boss&&ClipLength(foe.model,"Boss_Idle")>0?"Boss_Idle":"Idle_A",1f,true);
                 }
             }
             float hp=data.hp*book.hp*HealthScale*(elite?3.2f:1);
             foe.hp=foe.max=hp;
             foes.Add(foe);
+            OnEnemySpawnedBossRework(foe);
             TriggerEnemyEntrance(foe);
             if(!TryPlayEnemyAudioHook(foe, EnemyAudioEvent.Appear))
             {
@@ -352,6 +361,7 @@ namespace PocketDungeon
             }
             if(foe.hp>0)return;
             TryPlayEnemyAudioHook(foe, EnemyAudioEvent.Death);
+            OnEnemyDiedBossRework(foe, foe.body.position);
             Fell(foe);
             if(!foe.summoned)TreeKill(foe);
             VfxDramaticDeath(foe);
@@ -383,6 +393,7 @@ namespace PocketDungeon
                     foreach(var kind in helpers)Spawn(kind,SpawnSpot(fighting));
                     PlayLote1BossPhase(e, helpers.Length>0);
                     TriggerBossPhaseVfx(e);
+                    TriggerBossPhaseAnim(e);
                     Say($"{e.data.title} · fase {e.phase}");
                 }
                 UpdateLote1Taunts(e, dt);
@@ -401,7 +412,7 @@ namespace PocketDungeon
                 }
                 if(e.burn>0){e.burn-=dt;DotDamage(e,dt*journal.Damage*(doubledBlessing=="brasa"?.60f:spell==SpellBlade?.50f:.30f));if(e.hp<=0)continue;}
                 e.stun-=dt;e.slow-=dt;e.mark-=dt;e.curse-=dt;
-                if(e.stun>0)continue;
+                if(e.stun>0 || IsEnemyUntargetableOrBurrowed(e))continue;
                 var p=e.body.position;
                 Vector3 delta=Flat(hero.position-p);
                 float range=delta.magnitude;
@@ -483,6 +494,7 @@ namespace PocketDungeon
                 string eid = e.data.id;
                 int turn = e.attackCount++;
                 string usedPower = e.data.attack;
+                if (TryCustomMiniBossAttack(e, p, axis, dmg)) return;
 
                 // Ataques conforme a natureza de cada espécie (sem pulo genérico em tudo!):
                 if (eid == "lodinho")
@@ -617,13 +629,19 @@ namespace PocketDungeon
                 DetonateStyledStrike(s);
                 DetonateMineBarrelsNear(s.center, Mathf.Max(2.2f, s.width));
                 if(!s.player)BlastMissionProps(s);
-                if(!s.player&&Hits(s,hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position)))
+                bool struckHero = !s.player && Hits(s, hero.position) && (!s.line || !ConstructionBlocks(s.center, hero.position));
+                if(struckHero)
                 {
-                    Receive(s.damage,s.center);
+                    if(s.damage > 0f) Receive(s.damage, s.center, s.caster);
                     if(book.theme=="gelo")ApplyHeroChill(1.4f);
                     if(book.theme=="pantano"&&fighting>=0&&book.areas[fighting].type=="chefe")ApplyHeroPoison(2f);
                 }
-                if(s.player)foreach(var f in foes.ToArray())if(f.hp>0&&Hits(s,f.body.position) && (!s.line || !ConstructionBlocks(s.center, f.body.position))){Damage(f,s.damage);f.mark=4;if(s.blade&&f.hp>0)ApplyFoeBurn(f,3);}
+                OnEnemyStrikeDetonatedRework(s, struckHero);
+                if(s.player)
+                {
+                    HitBossConstructsPoint(s.center, Mathf.Max(1.6f, s.width), s.damage);
+                    foreach(var f in foes.ToArray())if(f.hp>0&&Hits(s,f.body.position) && (!s.line || !ConstructionBlocks(s.center, f.body.position))){Damage(f,s.damage);f.mark=4;if(s.blade&&f.hp>0)ApplyFoeBurn(f,3);}
+                }
             }
             var tile=board.Tiles[Board.Key(hero.position)];
             Zone zone=book.areas[currentArea];

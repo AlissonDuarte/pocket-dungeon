@@ -190,7 +190,7 @@ namespace PocketDungeon
         void BuildBossIntroBanner()
         {
             if (!ui) return;
-            var panel = Fill(ui, -280, 122, 560, 86, new Color(0.06f, 0.05f, 0.10f, 0.88f), 0.5f, 1f, Card);
+            var panel = Fill(ui, -280, 262, 560, 86, new Color(0.06f, 0.05f, 0.10f, 0.88f), 0.5f, 1f, Card);
             panel.raycastTarget = false;
             bossIntroRoot = panel.rectTransform;
             bossIntroGroup = panel.gameObject.AddComponent<CanvasGroup>();
@@ -259,7 +259,8 @@ namespace PocketDungeon
 
             if (foe.rigged && foe.model)
             {
-                if (ClipLength(foe.model, "Spawn_Ground") > 0f) PlayChar(foe.model, "Spawn_Ground", isBoss ? 1.45f : 1.75f, true);
+                if (foe.boss && ClipLength(foe.model, "Boss_Spawn") > 0f) PlayBossSpawnAnim(foe);
+                else if (ClipLength(foe.model, "Spawn_Ground") > 0f) PlayChar(foe.model, "Spawn_Ground", isBoss ? 1.45f : 1.75f, true);
                 else PlayChar(foe.model, "Attack_C", 0.9f, true);
             }
             if (foe.model) FlashModel(foe.model, pal.secondary * 1.9f, isBoss ? 0.35f : 0.24f);
@@ -704,6 +705,7 @@ namespace PocketDungeon
             foe.recoil = crit ? 1.0f : 0.68f;
             foe.recoilDir = hero ? Flat(foe.body.position - hero.position).normalized : -foe.body.forward;
             if (foe.recoilDir.sqrMagnitude < 0.01f) foe.recoilDir = Vector3.back;
+            if (foe.boss && foe.bossPose) foe.bossPose.TriggerHit(foe.recoilDir, crit);
         }
 
         void UpdateEnemyReactionsAndAuras(float dt)
@@ -734,7 +736,7 @@ namespace PocketDungeon
                 if (e.recoil > 0.001f && e.model)
                 {
                     e.recoil = Mathf.MoveTowards(e.recoil, 0f, dt * 5.2f);
-                    float punch = Mathf.Sin(e.recoil * Mathf.PI) * (e.boss ? 0.09f : 0.16f);
+                    float punch = Mathf.Sin(e.recoil * Mathf.PI) * (e.boss ? (e.bossPose ? 0.045f : 0.09f) : 0.16f);
                     if (e.restSize.sqrMagnitude < 0.001f) e.restSize = e.model.localScale;
                     e.model.localScale = new Vector3(
                         e.restSize.x * (1f + punch * 0.85f),

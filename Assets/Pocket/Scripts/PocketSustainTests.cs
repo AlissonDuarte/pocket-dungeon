@@ -85,13 +85,13 @@ namespace PocketDungeon
             Receive(MaxNow * .1f, hero.position + Vector3.forward);
             check(Mathf.Approximately(health, hp) && orbShield < shieldBefore, $"Escudo absorve o golpe (vida {hp:0}→{health:0}, escudo {shieldBefore:0}→{orbShield:0})");
             DrawPlayStatus();
-            check(shieldBar && shieldBar.gameObject.activeSelf, "Barra azul aparece no HUD");
+            check(hud.status.shield.enabled, "Barra azul aparece no HUD");
             orbShield = 0; orbShieldTime = 0; Grab();
             for (int i = 0; i < 995; i++) UpdateSustain(.02f);
             check(orbShield > 0, "Escudo dura até 19,9 s");
             for (int i = 0; i < 15; i++) UpdateSustain(.02f);
             DrawPlayStatus();
-            check(orbShield == 0 && !shieldBar.gameObject.activeSelf, "Escudo acaba aos 20 s e a barra some");
+            check(orbShield == 0 && !hud.status.shield.enabled, "Escudo acaba aos 20 s e a barra some");
             ResetSustain();
         }
 

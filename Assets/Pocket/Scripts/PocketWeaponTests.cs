@@ -63,14 +63,12 @@ namespace PocketDungeon
             CameraFollow(true);
             var homePos = view.transform.position;
             PopNumber(hero.position + Vector3.up * 1.8f, 12f, Color.white, .11f);
-            check(popups.Count > 0, "PopNumber cria popup de dano");
+            check(hud.floating.Live > 0, "PopNumber cria número de dano");
             view.transform.position = Vector3.Lerp(homePos, hero.position, .55f);
             RefreshPopups();
-            var pop = popups[popups.Count - 1];
-            float dClose = Mathf.Max(1.2f, Vector3.Dot(pop.text.transform.position - view.transform.position, view.transform.forward));
-            float frustumClose = 2f * dClose * Mathf.Tan(view.fieldOfView * .5f * Mathf.Deg2Rad);
-            float glyphClose = 4.8f * pop.size * pop.text.transform.localScale.x;
-            check(glyphClose <= frustumClose * .045f, $"Número de dano limitado de perto ({glyphClose / frustumClose:P1} da altura da tela)");
+            var pop = hud.floating.Last.text;
+            float tall = pop.fontSize * pop.transform.lossyScale.y / hud.transform.lossyScale.y / ((RectTransform)hud.transform).rect.height;
+            check(tall <= .06f, $"Número de dano limitado de perto ({tall:P1} da altura da tela)");
             view.transform.position = homePos;
             RefreshPopups();
 

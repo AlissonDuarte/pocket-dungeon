@@ -121,10 +121,7 @@ namespace PocketDungeon
                     return new QuestHint(chest.position, $"Abra o baú em {area.name} para revelar {need}.", need);
                 if (area.type == "enigma")
                 {
-                    // Puzzle: lead to the room, never to the right plate.
-                    if (puzzleArea == q.source && plateOrder != null && plateIndex < plateOrder.Length)
-                        return new QuestHint(center, $"Pise as placas na ordem das luzes ({plateIndex+1}/{plateOrder.Length}).", need);
-                    return new QuestHint(center, $"Vá até {area.name} e observe a ordem das luzes.", need);
+                    return new QuestHint(center, CurrentEnigmaHint(area.name), need);
                 }
                 return new QuestHint(center, $"Vença os guardiões em {area.name} para recuperar {need}.", need);
             }

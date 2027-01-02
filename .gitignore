@@ -19,3 +19,4 @@ __pycache__/
 # Asset Store (licença não permite redistribuir; só neste PC)
 /Assets/AssetStoreLocal/
 /Assets/AssetStoreLocal.meta
+/BuildDirector/

@@ -131,6 +131,7 @@ namespace PocketDungeon
             mission.step = mission.goal;
             journal.gold += mission.coins;
             journal.earnedCrystals += mission.crystals;
+            PopGain(mission.coins, mission.crystals);
             string reward = mission.coins > 0 ? $"  +{mission.coins} moedas" : "";
             if (mission.crystals > 0) reward += $"  +{mission.crystals} cristais";
             Say($"{mission.title} concluída{reward}", 5f);
